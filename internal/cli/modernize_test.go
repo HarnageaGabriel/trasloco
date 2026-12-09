@@ -43,10 +43,17 @@ func TestModernizeJSONAndSARIFShape(t *testing.T) {
 		t.Fatalf("json exit = %d, stderr = %s", code, stderr)
 	}
 	var report struct {
-		Findings []map[string]any `json:"findings"`
+		SchemaVersion int              `json:"schemaVersion"`
+		Findings      []map[string]any `json:"findings"`
 	}
 	if err := json.Unmarshal([]byte(output), &report); err != nil {
 		t.Fatal(err)
+	}
+	if report.SchemaVersion != 1 {
+		t.Fatalf("schemaVersion = %d", report.SchemaVersion)
+	}
+	if !strings.Contains(output, `"schemaVersion": 1`) || strings.Index(output, `"schemaVersion"`) > strings.Index(output, `"findings"`) {
+		t.Fatalf("schemaVersion must be the first key: %s", output)
 	}
 	if len(report.Findings) != 5 {
 		t.Fatalf("findings = %d", len(report.Findings))
