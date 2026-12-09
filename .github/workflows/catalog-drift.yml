@@ -1,0 +1,46 @@
+name: Catalog drift
+
+on:
+  schedule:
+    - cron: "23 4 * * 1" # weekly, Monday
+  workflow_dispatch:
+
+concurrency:
+  group: catalog-drift
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Regenerate catalog and fail on drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: stable
+          cache: true
+      - name: Resolve upstream commit
+        id: upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "sha=$(gh api repos/microsoft/azure-pipelines-tasks/commits/master --jq .sha)" >> "$GITHUB_OUTPUT"
+      - name: Regenerate task catalog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: go run ./tools/catalog-gen tasks -commit "${{ steps.upstream.outputs.sha }}"
+      - name: Regenerate retirement catalog
+        run: go run ./tools/catalog-gen retirement
+      - name: Fail on drift
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet -I '^# Source:' -I '^ *commit:' -- catalog/; then
+            echo "::error::catalog is out of date with upstream; commit the regenerated files."
+            git --no-pager diff --stat -- catalog/
+            git --no-pager diff -- catalog/
+            exit 1
+          fi
