@@ -234,9 +234,17 @@ Migration tools fail on the edge cases, so trasloco is tested against them:
 
 ## Getting started
 
-Download a verified Linux, macOS, or Windows release using the
-[installation guide](docs/install.md), or build from source with Go 1.26 or
-newer (see [go.mod](go.mod)):
+Install the latest release with one command on Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh | sh
+```
+
+On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.ps1 | iex`.
+The [installation guide](docs/install.md) covers pinned versions, the install
+directory, and signed manual verification.
+
+Or build from source with Go 1.26 or newer (see [go.mod](go.mod)):
 
 ```sh
 git clone https://github.com/HarnageaGabriel/trasloco.git

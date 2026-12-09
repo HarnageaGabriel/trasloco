@@ -4,6 +4,42 @@ Release archives contain one static binary plus `LICENSE`, `NOTICE`, and
 `README.md`. Choose the archive for your operating system and architecture on
 the [releases page](https://github.com/HarnageaGabriel/trasloco/releases).
 
+## Quick install
+
+The install scripts download the latest release (or `TRASLOCO_VERSION`), verify
+the archive's SHA-256 against `checksums.txt`, and, when `cosign` is on `PATH`,
+verify the checksums signature before extracting. When `cosign` is not on
+`PATH`, the scripts print a warning and rely on TLS only.
+
+Linux and macOS, into `~/.local/bin`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh | sh
+```
+
+Pin a release or choose the destination with environment variables:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh \
+  | TRASLOCO_VERSION=v0.2.1 TRASLOCO_INSTALL_DIR="$HOME/bin" sh
+```
+
+Windows, into `%LOCALAPPDATA%\trasloco\bin` (the script prints how to add it to
+`PATH`):
+
+```powershell
+irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.ps1 | iex
+```
+
+The scripts cover Linux, macOS, and Windows on amd64 and arm64. Read the script
+before running it; use [Download and verify](#download-and-verify) below when
+you need the full signed-checksum and attestation verification.
+
+`TRASLOCO_BASE_URL` overrides the GitHub release download base and is used only
+by `scripts/install_test.sh`. It is not part of the supported install interface;
+the scripts warn on stderr when it is set, because verification then trusts that
+host.
+
 ## Download and verify
 
 The examples use `v0.2.1` on Linux amd64. Change both variables for another
