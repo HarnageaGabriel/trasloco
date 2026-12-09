@@ -103,6 +103,25 @@ func TestModernizeJSONAndSARIFShape(t *testing.T) {
 	}
 }
 
+func TestModernizeJSONSummaryOnlyOnWrite(t *testing.T) {
+	root := writeTree(t, map[string]string{"pipeline.yml": retiredCopy})
+	code, output, stderr := executeModernize(t, "modernize", "--write", "--format", "json", root)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("write exit = %d, stderr = %s", code, stderr)
+	}
+	if !strings.Contains(output, `"summary":`) || !strings.Contains(output, `"summaryText":`) {
+		t.Fatalf("write report must include summary and summaryText: %s", output)
+	}
+	root = writeTree(t, map[string]string{"pipeline.yml": retiredCopy})
+	code, output, stderr = executeModernize(t, "modernize", "--check", "--format", "json", root)
+	if code != ExitPolicy || stderr != "" {
+		t.Fatalf("check exit = %d, stderr = %s", code, stderr)
+	}
+	if strings.Contains(output, `"summary":`) || strings.Contains(output, `"summaryText":`) {
+		t.Fatalf("check report must omit summary and summaryText: %s", output)
+	}
+}
+
 func TestModernizeContinuesAfterNonPipelineYAML(t *testing.T) {
 	code, output, stderr := executeModernize(t, "modernize", "testdata/modernize")
 	if code != ExitOK {
