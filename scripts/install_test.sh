@@ -61,4 +61,33 @@ if TRASLOCO_VERSION="v${version}" \
 fi
 [ ! -e "${bad_install}/trasloco" ]
 
+# Checksums that do not name exactly one correct entry abort without installing.
+expect_abort() {
+  local name=$1 dir=$2 bin=$3
+  if TRASLOCO_VERSION="v${version}" \
+    TRASLOCO_BASE_URL="file://${dir}" \
+    TRASLOCO_INSTALL_DIR="${bin}" \
+    sh "${repo_root}/scripts/install.sh" >/dev/null 2>&1; then
+    echo "install.sh accepted ${name}" >&2
+    exit 1
+  fi
+  [ ! -e "${bin}/trasloco" ]
+}
+
+missing_dir=${test_root}/missing
+make_release "${missing_dir}"
+printf '%064d  %s\n' 0 "trasloco_other.tar.gz" > "${missing_dir}/checksums.txt"
+expect_abort "checksums.txt without an entry for ${archive}" "${missing_dir}" "${test_root}/missing-bin"
+
+dup_dir=${test_root}/dup
+make_release "${dup_dir}"
+line=$(cat "${dup_dir}/checksums.txt")
+printf '%s\n%s\n' "${line}" "${line}" > "${dup_dir}/checksums.txt"
+expect_abort "checksums.txt with a duplicate entry for ${archive}" "${dup_dir}" "${test_root}/dup-bin"
+
+empty_dir=${test_root}/empty
+make_release "${empty_dir}"
+: > "${empty_dir}/checksums.txt"
+expect_abort "an empty checksums.txt" "${empty_dir}" "${test_root}/empty-bin"
+
 echo "scripts/install_test.sh: PASS"

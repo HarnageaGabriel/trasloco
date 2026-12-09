@@ -25,8 +25,13 @@ switch ("$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 
 $Version = $env:TRASLOCO_VERSION
 if ([string]::IsNullOrEmpty($Version)) {
-  $Release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repository/releases/latest"
-  $Version = $Release.tag_name
+  $Latest = Invoke-WebRequest -UseBasicParsing -Method Head -Uri "https://github.com/$Repository/releases/latest"
+  $LatestUri = if ($Latest.BaseResponse.ResponseUri) {
+    $Latest.BaseResponse.ResponseUri.AbsoluteUri
+  } else {
+    $Latest.BaseResponse.RequestMessage.RequestUri.AbsoluteUri
+  }
+  $Version = ($LatestUri.TrimEnd('/') -split '/')[-1]
 }
 if ($Version -notmatch '^v') { $Version = "v$Version" }
 if ($Version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+') {
@@ -38,6 +43,9 @@ if ($Version -notmatch '^v[0-9A-Za-z.+-]+$') {
 $ReleaseVersion = $Version.Substring(1)
 
 $BaseUrl = if ($env:TRASLOCO_BASE_URL) { $env:TRASLOCO_BASE_URL } else { "https://github.com/$Repository/releases/download/$Version" }
+if ($env:TRASLOCO_BASE_URL) {
+  [Console]::Error.WriteLine("warning: TRASLOCO_BASE_URL is a test-only override; verification trusts $BaseUrl")
+}
 $Archive = "trasloco_${ReleaseVersion}_windows_${Arch}.zip"
 
 $InstallDir = if ($env:TRASLOCO_INSTALL_DIR) { $env:TRASLOCO_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'trasloco\bin' }
@@ -60,6 +68,9 @@ try {
       $ChecksumsPath
     if ($LASTEXITCODE -ne 0) { Fail 'cosign signature verification failed for checksums.txt' }
   }
+  else {
+    [Console]::Error.WriteLine('warning: cosign not found; checksums.txt signature not verified (TLS only). Install cosign for full verification.')
+  }
 
   $EntryHashes = @(
     foreach ($line in Get-Content $ChecksumsPath) {
@@ -73,7 +84,7 @@ try {
     Fail "checksums.txt has no unique SHA-256 entry for $Archive"
   }
   $Actual = (Get-FileHash -Algorithm SHA256 -Path $ArchivePath).Hash
-  if ($Actual -ine $EntryHashes[0]) {
+  if ($Actual.ToLowerInvariant() -cne $EntryHashes[0].ToLowerInvariant()) {
     Fail "SHA-256 verification failed for $Archive"
   }
 

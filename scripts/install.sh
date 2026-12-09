@@ -54,6 +54,9 @@ esac
 release_version=${version#v}
 
 base_url=${TRASLOCO_BASE_URL:-https://github.com/${repository}/releases/download/${version}}
+if [ -n "${TRASLOCO_BASE_URL:-}" ]; then
+  printf 'warning: TRASLOCO_BASE_URL is a test-only override; verification trusts %s\n' "$base_url" >&2
+fi
 archive="trasloco_${release_version}_${os}_${arch}.tar.gz"
 install_dir=${TRASLOCO_INSTALL_DIR:-${HOME}/.local/bin}
 
@@ -77,6 +80,8 @@ if command -v cosign >/dev/null 2>&1; then
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     "${work_dir}/checksums.txt" \
     || fail "cosign signature verification failed for checksums.txt"
+else
+  printf 'warning: cosign not found; checksums.txt signature not verified (TLS only). Install cosign for full verification.\n' >&2
 fi
 
 expected=$(awk -v file="${archive}" '
@@ -94,7 +99,8 @@ else
   command -v shasum >/dev/null 2>&1 || fail "sha256sum or shasum is required"
   actual=$(shasum -a 256 "${work_dir}/${archive}" | awk '{print $1}')
 fi
-[ "$actual" = "$expected" ] || fail "SHA-256 verification failed for ${archive}"
+[ "$(printf '%s' "$actual" | tr 'A-F' 'a-f')" = "$(printf '%s' "$expected" | tr 'A-F' 'a-f')" ] \
+  || fail "SHA-256 verification failed for ${archive}"
 
 mkdir -p "${work_dir}/extract"
 tar -xzf "${work_dir}/${archive}" -C "${work_dir}/extract" \

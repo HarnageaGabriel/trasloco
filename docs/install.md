@@ -8,7 +8,8 @@ the [releases page](https://github.com/HarnageaGabriel/trasloco/releases).
 
 The install scripts download the latest release (or `TRASLOCO_VERSION`), verify
 the archive's SHA-256 against `checksums.txt`, and, when `cosign` is on `PATH`,
-verify the checksums signature before extracting.
+verify the checksums signature before extracting. When `cosign` is not on
+`PATH`, the scripts print a warning and rely on TLS only.
 
 Linux and macOS, into `~/.local/bin`:
 
@@ -35,7 +36,9 @@ before running it; use [Download and verify](#download-and-verify) below when
 you need the full signed-checksum and attestation verification.
 
 `TRASLOCO_BASE_URL` overrides the GitHub release download base and is used only
-by `scripts/install_test.sh`. It is not part of the supported install interface.
+by `scripts/install_test.sh`. It is not part of the supported install interface;
+the scripts warn on stderr when it is set, because verification then trusts that
+host.
 
 ## Download and verify
 
