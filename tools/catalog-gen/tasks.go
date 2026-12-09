@@ -27,6 +27,10 @@ type taskBlob struct {
 	Type string `json:"type"`
 }
 
+func taskSourceURL(commit, dir string) string {
+	return tasksRepo + "/blob/" + commit + "/Tasks/" + dir + "/task.json"
+}
+
 func runTasks(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("tasks", flag.ContinueOnError)
 	src := flags.String("src", "", "local azure-pipelines-tasks checkout")
@@ -202,7 +206,7 @@ func extractTasks(ctx context.Context, files []namedData, commit string) (catalo
 		if err != nil {
 			return result, err
 		}
-		version := catalogmodel.TaskVersion{Major: intValue(major), Minor: intValue(minor), Patch: intValue(patch), Dir: file.name}
+		version := catalogmodel.TaskVersion{Major: intValue(major), Minor: intValue(minor), Patch: intValue(patch), Dir: file.name, Source: taskSourceURL(commit, file.name)}
 		if value, ok, err := taskValue(raw, "deprecated", name); err != nil {
 			return result, err
 		} else if ok {
