@@ -34,9 +34,7 @@ Keep packages small, pass `context.Context` explicitly, wrap errors with useful
 context, add table-driven tests, and preserve stdout for command data. Logs and
 diagnostics belong on stderr. New exported identifiers need doc comments.
 
-## Clean-room rule
+## Catalog sources
 
-Do not copy private, employer-owned, or customer-owned code, schemas, fixtures,
-or documentation. Build from public documentation and original tests. Every
-catalog entry must cite the public documentation it derives from in a `source:`
-field. Contributions without verifiable provenance will not be accepted.
+Every catalog entry must cite the public documentation it derives from in a
+`source:` field.

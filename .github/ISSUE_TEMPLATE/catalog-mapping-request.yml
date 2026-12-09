@@ -20,7 +20,7 @@ body:
     id: docs
     attributes:
       label: Public documentation URL
-      description: Required clean-room provenance for the future `source:` field.
+      description: Required source for the future `source:` field.
     validations:
       required: true
   - type: textarea
