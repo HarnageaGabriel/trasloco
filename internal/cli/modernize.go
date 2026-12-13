@@ -25,6 +25,7 @@ const retirementURL = "https://learn.microsoft.com/en-us/azure/devops/pipelines/
 type modernizeOptions struct {
 	write     bool
 	check     bool
+	diff      bool
 	strict    bool
 	format    string
 	reposFile string
@@ -42,6 +43,9 @@ current directory). Nothing is modified unless --write is given.
 --write rewrites class A/B tasks with the specification's fail-closed guards;
 class C/D tasks are never edited. Rejected rewrites need manual migration.
 Unchanged files are not touched.
+--diff prints a unified diff of exactly the rewrites --write would make and
+touches no files. It is mutually exclusive with --write and reuses the same
+rewrite engine, so the preview and a later --write agree.
 Symbolic links are skipped. UTF-16 files are reported but not rewritten.
 Files are checked for size, mtime and content changes before replacement, but
 a race window remains: do not run concurrently with other tools that edit the same files.
@@ -89,6 +93,7 @@ finding produced.`,
 	}
 	cmd.Flags().BoolVar(&options.check, "check", false, "return exit code 5 when retired tasks are found")
 	cmd.Flags().BoolVar(&options.write, "write", false, "rewrite class A/B tasks with fail-closed guards; report steps needing manual migration")
+	cmd.Flags().BoolVar(&options.diff, "diff", false, "print a unified diff of the rewrites --write would make; never writes files")
 	cmd.Flags().BoolVar(&options.strict, "strict", false, "return exit code 1 when an Azure Pipelines file cannot be parsed")
 	cmd.Flags().StringVar(&options.format, "format", "text", "report format: text, json or sarif")
 	cmd.Flags().StringVar(&options.reposFile, "repos-file", "", "check repositories listed in a file (one clone URL or GitHub owner/repo per line); read-only")
@@ -111,6 +116,7 @@ type modernizeResult struct {
 	summary     *modernizeSummary
 	findings    []modernize.Finding
 	warnings    []modernizeWarning
+	diffs       [][]byte
 	roots       []modernizeRoot
 	scanned     int
 	skipped     int
@@ -134,7 +140,13 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		if options.write {
 			return usageError(errors.New("--write cannot be used with --repos-file"))
 		}
+		if options.diff {
+			return usageError(errors.New("--diff cannot be used with --repos-file"))
+		}
 		return runModernizeRepos(ctx, a, options)
+	}
+	if options.diff && options.write {
+		return usageError(errors.New("--diff cannot be used with --write"))
 	}
 	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
 	cat, err := catalog.Load(ctx, catalogdata.FS, collector)
@@ -142,7 +154,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		return fmt.Errorf("load catalog: %w", err)
 	}
 
-	files, notices, pathFailures, failedRoots := pipelineFiles(paths, options.check || options.write)
+	files, notices, pathFailures, failedRoots := pipelineFiles(paths, options.check || options.write || options.diff)
 	for _, notice := range notices {
 		_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: %s\n", notice)
 	}
@@ -255,6 +267,25 @@ func scanModernizeFiles(ctx context.Context, a *app, options modernizeOptions, c
 			result.skipped++
 			continue
 		}
+		if options.diff {
+			if !bytes.Equal(original, data) {
+				warning := modernizeWarning{Code: "UTF16", Severity: "warning", Path: file.display, Line: 1, Column: 1, Message: "UTF-16 file not rewritten"}
+				result.warnings = append(result.warnings, warning)
+				_, _ = fmt.Fprintf(a.io.Err, "warning: %s: %s\n", file.display, warning.Message)
+			} else {
+				out, diagnostics, changed, err := modernize.Rewrite(ctx, data, file.display, cat)
+				failed := hasSelfCheckFailure(diagnostics)
+				switch {
+				case err != nil:
+					ioFailed++
+					_, _ = fmt.Fprintf(a.io.Err, "trasloco: %s: %v\n", file.display, err)
+				case failed:
+					rewriteFailed = true
+				case changed:
+					result.diffs = append(result.diffs, unifiedModernizeDiff(file.display, data, out))
+				}
+			}
+		}
 		if options.write {
 			if !bytes.Equal(original, data) {
 				warning := modernizeWarning{Code: "UTF16", Severity: "warning", Path: file.display, Line: 1, Column: 1, Message: "UTF-16 file not rewritten"}
@@ -262,12 +293,7 @@ func scanModernizeFiles(ctx context.Context, a *app, options modernizeOptions, c
 				_, _ = fmt.Fprintf(a.io.Err, "warning: %s: %s\n", file.display, warning.Message)
 			} else {
 				out, diagnostics, changed, err := modernize.Rewrite(ctx, data, file.display, cat)
-				selfCheckFailed := false
-				for _, d := range diagnostics {
-					if d.Code == "TRL-INT-0002" {
-						selfCheckFailed = true
-					}
-				}
+				selfCheckFailed := hasSelfCheckFailure(diagnostics)
 				if err == nil && changed && !selfCheckFailed {
 					err = writeModernizeFile(file.path, original, out, initial)
 					if err == nil {
@@ -333,7 +359,13 @@ func finishModernize(a *app, options modernizeOptions, result modernizeResult, i
 	if result.summary != nil {
 		result.summary.ManualSteps = result.actionable()
 	}
-	if err := writeModernizeReport(a, options.format, result, !strictFailed && !rewriteFailed && ioFailed == 0); err != nil {
+	if options.diff {
+		for _, diff := range result.diffs {
+			if _, err := a.io.Out.Write(diff); err != nil {
+				return err
+			}
+		}
+	} else if err := writeModernizeReport(a, options.format, result, !strictFailed && !rewriteFailed && ioFailed == 0); err != nil {
 		return err
 	}
 	if ioFailed > 0 {
@@ -345,7 +377,7 @@ func finishModernize(a *app, options modernizeOptions, result modernizeResult, i
 	if options.strict && strictFailed {
 		return WithExitCode(ExitError, errors.New("an Azure Pipelines file could not be parsed (--strict)"))
 	}
-	if options.check && result.actionable() > 0 {
+	if (options.check || options.diff) && result.actionable() > 0 {
 		return WithExitCode(ExitPolicy, errors.New(""))
 	}
 	return nil
