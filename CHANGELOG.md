@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Published JSON Schema for the modernize report v1
+  (`schemas/report/modernize-v1.schema.json`), validated against real output in
+  tests (#126).
 - `trasloco convert <file>` (preview): converts one Azure Pipelines YAML file to
   a GitHub Actions workflow plus a JSON conversion report. Unsupported
   constructs become explicit placeholders or diagnostics.
