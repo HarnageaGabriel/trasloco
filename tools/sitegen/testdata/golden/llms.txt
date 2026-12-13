@@ -1,6 +1,6 @@
 # trasloco: retired Azure Pipelines tasks
 
-> Azure Pipelines tasks are retired on 2026-11-24 and removed on 2027-03-15. This site lists 4 retired task versions, their replacements and how to find them. Generated from the trasloco catalog; last verified 2026-10-12.
+> Azure Pipelines tasks were retired on 2026-11-24 and are removed on 2027-03-15. This site lists 4 retired task versions, their replacements and how to find them. Generated from the trasloco catalog; last verified 2026-10-12.
 
 Each task page answers: when it is removed, what replaces it, and whether trasloco can rewrite it automatically.
 
