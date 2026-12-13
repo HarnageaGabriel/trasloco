@@ -3,6 +3,7 @@ package mapping
 import (
 	"time"
 
+	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 )
@@ -18,11 +19,20 @@ func init() { Register(stepOptionsMapper{}) }
 // A zero or absent duration is omitted, never turned into an Azure or GitHub
 // default (section 5.11, T6). The reader-materialized hosted 60-minute default
 // therefore arrives as an ordinary 1h duration and becomes timeout-minutes:
-// 60. A remainder rounds up to whole minutes (the approximation is recorded by
-// the concern that owns the node disposition).
+// 60. A remainder rounds up to whole minutes, and Job.allowFailure changes the
+// result its dependents see; both are approximations this concern records as a
+// TRL-CONV-0001 node diagnostic on the claimed node it decorates.
 type stepOptionsMapper struct{}
 
 func (stepOptionsMapper) Concern() Concern { return StepOptions }
+
+// timeoutDifference and allowFailureDifference are the params.difference texts
+// of the two approximations of section 5.11. They carry no source values
+// (INV-05).
+const (
+	timeoutDifference      = "timeout-minutes rounds a positive remainder up to a whole minute"
+	allowFailureDifference = "GitHub dependents see needs.<id>.result as success while Azure retains succeededWithIssues"
+)
 
 func (stepOptionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Result {
 	var result Result
@@ -31,12 +41,23 @@ func (stepOptionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) R
 		// Decorating a placeholder job is harmless: the emitter drops every
 		// fragment inside a placeholder job body (issue #121).
 		if claimed(jobID) {
-			if minutes := timeoutMinutes(job.Timeout); minutes != 0 || job.AllowFailure {
+			minutes := timeoutMinutes(job.Timeout)
+			if minutes != 0 || job.AllowFailure {
 				result.Fragment.Jobs = append(result.Fragment.Jobs, JobFragment{
 					Node:  jobID,
 					JobID: job.ID,
 					Job:   modelJobOptions(minutes, job.AllowFailure),
 				})
+			}
+			var findings []diag.Diagnostic
+			if roundsUp(job.Timeout) {
+				findings = append(findings, optionFinding("job", jobID, job.Origin, timeoutDifference))
+			}
+			if job.AllowFailure {
+				findings = append(findings, optionFinding("job", jobID, job.Origin, allowFailureDifference))
+			}
+			if len(findings) > 0 {
+				result.NodeDiagnostics = append(result.NodeDiagnostics, NodeDiagnostics{Node: jobID, Diagnostics: findings})
 			}
 		}
 		for _, step := range job.Steps {
@@ -46,7 +67,8 @@ func (stepOptionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) R
 			if !claimed(id) {
 				continue
 			}
-			if minutes := timeoutMinutes(step.Timeout); minutes != 0 || step.ContinueOnError {
+			minutes := timeoutMinutes(step.Timeout)
+			if minutes != 0 || step.ContinueOnError {
 				result.Fragment.Steps = append(result.Fragment.Steps, StepFragment{
 					Node:   id,
 					JobID:  job.ID,
@@ -54,9 +76,34 @@ func (stepOptionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) R
 					Step:   modelStepOptions(minutes, step.ContinueOnError),
 				})
 			}
+			if roundsUp(step.Timeout) {
+				result.NodeDiagnostics = append(result.NodeDiagnostics, NodeDiagnostics{
+					Node:        id,
+					Diagnostics: []diag.Diagnostic{optionFinding("step", id, step.Origin, timeoutDifference)},
+				})
+			}
 		}
 	}
 	return result
+}
+
+// roundsUp reports whether a positive duration has a sub-minute remainder, the
+// case 5.11 calls an approximation.
+func roundsUp(duration *ir.Duration) bool {
+	return duration != nil && duration.Duration > 0 && duration.Duration%time.Minute != 0
+}
+
+// optionFinding builds a TRL-CONV-0001 approximation finding attributed to the
+// decorated node and its origin (ADR 0003).
+func optionFinding(kind, id string, origin *ir.Origin, difference string) diag.Diagnostic {
+	opts := []diag.Option{
+		diag.WithResource(diag.Resource{Kind: kind, Key: id}),
+		diag.WithParams(map[string]any{"difference": difference}),
+	}
+	if origin != nil {
+		opts = append(opts, diag.WithSource(origin.Source))
+	}
+	return diag.MustNew(approximationCode, opts...)
 }
 
 // timeoutMinutes turns an IR duration into whole GitHub minutes, rounding a
