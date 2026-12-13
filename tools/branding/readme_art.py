@@ -164,7 +164,7 @@ SCRIPT = [  # (kind, text)
     ("out", "    Replace CopyFiles@1 with CopyFiles@2."),
     ("out", "    More: https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/"),
     ("blank", ""),
-    ("out", "Found 3 retired task reference(s) in 3 file(s): 1 drop-in, 1 with input changes, 1 manual, 0 no replacement. Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal)."),
+    ("out", "Found 3 retired task reference(s) in 3 file(s): 1 drop-in, 1 with input changes, 1 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal)."),
     ("cmd", "echo $?"),
     ("status", "5"),
 ]

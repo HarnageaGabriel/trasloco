@@ -32,7 +32,7 @@ const (
 
 func testConfig() Config {
 	return Config{
-		RetirementDate:  "2026-10-15",
+		RetirementDate:  "2026-11-24",
 		RemovalDate:     "2027-03-15",
 		AnnouncementURL: testAnnouncement,
 		Generated:       "2026-10-12",

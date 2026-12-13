@@ -12,7 +12,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
 )
 
-const retirementNotice = "Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal)."
+const retirementNotice = "Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal)."
 
 var classLabels = map[string]string{
 	"A": "drop-in replacement",

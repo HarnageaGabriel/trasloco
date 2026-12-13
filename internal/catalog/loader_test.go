@@ -54,7 +54,7 @@ const retirementFixture = `schemaVersion: 1
 kind: task-retirement
 source:
   url: https://learn.microsoft.com/example
-retirementDate: 2026-10-15
+retirementDate: 2026-11-24
 removalDate: 2027-03-15
 tasks:
   - task: Build@3
@@ -69,7 +69,7 @@ kind: task-modernization
 source:
   spec: docs/spec/modernize-ado.md
   retirementUrl: https://learn.microsoft.com/example
-retirementDate: 2026-10-15
+retirementDate: 2026-11-24
 removalDate: 2027-03-15
 tasks:
   - task: Build@3
