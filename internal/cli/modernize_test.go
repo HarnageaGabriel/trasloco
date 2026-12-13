@@ -131,3 +131,49 @@ func TestModernizeContinuesAfterNonPipelineYAML(t *testing.T) {
 		t.Fatalf("stdout=%s\nstderr=%s", output, stderr)
 	}
 }
+
+func TestModernizeGroupsRootsForMultiPath(t *testing.T) {
+	clean := writeTree(t, map[string]string{"pipeline.yml": "steps:\n- script: echo ok\n"})
+	retired := writeTree(t, map[string]string{"pipeline.yml": retiredCopy})
+
+	code, output, stderr := executeModernize(t, "modernize", "--format", "json", clean, retired)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	var report struct {
+		Roots []struct {
+			Path         string `json:"path"`
+			FilesScanned int    `json:"filesScanned"`
+			Findings     int    `json:"findings"`
+			Pass         bool   `json:"pass"`
+		} `json:"roots"`
+	}
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Roots) != 2 {
+		t.Fatalf("roots = %d, want 2: %s", len(report.Roots), output)
+	}
+	if report.Roots[0].FilesScanned != 1 || report.Roots[0].Findings != 0 || !report.Roots[0].Pass {
+		t.Fatalf("clean root = %#v", report.Roots[0])
+	}
+	if report.Roots[1].FilesScanned != 1 || report.Roots[1].Findings != 1 || report.Roots[1].Pass {
+		t.Fatalf("retired root = %#v", report.Roots[1])
+	}
+
+	code, output, stderr = executeModernize(t, "modernize", clean, retired)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if !strings.Contains(output, "Roots:") || !strings.Contains(output, "[pass]") || !strings.Contains(output, "[fail]") {
+		t.Fatalf("multi-root text summary = %s", output)
+	}
+
+	code, output, stderr = executeModernize(t, "modernize", retired)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if strings.Contains(output, "Roots:") {
+		t.Fatalf("single root must omit per-root section: %s", output)
+	}
+}

@@ -105,6 +105,7 @@ type modernizeResult struct {
 	summary     *modernizeSummary
 	findings    []modernize.Finding
 	warnings    []modernizeWarning
+	roots       []modernizeRoot
 	scanned     int
 	skipped     int
 }
@@ -138,11 +139,29 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	}
 
 	var result modernizeResult
+	rootStats, rootIndex := modernizeRoots(paths)
+	result.roots = rootStats
 	if options.write {
 		result.summary = &modernizeSummary{}
 	}
 	ioFailed, strictFailed := pathFailures, false
 	rewriteFailed := false
+	countScanned := func(root string) {
+		if index, ok := rootIndex[root]; ok {
+			result.roots[index].FilesScanned++
+		}
+	}
+	countActionable := func(root string, found []modernize.Finding) {
+		index, ok := rootIndex[root]
+		if !ok {
+			return
+		}
+		for _, finding := range found {
+			if finding.Actionable() {
+				result.roots[index].Findings++
+			}
+		}
+	}
 	for _, file := range files {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -165,6 +184,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 			if errors.As(readErr, &sizeErr) {
 				d := sizeErr.diagnostic(file.display)
 				result.scanned++
+				countScanned(file.root)
 				strictFailed = true
 				result.warnings = append(result.warnings, modernizeWarning{Code: d.Code, Severity: string(d.Severity), Path: file.display, Line: 1, Column: 1, Message: d.Message})
 				_, _ = fmt.Fprintf(a.io.Err, "warning: %s:1:1: %s: %s\n", file.display, d.Code, d.Message)
@@ -189,6 +209,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 			continue
 		}
 		result.scanned++
+		countScanned(file.root)
 		if !modernize.IsCandidate(file.display, data) {
 			result.skipped++
 			continue
@@ -230,6 +251,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		}
 		found, diagnostics := modernize.Scan(file.display, data, cat)
 		result.findings = append(result.findings, found...)
+		countActionable(file.root, found)
 		for _, diagnostic := range diagnostics {
 			if diagnostic.Severity == diag.SeverityError {
 				strictFailed = true
@@ -256,6 +278,9 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		return x.Code < y.Code
 	})
 	mergeRewriteDiagnostics(&result)
+	for index := range result.roots {
+		result.roots[index].Pass = result.roots[index].Findings == 0
+	}
 	if result.summary != nil {
 		result.summary.ManualSteps = result.actionable()
 	}
@@ -279,7 +304,28 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 
 type scanFile struct {
 	path, display string
+	root          string
 	explicit      bool
+}
+
+// modernizeRoots returns one entry per distinct input path, in input order,
+// keyed by absolute path so scanned files can be attributed to their root.
+func modernizeRoots(paths []string) ([]modernizeRoot, map[string]int) {
+	cwd, _ := os.Getwd()
+	roots := make([]modernizeRoot, 0, len(paths))
+	index := make(map[string]int, len(paths))
+	for _, path := range paths {
+		absolute, err := filepath.Abs(path)
+		if err != nil {
+			continue
+		}
+		if _, ok := index[absolute]; ok {
+			continue
+		}
+		index[absolute] = len(roots)
+		roots = append(roots, modernizeRoot{Path: displayPath(cwd, absolute)})
+	}
+	return roots, index
 }
 
 // pipelineFiles lists the YAML files under paths. Notices are problems with
@@ -291,15 +337,19 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 	var files []scanFile
 	var notices []string
 	failures := 0
-	add := func(path string, explicit bool) {
+	add := func(path, root string, explicit bool) {
 		absolute, err := filepath.Abs(path)
 		if err != nil || seen[absolute] {
 			return
 		}
 		seen[absolute] = true
-		files = append(files, scanFile{path: absolute, display: displayPath(cwd, absolute), explicit: explicit})
+		files = append(files, scanFile{path: absolute, display: displayPath(cwd, absolute), root: root, explicit: explicit})
 	}
 	for _, root := range paths {
+		rootAbs, err := filepath.Abs(root)
+		if err != nil {
+			rootAbs = root
+		}
 		if err := modernizeNoSymlinks(root); errors.Is(err, errModernizeSymlink) {
 			notices = append(notices, fmt.Sprintf("skipped %s: symbolic links are not followed", root))
 			continue
@@ -316,7 +366,7 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 		}
 		if !info.IsDir() {
 			if pipelineExtension(root) {
-				add(root, true)
+				add(root, rootAbs, true)
 			} else {
 				notices = append(notices, fmt.Sprintf("skipped %s: not a .yml or .yaml file", root))
 			}
@@ -344,7 +394,7 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 				return nil
 			}
 			if !entry.IsDir() && pipelineExtension(path) {
-				add(path, false)
+				add(path, rootAbs, false)
 			}
 			return nil
 		})

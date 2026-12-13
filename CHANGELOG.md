@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Published JSON Schema for the modernize report v1
   (`schemas/report/modernize-v1.schema.json`), validated against real output in
   tests (#126).
+- `modernize` groups results per input path for multi-repo scans: the JSON
+  report gains a `roots` array (scanned files, actionable findings, pass/fail
+  per root) and the text summary lists each root when there is more than one.
+  The aggregate exit code is unchanged (#129).
 - `trasloco convert <file>` (preview): converts one Azure Pipelines YAML file to
   a GitHub Actions workflow plus a JSON conversion report. Unsupported
   constructs become explicit placeholders or diagnostics.

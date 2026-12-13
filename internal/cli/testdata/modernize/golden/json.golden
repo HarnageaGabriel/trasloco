@@ -62,5 +62,13 @@
   ],
   "warnings": [],
   "filesScanned": 1,
-  "filesSkipped": 0
+  "filesSkipped": 0,
+  "roots": [
+    {
+      "path": "testdata/modernize/pipeline.yml",
+      "filesScanned": 1,
+      "findings": 4,
+      "pass": false
+    }
+  ]
 }

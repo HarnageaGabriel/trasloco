@@ -5,7 +5,7 @@
   "description": "Report written by `trasloco modernize --format json`. Within schemaVersion 1 only additive changes are allowed (new optional fields with a documented default); see docs/spec/modernize-ado.md and docs/spec/schema-versioning.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "diagnostics", "findings", "warnings", "filesScanned", "filesSkipped"],
+  "required": ["schemaVersion", "diagnostics", "findings", "warnings", "filesScanned", "filesSkipped", "roots"],
   "dependentRequired": { "summaryText": ["summary"] },
   "properties": {
     "schemaVersion": { "const": 1, "description": "Report schema version; always the first key." },
@@ -27,7 +27,12 @@
       "items": { "$ref": "#/$defs/warning" }
     },
     "filesScanned": { "type": "integer", "minimum": 0, "description": "YAML files read." },
-    "filesSkipped": { "type": "integer", "minimum": 0, "description": "Scanned files that are not Azure Pipelines files." }
+    "filesSkipped": { "type": "integer", "minimum": 0, "description": "Scanned files that are not Azure Pipelines files." },
+    "roots": {
+      "type": "array",
+      "description": "One entry per distinct input path, in input order; never null.",
+      "items": { "$ref": "#/$defs/root" }
+    }
   },
   "$defs": {
     "summary": {
@@ -106,6 +111,18 @@
           "description": "Present only on --write when notes exist, explaining why a step was left unchanged.",
           "items": { "type": "string" }
         }
+      }
+    },
+    "root": {
+      "type": "object",
+      "description": "Scan grouped by one input path.",
+      "additionalProperties": false,
+      "required": ["path", "filesScanned", "findings", "pass"],
+      "properties": {
+        "path": { "type": "string", "description": "Input path with forward slashes, relative to the working directory when inside it." },
+        "filesScanned": { "type": "integer", "minimum": 0 },
+        "findings": { "type": "integer", "minimum": 0, "description": "Actionable findings under this root." },
+        "pass": { "type": "boolean", "description": "True when the root has no actionable findings." }
       }
     },
     "warning": {
