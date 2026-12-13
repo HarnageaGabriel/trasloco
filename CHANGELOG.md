@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco convert <file>` (preview): converts one Azure Pipelines YAML file to
+  a GitHub Actions workflow plus a JSON conversion report. Unsupported
+  constructs become explicit placeholders or diagnostics.
 - Homebrew formula (`brew install HarnageaGabriel/tap/trasloco`, macOS and Linux)
   and Scoop manifest for Windows, published by GoReleaser with each release
   and pinned by archive checksum (#71).
