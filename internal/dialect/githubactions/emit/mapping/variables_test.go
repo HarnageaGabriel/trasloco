@@ -300,7 +300,7 @@ func TestStageVariablesCopiedToEveryJob(t *testing.T) {
 		{"STAGEVAR": "s", "SHARED": "from-job"},
 	}
 	for index, wantEnv := range want {
-		for key, wantValue := range wantEnv {
+		for key, wantValue := range wantEnv { //trasloco:unordered-ok assertions are independent per key
 			entry := lookupKey(nodes[index], key)
 			if entry == nil || entry.Value != wantValue {
 				t.Errorf("job %d env %s = %v, want %q", index, key, entry, wantValue)
