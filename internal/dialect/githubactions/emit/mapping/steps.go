@@ -85,7 +85,7 @@ func mapRunStep(inventory stepSecrets, job ir.Job, step ir.Step, id string) (Out
 	placeholder := func() (Outcome, *StepFragment, []string) {
 		return placeholderOutcome(id, findings), &StepFragment{
 			Node: id, JobID: job.ID, StepID: step.ID,
-			Kind: StepPlaceholder, Code: findings[0].Code,
+			Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step),
 		}, nil
 	}
 

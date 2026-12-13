@@ -80,7 +80,7 @@ func (w *fileWriter) startJobs(nodeID string) {
 // job.
 func (w *fileWriter) writePlaceholderJob(nodeID, jobKey string, job model.Job, code string, sourceLine int) {
 	job.Permissions = model.EmptyMap()
-	item, err := encodeStruct(placeholderStep(code))
+	item, err := encodeStruct(placeholderStep("Manual conversion required", code))
 	if err != nil {
 		w.defect = err
 		return
@@ -311,12 +311,14 @@ func styleScalar(node *goyaml.Node, parentKey string) {
 	node.Style = stringStyle(node.Value)
 }
 
-// placeholderStep is the failing step of emit-gha.md 2.5.
-func placeholderStep(code string) model.Step {
-	return model.Step{
-		Name:  "Manual conversion required",
+// placeholderStep is the failing step of emit-gha.md 2.5. name is the source
+// step name when section 5.6 emits it; empty omits the key.
+func placeholderStep(name, code string) model.Step {
+	step := model.Step{
 		Shell: "bash",
 		Run: "echo \"::error::trasloco: manual conversion required (" + code + ")\"\n" +
 			"exit 1\n",
 	}
+	step.Name = name
+	return step
 }

@@ -91,7 +91,7 @@ func (m checkoutMapper) checkoutOutcome(job ir.Job, step ir.Step, id string) (Ou
 	if len(findings) > 0 {
 		return placeholderOutcome(id, findings), &StepFragment{
 			Node: id, JobID: job.ID, StepID: step.ID,
-			Kind: StepPlaceholder, Code: findings[0].Code,
+			Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step),
 		}
 	}
 
@@ -100,14 +100,14 @@ func (m checkoutMapper) checkoutOutcome(job ir.Job, step ir.Step, id string) (Ou
 		finding(actionMissingCode, map[string]any{"action": checkoutAction})
 		return placeholderOutcome(id, findings), &StepFragment{
 			Node: id, JobID: job.ID, StepID: step.ID,
-			Kind: StepPlaceholder, Code: actionMissingCode,
+			Kind: StepPlaceholder, Code: actionMissingCode, Name: PlaceholderStepName(step),
 		}
 	}
 	if !catalog.RuntimeAllowed(entry.RunsUsing) {
 		finding(actionRuntimeCode, map[string]any{"action": entry.Name, "runtime": entry.RunsUsing})
 		return placeholderOutcome(id, findings), &StepFragment{
 			Node: id, JobID: job.ID, StepID: step.ID,
-			Kind: StepPlaceholder, Code: actionRuntimeCode,
+			Kind: StepPlaceholder, Code: actionRuntimeCode, Name: PlaceholderStepName(step),
 		}
 	}
 

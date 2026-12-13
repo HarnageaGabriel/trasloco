@@ -166,8 +166,8 @@ const (
 	// StepCode renders the Step fields (the zero value).
 	StepCode StepFragmentKind = iota
 	// StepPlaceholder replaces the step by the failing placeholder of
-	// emit-gha.md 2.5 with Code as its diagnostic code; other fields are
-	// not rendered.
+	// emit-gha.md 2.5 with Code as its diagnostic code and Name as the kept
+	// source step name; other fields are not rendered.
 	StepPlaceholder
 	// StepOmit renders no step at all; the claim's disposition must not be
 	// emitted.
@@ -183,9 +183,10 @@ type StepFragment struct {
 	// JobID and StepID are the IR IDs of the owning job and the step.
 	JobID, StepID string
 	// Kind selects the rendering variant; Code names the diagnostic code
-	// of a StepPlaceholder.
+	// of a StepPlaceholder and Name the source step name it keeps.
 	Kind StepFragmentKind
 	Code string
+	Name string
 	Step model.Step
 	// UsesComment is the trailing version comment of uses (emit-gha.md
 	// 4.1 rule 6), rendered only when Uses is set.
@@ -354,4 +355,14 @@ func QualifyID(kind string, parts ...string) string {
 		escaped[index] = strings.ReplaceAll(strings.ReplaceAll(part, "%", "%25"), "/", "%2F")
 	}
 	return kind + ":" + strings.Join(escaped, "/")
+}
+
+// PlaceholderStepName returns the source step name a step placeholder keeps
+// (emit-gha.md 2.5): the name section 4.1 rule 5 emits, unless it carries the
+// GitHub expression delimiter, which a placeholder never copies (INV-11).
+func PlaceholderStepName(step ir.Step) string {
+	if step.Name == step.ID || strings.Contains(step.Name, "${{") {
+		return ""
+	}
+	return step.Name
 }

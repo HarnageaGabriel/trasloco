@@ -72,6 +72,7 @@ type mergedStep struct {
 	variant     mapping.StepFragmentKind
 	variantNode string
 	code        string
+	name        string
 }
 
 type mergedJob struct {
@@ -188,6 +189,7 @@ func mergeFragments(fragments []mapping.Fragment) (mergedFragments, error) {
 					return mergedFragments{}, fmt.Errorf("mapping: step %q placeholder needs a code", f.StepID)
 				}
 				step.variant, step.variantNode, step.code = f.Kind, f.Node, f.Code
+				step.name = f.Name
 			}
 			if err := putEntries(&step.with, f.With); err != nil {
 				return mergedFragments{}, err
@@ -378,13 +380,14 @@ func (w *fileWriter) writeMappedJob(nodeID, jobKey string, job ir.Job, base mode
 		if mapped != nil && mapped.variant == mapping.StepOmit {
 			continue
 		}
-		step, stepOwner := placeholderStep(manualConversionCode), owned{"name": stepID, "shell": stepID, "run": stepID}
+		placeholderName := mapping.PlaceholderStepName(irStep)
+		step, stepOwner := placeholderStep(placeholderName, manualConversionCode), placeholderOwner(placeholderName, stepID)
 		var usesComment string
 		if mapped != nil {
 			switch mapped.variant {
 			case mapping.StepPlaceholder:
-				step = placeholderStep(mapped.code)
-				stepOwner = owned{"name": mapped.variantNode, "shell": mapped.variantNode, "run": mapped.variantNode}
+				step = placeholderStep(mapped.name, mapped.code)
+				stepOwner = placeholderOwner(mapped.name, mapped.variantNode)
 			default:
 				step, stepOwner = mapped.step, mapped.owner
 				if len(mapped.with.keys) > 0 {
@@ -430,6 +433,16 @@ func (w *fileWriter) writeMappedJob(nodeID, jobKey string, job ir.Job, base mode
 			&goyaml.Node{Kind: goyaml.ScalarNode, Tag: "!!str", Value: "steps"}, model.Seq(items...))
 	}
 	w.jobKeys = append(w.jobKeys, model.Pair{Key: jobKey, Value: jobNode})
+}
+
+// placeholderOwner records the rendered keys of a placeholder step under node;
+// name is recorded only when the placeholder kept it (emit-gha.md 2.5).
+func placeholderOwner(name, node string) owned {
+	owner := owned{"shell": node, "run": node}
+	if name != "" {
+		owner["name"] = node
+	}
+	return owner
 }
 
 // setUsesComment attaches the trailing version comment to the uses value of
