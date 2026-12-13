@@ -39,7 +39,9 @@ func (m checkoutMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Re
 	var result Result
 	for _, job := range pipeline.Jobs {
 		for _, step := range job.Steps {
-			if step.Kind != ir.StepCheckout {
+			// A checkout step without a payload is invalid IR; it keeps the
+			// emitter's not-yet-mapped placeholder outcome instead of panicking.
+			if step.Kind != ir.StepCheckout || step.Checkout == nil {
 				continue
 			}
 			id := QualifyID("step", job.ID, step.ID)
