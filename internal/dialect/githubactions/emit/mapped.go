@@ -89,8 +89,9 @@ type mergedWorkflow struct {
 
 // mergedFragments is the lookup structure of all mapper fragments.
 type mergedFragments struct {
-	workflow mergedWorkflow
-	jobs     map[string]*mergedJob
+	workflow        mergedWorkflow
+	jobs            map[string]*mergedJob
+	requiredSecrets []string
 }
 
 // putScalar applies a scalar value and records its owner. A rewrite by the
@@ -134,6 +135,7 @@ func mergeFragments(fragments []mapping.Fragment) (mergedFragments, error) {
 		return merged.jobs[id]
 	}
 	for _, fragment := range fragments {
+		merged.requiredSecrets = append(merged.requiredSecrets, fragment.RequiredSecrets...)
 		for _, f := range fragment.Workflow {
 			if len(f.Permissions) > 0 {
 				return mergedFragments{}, fmt.Errorf("mapping: top-level permissions must stay deny-all (INV-02)")
