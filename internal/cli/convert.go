@@ -123,9 +123,13 @@ func runConvert(ctx context.Context, a *app, options convertOptions, path string
 	if err != nil {
 		return err
 	}
-	var workflowPath string
+	var workflowPath, workflowRel string
 	if result.File != nil {
 		workflowPath, err = convertOutputPath(outDir, result.File.Path)
+		if err != nil {
+			return err
+		}
+		workflowRel, err = filepath.Rel(outDir, workflowPath)
 		if err != nil {
 			return err
 		}
@@ -148,13 +152,25 @@ func runConvert(ctx context.Context, a *app, options convertOptions, path string
 			return err
 		}
 	}
+	var root *os.Root
 	if result.File != nil {
-		if err := writeConvertFile(workflowPath, result.File.Data); err != nil {
+		if err := os.MkdirAll(outDir, 0o700); err != nil {
+			return err
+		}
+		root, err = os.OpenRoot(outDir)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = root.Close() }()
+		if err := writeConvertRootFile(root, workflowRel, result.File.Data); err != nil {
 			return err
 		}
 	}
 	if options.report != "-" {
 		if err := writeConvertFile(reportPath, encoded); err != nil {
+			if root != nil {
+				_ = root.Remove(workflowRel)
+			}
 			return err
 		}
 	}
@@ -251,11 +267,22 @@ func writeConvertFile(path string, data []byte) error {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	name := filepath.Base(path)
+	return writeConvertRootFile(root, filepath.Base(path), data)
+}
+
+// writeConvertRootFile creates name under root (directories 0700, file 0600),
+// never following symlinks or junctions out of root and never replacing an
+// existing file, even under a concurrent create.
+func writeConvertRootFile(root *os.Root, name string, data []byte) error {
+	if dir := filepath.Dir(name); dir != "." {
+		if err := root.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+	}
 	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("refusing to overwrite %s", path)
+			return fmt.Errorf("refusing to overwrite %s", filepath.Join(root.Name(), name))
 		}
 		return err
 	}

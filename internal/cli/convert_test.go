@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -282,5 +283,49 @@ func TestConvertOutputPathGuard(t *testing.T) {
 	}
 	if want := filepath.Join("out", ".github", "workflows", "build.yml"); got != want {
 		t.Fatalf("path = %q, want %q", got, want)
+	}
+}
+
+func TestConvertOutputSymlinkEscape(t *testing.T) {
+	path, outDir := convertFixture(t, convertCheckoutSource)
+	outside := t.TempDir()
+	if err := os.MkdirAll(outDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(outDir, ".github")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	code, _, errOut := execConvert(t, "convert", path, "--out", outDir)
+	if code != ExitError {
+		t.Fatalf("exit = %d, want 1; stderr: %s", code, errOut)
+	}
+	entries, err := os.ReadDir(outside)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("wrote through the symlink: %v err=%v", entries, err)
+	}
+}
+
+func TestConvertReportFailureRemovesWorkflow(t *testing.T) {
+	path, outDir := convertFixture(t, convertCheckoutSource)
+	blocker := filepath.Join(t.TempDir(), "blocker")
+	if err := os.WriteFile(blocker, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := execConvert(t, "convert", path, "--out", outDir, "--report", filepath.Join(blocker, "report.json"))
+	if code != ExitError {
+		t.Fatalf("exit = %d, want 1; stderr: %s", code, errOut)
+	}
+	var files []string
+	err := filepath.WalkDir(outDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			files = append(files, p)
+		}
+		return nil
+	})
+	if err != nil || len(files) != 0 {
+		t.Fatalf("partial output left behind: %v err=%v", files, err)
 	}
 }
