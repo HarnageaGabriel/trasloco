@@ -130,7 +130,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		return fmt.Errorf("load catalog: %w", err)
 	}
 
-	files, notices, pathFailures := pipelineFiles(paths, options.check || options.write)
+	files, notices, pathFailures, failedRoots := pipelineFiles(paths, options.check || options.write)
 	for _, notice := range notices {
 		_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: %s\n", notice)
 	}
@@ -141,24 +141,40 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	var result modernizeResult
 	rootStats, rootIndex := modernizeRoots(paths)
 	result.roots = rootStats
+	for _, root := range failedRoots {
+		if index, ok := rootIndex[root]; ok {
+			result.roots[index].Unscanned = true
+		}
+	}
 	if options.write {
 		result.summary = &modernizeSummary{}
 	}
 	ioFailed, strictFailed := pathFailures, false
 	rewriteFailed := false
-	countScanned := func(root string) {
-		if index, ok := rootIndex[root]; ok {
-			result.roots[index].FilesScanned++
+	countScanned := func(file scanFile) {
+		for _, root := range file.roots {
+			if index, ok := rootIndex[root]; ok {
+				result.roots[index].FilesScanned++
+			}
 		}
 	}
-	countActionable := func(root string, found []modernize.Finding) {
-		index, ok := rootIndex[root]
-		if !ok {
-			return
+	countActionable := func(file scanFile, found []modernize.Finding) {
+		for _, root := range file.roots {
+			index, ok := rootIndex[root]
+			if !ok {
+				continue
+			}
+			for _, finding := range found {
+				if finding.Actionable() {
+					result.roots[index].Findings++
+				}
+			}
 		}
-		for _, finding := range found {
-			if finding.Actionable() {
-				result.roots[index].Findings++
+	}
+	markUnscanned := func(file scanFile) {
+		for _, root := range file.roots {
+			if index, ok := rootIndex[root]; ok {
+				result.roots[index].Unscanned = true
 			}
 		}
 	}
@@ -184,7 +200,8 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 			if errors.As(readErr, &sizeErr) {
 				d := sizeErr.diagnostic(file.display)
 				result.scanned++
-				countScanned(file.root)
+				countScanned(file)
+				markUnscanned(file)
 				strictFailed = true
 				result.warnings = append(result.warnings, modernizeWarning{Code: d.Code, Severity: string(d.Severity), Path: file.display, Line: 1, Column: 1, Message: d.Message})
 				_, _ = fmt.Fprintf(a.io.Err, "warning: %s:1:1: %s: %s\n", file.display, d.Code, d.Message)
@@ -194,6 +211,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 				continue
 			}
 			_, _ = fmt.Fprintf(a.io.Err, "trasloco: %s: %v\n", file.display, readErr)
+			markUnscanned(file)
 			if file.explicit || options.check || options.write {
 				ioFailed++
 			}
@@ -203,13 +221,14 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		data, readErr = decodeModernizeData(data)
 		if readErr != nil {
 			_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: skipped %s: %v\n", file.display, readErr)
+			markUnscanned(file)
 			if file.explicit || options.check || options.write {
 				ioFailed++
 			}
 			continue
 		}
 		result.scanned++
-		countScanned(file.root)
+		countScanned(file)
 		if !modernize.IsCandidate(file.display, data) {
 			result.skipped++
 			continue
@@ -251,10 +270,11 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 		}
 		found, diagnostics := modernize.Scan(file.display, data, cat)
 		result.findings = append(result.findings, found...)
-		countActionable(file.root, found)
+		countActionable(file, found)
 		for _, diagnostic := range diagnostics {
 			if diagnostic.Severity == diag.SeverityError {
 				strictFailed = true
+				markUnscanned(file)
 			}
 			warning := modernizeWarning{Code: diagnostic.Code, Severity: string(diagnostic.Severity), Path: file.display, Line: 1, Column: 1, Message: diagnostic.Message}
 			if diagnostic.Source != nil {
@@ -279,7 +299,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	})
 	mergeRewriteDiagnostics(&result)
 	for index := range result.roots {
-		result.roots[index].Pass = result.roots[index].Findings == 0
+		result.roots[index].Pass = result.roots[index].Findings == 0 && !result.roots[index].Unscanned
 	}
 	if result.summary != nil {
 		result.summary.ManualSteps = result.actionable()
@@ -304,7 +324,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 
 type scanFile struct {
 	path, display string
-	root          string
+	roots         []string
 	explicit      bool
 }
 
@@ -330,20 +350,26 @@ func modernizeRoots(paths []string) ([]modernizeRoot, map[string]int) {
 
 // pipelineFiles lists the YAML files under paths. Notices are problems with
 // single paths that do not stop the scan; failures counts unreadable named
-// paths (and traversal failures in fail-closed modes) for exit 1 after the report.
-func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) {
+// paths (and traversal failures in fail-closed modes) for exit 1 after the
+// report; failedRoots lists roots that could not be fully scanned.
+func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int, []string) {
 	cwd, _ := os.Getwd()
-	seen := make(map[string]bool)
+	seen := make(map[string]int)
 	var files []scanFile
-	var notices []string
+	var notices, failedRoots []string
 	failures := 0
 	add := func(path, root string, explicit bool) {
 		absolute, err := filepath.Abs(path)
-		if err != nil || seen[absolute] {
+		if err != nil {
 			return
 		}
-		seen[absolute] = true
-		files = append(files, scanFile{path: absolute, display: displayPath(cwd, absolute), root: root, explicit: explicit})
+		if index, ok := seen[absolute]; ok {
+			files[index].roots = appendRoot(files[index].roots, root)
+			files[index].explicit = files[index].explicit || explicit
+			return
+		}
+		seen[absolute] = len(files)
+		files = append(files, scanFile{path: absolute, display: displayPath(cwd, absolute), roots: []string{root}, explicit: explicit})
 	}
 	for _, root := range paths {
 		rootAbs, err := filepath.Abs(root)
@@ -357,6 +383,7 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 		info, err := os.Lstat(root)
 		if err != nil {
 			notices = append(notices, fmt.Sprintf("cannot read %s: %v", root, err))
+			failedRoots = append(failedRoots, rootAbs)
 			failures++
 			continue
 		}
@@ -375,6 +402,7 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 		err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				notices = append(notices, fmt.Sprintf("cannot read %s: %v", path, walkErr))
+				failedRoots = append(failedRoots, rootAbs)
 				if failClosed {
 					failures++
 				}
@@ -400,6 +428,7 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 		})
 		if err != nil {
 			notices = append(notices, fmt.Sprintf("cannot read %s: %v", root, err))
+			failedRoots = append(failedRoots, rootAbs)
 			failures++
 		}
 	}
@@ -409,7 +438,16 @@ func pipelineFiles(paths []string, failClosed bool) ([]scanFile, []string, int) 
 		}
 		return files[i].path < files[j].path
 	})
-	return files, notices, failures
+	return files, notices, failures, failedRoots
+}
+
+func appendRoot(roots []string, root string) []string {
+	for _, existing := range roots {
+		if existing == root {
+			return roots
+		}
+	}
+	return append(roots, root)
 }
 
 func decodeModernizeData(data []byte) ([]byte, error) {

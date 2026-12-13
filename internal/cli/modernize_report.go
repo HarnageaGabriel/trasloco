@@ -50,12 +50,14 @@ type modernizeJSONReport struct {
 }
 
 // modernizeRoot groups the scan by input path. Findings counts actionable
-// findings only; pass is true when the root has none.
+// findings only; pass is true when the root has none and every file under it
+// was fully scanned.
 type modernizeRoot struct {
 	Path         string `json:"path"`
 	FilesScanned int    `json:"filesScanned"`
 	Findings     int    `json:"findings"`
 	Pass         bool   `json:"pass"`
+	Unscanned    bool   `json:"-"`
 }
 
 type modernizeSummary struct {

@@ -5,7 +5,7 @@
   "description": "Report written by `trasloco modernize --format json`. Within schemaVersion 1 only additive changes are allowed (new optional fields with a documented default); see docs/spec/modernize-ado.md and docs/spec/schema-versioning.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "diagnostics", "findings", "warnings", "filesScanned", "filesSkipped", "roots"],
+  "required": ["schemaVersion", "diagnostics", "findings", "warnings", "filesScanned", "filesSkipped"],
   "dependentRequired": { "summaryText": ["summary"] },
   "properties": {
     "schemaVersion": { "const": 1, "description": "Report schema version; always the first key." },
@@ -122,7 +122,7 @@
         "path": { "type": "string", "description": "Input path with forward slashes, relative to the working directory when inside it." },
         "filesScanned": { "type": "integer", "minimum": 0 },
         "findings": { "type": "integer", "minimum": 0, "description": "Actionable findings under this root." },
-        "pass": { "type": "boolean", "description": "True when the root has no actionable findings." }
+        "pass": { "type": "boolean", "description": "True when the root has no actionable findings and every file under it was fully scanned (no parse, read or decode error, oversized file or unreadable root)." }
       }
     },
     "warning": {
