@@ -40,6 +40,41 @@ by `scripts/install_test.sh`. It is not part of the supported install interface;
 the scripts warn on stderr when it is set, because verification then trusts that
 host.
 
+## Homebrew and Scoop
+
+From the next release, trasloco is also published to a Homebrew tap and a Scoop
+bucket. Homebrew works on macOS and Linux:
+
+```sh
+brew install HarnageaGabriel/tap/trasloco
+```
+
+Windows, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add trasloco https://github.com/HarnageaGabriel/scoop-bucket
+scoop install trasloco
+```
+
+Both pin the release archive by its SHA-256 checksum. For the full
+signed-checksum and attestation verification, use
+[Download and verify](#download-and-verify).
+
+### Maintainer: publishing token
+
+The release workflow pushes the Homebrew formula to `HarnageaGabriel/homebrew-tap`
+and the Scoop manifest to `HarnageaGabriel/scoop-bucket` using a fine-grained
+personal access token stored as the repository secret `TAP_GITHUB_TOKEN`:
+
+1. Create a fine-grained personal access token (GitHub: Settings → Developer
+   settings → Fine-grained tokens) scoped to exactly those two repositories,
+   with Repository permissions → Contents: Read and write.
+2. Store it in `HarnageaGabriel/trasloco`: Settings → Secrets and variables →
+   Actions → new repository secret `TAP_GITHUB_TOKEN`.
+
+When the secret is absent, the release still succeeds and skips the tap and
+bucket uploads.
+
 ## Download and verify
 
 The examples use `v0.2.2` on Linux amd64. Change both variables for another

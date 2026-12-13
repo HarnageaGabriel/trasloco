@@ -288,6 +288,17 @@ On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/
 The [installation guide](docs/install.md) covers pinned versions, the install
 directory, and signed manual verification.
 
+From the next release, Homebrew (macOS and Linux) and Scoop (Windows) work too:
+
+```sh
+brew install HarnageaGabriel/tap/trasloco
+```
+
+```powershell
+scoop bucket add trasloco https://github.com/HarnageaGabriel/scoop-bucket
+scoop install trasloco
+```
+
 Or build from source with Go 1.26 or newer (see [go.mod](go.mod)):
 
 ```sh
