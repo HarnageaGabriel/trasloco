@@ -158,8 +158,10 @@ func TestConditionJobVectors(t *testing.T) {
 				return
 			}
 			// 074/075: the condition is untranslatable, so the conditioned
-			// job has no if and every one of its steps is a loud placeholder
-			// carrying the code.
+			// job itself is the section 2.5 job placeholder (5.4 rule 5): no
+			// if and the TRL-EXPR-0002 finding on the job. The emitter then
+			// reverts the step fragments inside the placeholder body
+			// (issue #121), covered end to end by internal/engine.
 			for _, job := range pipeline.Jobs {
 				if !hasExplicitCondition(job.If) {
 					continue
@@ -167,14 +169,23 @@ func TestConditionJobVectors(t *testing.T) {
 				if got := jobIfs[job.ID]; got != "" {
 					t.Errorf("job %q if = %q, want none", job.ID, got)
 				}
-				steps := actualJobSteps(pipeline, out, job.ID)
-				if len(steps) == 0 {
-					t.Fatalf("job %q has no steps", job.ID)
-				}
-				for index, step := range steps {
-					if step.placeholder != "TRL-EXPR-0002" || step.hasIf {
-						t.Errorf("job %q step %d = %+v, want a TRL-EXPR-0002 placeholder", job.ID, index, step)
+				jobID := QualifyID("job", job.ID)
+				found, placeholder, coded := false, false, false
+				for _, outcome := range out.Outcomes {
+					if outcome.Disposition.ID != jobID {
+						continue
 					}
+					found = true
+					placeholder = outcome.Disposition.Kind == "placeholder"
+					for _, finding := range outcome.Diagnostics {
+						coded = coded || finding.Code == "TRL-EXPR-0002"
+					}
+				}
+				if !found || !placeholder {
+					t.Errorf("job %q disposition is not a placeholder", job.ID)
+				}
+				if !coded {
+					t.Errorf("job %q is missing the TRL-EXPR-0002 finding", job.ID)
 				}
 			}
 			if diff := cmp.Diff(wantCodes[vector.id], conditionCodes(out)); diff != "" {
@@ -232,20 +243,6 @@ func actualSteps(pipeline *ir.Pipeline, out Output) []stepCondition {
 				}
 			}
 			steps = append(steps, condition)
-		}
-	}
-	return steps
-}
-
-// actualJobSteps reads the if/placeholder keys of one job's step fragments.
-func actualJobSteps(pipeline *ir.Pipeline, out Output, jobID string) []stepCondition {
-	all := actualSteps(pipeline, out)
-	var steps []stepCondition
-	for _, job := range pipeline.Jobs {
-		jobSteps := all[:len(job.Steps)]
-		all = all[len(job.Steps):]
-		if job.ID == jobID {
-			steps = append(steps, jobSteps...)
 		}
 	}
 	return steps
@@ -390,6 +387,8 @@ func TestConditionNumberSyntax(t *testing.T) {
 		{name: "fraction", number: "1.5", wantOK: true},
 		{name: "exponent", number: "1e3", wantOK: true},
 		{name: "signed exponent", number: "-0.5E-2", wantOK: true},
+		{name: "exact large integer", number: "9007199254740992", wantOK: true},
+		{name: "unsafe large integer", number: "9007199254740993123", wantOK: false},
 		{name: "leading dot", number: ".5", wantOK: false},
 		{name: "leading zero", number: "01", wantOK: false},
 		{name: "leading plus", number: "+5", wantOK: false},

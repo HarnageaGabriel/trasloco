@@ -236,6 +236,52 @@ func TestConvertConditionsEndToEnd(t *testing.T) {
 	}
 }
 
+// TestConvertJobConditionPlaceholderEndToEnd checks emit-gha.md 5.4 rule 5:
+// a job condition outside the verified subset makes the affected job itself
+// the section 2.5 job placeholder, with the condition diagnostic on the job,
+// instead of leaving the job rendered and placeholdering every step.
+func TestConvertJobConditionPlaceholderEndToEnd(t *testing.T) {
+	src := []byte("pool:\n  vmImage: ubuntu-22.04\nvariables:\n  mode: fast\njobs:\n" +
+		"  - job: build\n    condition: eq(variables.mode, 'fast')\n    steps:\n" +
+		"      - script: echo first\n      - script: echo second\n")
+	options := ConvertOptions{RepositoryType: normalize.RepositoryGitHub}
+	result, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if result.File == nil || len(result.File.Data) == 0 {
+		t.Fatalf("no file emitted; report: %+v", result.Report)
+	}
+	data := string(result.File.Data)
+	if got := strings.Count(data, "Manual conversion required"); got != 1 {
+		t.Fatalf("job placeholder steps = %d, want 1:\n%s", got, data)
+	}
+	for _, source := range []string{"echo first", "echo second"} {
+		if strings.Contains(data, source) {
+			t.Errorf("job placeholder rendered source text %q:\n%s", source, data)
+		}
+	}
+	if strings.Contains(data, "if:") {
+		t.Errorf("job placeholder kept a condition:\n%s", data)
+	}
+	found := false
+	for _, d := range result.Report.Files[0].Diagnostics {
+		if d.Code == "TRL-EXPR-0002" && d.Resource != nil && d.Resource.Key == "job:build" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("TRL-EXPR-0002 is not attached to job:build: %+v", result.Report.Files[0].Diagnostics)
+	}
+	findings, err := actionlint.Validate(context.Background(), result.File.Path, result.File.Data)
+	if err != nil {
+		t.Fatalf("actionlint: %v", err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("actionlint findings: %+v\n%s", findings, data)
+	}
+}
+
 // TestConvertResolveDiagnosticReachesReport checks a resolve-stage failure:
 // the missing template is an error diagnostic in the report and no file is
 // emitted.

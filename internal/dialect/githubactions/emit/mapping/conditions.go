@@ -2,6 +2,7 @@ package mapping
 
 import (
 	"math"
+	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,9 +23,10 @@ const opaqueConditionCode = "TRL-EXPR-0004"
 // concerns, so it never claims an ID: it writes the `if` of an emitted node
 // from the verified subset of section 5.10, and replaces an emitted step with
 // the section 2.5 placeholder together with a diagnostic when the condition is
-// outside that subset. A job condition outside the subset has no rendering of
-// its own, so every step of the job becomes a placeholder and the job carries
-// the diagnostic (never a silently dropped or altered condition).
+// outside that subset. A job condition outside the subset makes the job itself
+// the section 2.5 job placeholder, carrying the condition diagnostic (never a
+// silently dropped or altered condition); the emitter reverts the step
+// fragments inside it (issue #121).
 type conditionsMapper struct{}
 
 func (conditionsMapper) Concern() Concern { return Conditions }
@@ -37,8 +39,8 @@ func (conditionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Re
 		if claimed(jobID) {
 			failed = mapJobCondition(&result, job, jobID)
 		}
-		// A job condition outside the subset already placeholders every step;
-		// do not translate the step conditions on top of that.
+		// A job condition outside the subset placeholders the whole job; do
+		// not translate the step conditions on top of that.
 		if !claimed(jobID) || failed {
 			continue
 		}
@@ -56,9 +58,9 @@ func (conditionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Re
 	return result
 }
 
-// mapJobCondition renders the job `if` or, outside the subset, placeholders
-// every step and reports the condition on the job node. It reports whether the
-// condition was untranslatable.
+// mapJobCondition renders the job `if` or, outside the subset, makes the job
+// itself the section 2.5 placeholder with the condition finding on the job
+// node. It reports whether the condition was untranslatable.
 func mapJobCondition(result *Result, job ir.Job, jobID string) bool {
 	if !hasExplicitCondition(job.If) {
 		return false
@@ -67,19 +69,13 @@ func mapJobCondition(result *Result, job ir.Job, jobID string) bool {
 	// variable reference is translatable here.
 	translated := translateCondition(job.If, nil)
 	if !translated.ok {
-		for _, step := range job.Steps {
-			result.Fragment.Steps = append(result.Fragment.Steps, StepFragment{
-				Node:   QualifyID("step", job.ID, step.ID),
-				JobID:  job.ID,
-				StepID: step.ID,
-				Kind:   StepPlaceholder,
-				Code:   translated.code,
-				Name:   PlaceholderStepName(step),
-			})
-		}
+		// emit-gha.md 5.4 rule 5: the affected job is the job placeholder,
+		// with the condition diagnostic attached to the job (issue #121
+		// reverts the step fragments inside the placeholder body).
 		result.NodeDiagnostics = append(result.NodeDiagnostics, NodeDiagnostics{
 			Node:        jobID,
 			Diagnostics: []diag.Diagnostic{conditionFinding("job", jobID, job.Origin, translated.code)},
+			Placeholder: true,
 		})
 		return true
 	}
@@ -450,14 +446,24 @@ func quotedScalar(e *ir.Expr) (string, bool) {
 var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
 
 // conditionNumber reports whether a number literal is valid JSON number syntax
-// and survives a binary64 round trip: a finite value only (emit-gha.md 5.10
-// rule 3).
+// and survives a binary64 round trip (emit-gha.md 5.10 rule 3): the shortest
+// decimal of the parsed value denotes the same number. An integer or decimal
+// that the conversion changes, such as 9007199254740993123, is rejected so the
+// emitted condition keeps its value.
 func conditionNumber(text string) (string, bool) {
 	if !jsonNumber.MatchString(text) {
 		return "", false
 	}
 	value, err := strconv.ParseFloat(text, 64)
 	if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
+		return "", false
+	}
+	source, ok := new(big.Rat).SetString(text)
+	if !ok {
+		return "", false
+	}
+	round, ok := new(big.Rat).SetString(strconv.FormatFloat(value, 'f', -1, 64))
+	if !ok || source.Cmp(round) != 0 {
 		return "", false
 	}
 	return text, true
