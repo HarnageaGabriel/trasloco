@@ -4,11 +4,12 @@ Usage: python tools/branding/readme_art.py docs/assets
 
 Writes:
   readme-hero-light.svg / readme-hero-dark.svg  any-to-any architecture
-  readme-retired-check.svg                       terminal run of modernize --check
+  readme-retired-check-light.svg / -dark.svg     terminal run of modernize --check
   readme-lifecycle-light.svg / -dark.svg         plan/apply/resume/verify/rollback lifecycle
 
-Animations use SMIL, which GitHub renders in <img> SVGs. The terminal replays
-the real v0.1.0 output from a three-file sample repository; regenerate it if
+The hero and lifecycle use SMIL, which GitHub renders in <img> SVGs. The
+terminal uses CSS animation only and replays the real output of the README's
+60-second try; prefers-reduced-motion shows the final frame. Regenerate it if
 the command or catalog changes.
 """
 import os
@@ -150,79 +151,66 @@ def hero(t):
 
 # ---------------------------------------------------------------- terminal
 TW, LINE, PAD, CHAR = 1240, 20, 22, 6.63   # CHAR = advance of 11px monospace
-SCRIPT = [  # (kind, text)
-    ("cmd", "trasloco modernize --check --format text -- ."),
-    ("out", "azure-pipelines.yml:11:11  DotNetCoreCLI@1 -> DotNetCoreCLI@2  [replacement with input changes]"),
-    ("out", "    Replace DotNetCoreCLI@1 with DotNetCoreCLI@2 and review the replacement inputs before updating the pipeline."),
-    ("out", "    More: https://harnageagabriel.github.io/trasloco/tasks/dotnetcorecli-1/"),
-    ("blank", ""),
-    ("out", "templates/azurecli.yml:11:11  AzureCLI@0 -> AzureCLI@3  [manual migration]"),
-    ("out", "    Migrate this step manually to AzureCLI@3, reviewing the documented behavior and input differences."),
-    ("out", "    More: https://harnageagabriel.github.io/trasloco/tasks/azurecli-0/"),
-    ("blank", ""),
-    ("out", "templates/copyfiles.yml:11:11  CopyFiles@1 -> CopyFiles@2  [drop-in replacement]"),
+SCRIPT = [  # (kind, text) — real output of the README's 60-second try
+    ("cmd", "trasloco modernize --check azure-pipelines.yml"),
+    ("out", "azure-pipelines.yml:5:11  CopyFiles@1 -> CopyFiles@2  [drop-in replacement]"),
     ("out", "    Replace CopyFiles@1 with CopyFiles@2."),
     ("out", "    More: https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/"),
     ("blank", ""),
-    ("out", "Found 3 retired task reference(s) in 3 file(s): 1 drop-in, 1 with input changes, 1 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal)."),
+    ("out", "Found 1 retired task reference(s) in 1 file(s): 1 drop-in, 0 with input changes, 0 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal)."),
     ("cmd", "echo $?"),
     ("status", "5"),
 ]
-CYCLE = 12.0
+TERM = {
+    "light": dict(panel="#FFFFFF", bar="#F6F8FA", line="#D0D7DE", ink="#1B2433", muted="#59636E", status="#CF222E"),
+    "dark": dict(panel="#0D1117", bar="#161B22", line="#3D444D", ink="#E6EDF3", muted="#9198A1", status="#FF7B72"),
+}
 
 
-def terminal():
+def terminal(t):
     for kind, text in SCRIPT:
         rendered = "$ " + text if kind == "cmd" else text
         assert PAD + len(rendered) * CHAR < TW - 16, rendered
-    assert PAD + len("$ ") * CHAR < TW - 16
     th = 44 + PAD + LINE * (len(SCRIPT) + 1) + PAD
+    # base styles are the final frame; animations hide content until their
+    # delay, so prefers-reduced-motion (animation: none) shows the full run
+    css = ["@keyframes reveal{from{opacity:0}to{opacity:1}}",
+           "@keyframes blink{0%,49.9%{opacity:1}50%,100%{opacity:0}}"]
     p = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TW} {th}" width="{TW}" height="{th}" '
-         f'role="img" aria-label="Terminal: trasloco finds three retired Azure Pipelines tasks and exits with status 5">',
+         f'role="img" aria-label="Terminal: trasloco modernize --check finds the retired CopyFiles@1 task in '
+         f'azure-pipelines.yml, suggests CopyFiles@2 and exits with status 5">',
          '<title>trasloco modernize --check output</title>',
-         f'<rect width="{TW}" height="{th}" rx="12" fill="#0D1117" stroke="#3D444D"/>',
-         f'<rect width="{TW}" height="36" rx="12" fill="#161B22"/><rect y="24" width="{TW}" height="12" fill="#161B22"/>',
+         f'<rect width="{TW}" height="{th}" rx="12" fill="{t["panel"]}" stroke="{t["line"]}"/>',
+         f'<rect width="{TW}" height="36" rx="12" fill="{t["bar"]}"/><rect y="24" width="{TW}" height="12" fill="{t["bar"]}"/>',
          '<circle cx="22" cy="18" r="6" fill="#FF5F57"/><circle cx="42" cy="18" r="6" fill="#FEBC2E"/>'
          '<circle cx="62" cy="18" r="6" fill="#28C840"/>',
-         f'<text x="{TW / 2}" y="22" text-anchor="middle" font-family="{SANS}" font-size="12" fill="#9198A1">'
-         'trasloco modernize --check · sample repository</text>',
-         # master clock
-         f'<rect width="0" height="0"><animate id="clk" attributeName="x" from="0" to="0" dur="{CYCLE}s" '
-         'begin="0s;clk.end"/></rect>',
+         f'<text x="{TW / 2}" y="22" text-anchor="middle" font-family="{SANS}" font-size="12" fill="{t["muted"]}">'
+         'trasloco modernize --check · 60-second try</text>',
          f'<g font-family="{MONO}" font-size="11" xml:space="preserve" style="white-space:pre">']
-    t = 0.6
+    delay = 0.6
     y = 44 + PAD
-    defs = []
     for i, (kind, text) in enumerate(SCRIPT):
         if kind == "cmd":
             n = len(text) + 2
-            dur = min(2.2, 0.35 + n * 0.018)
-            defs.append(f'<clipPath id="c{i}"><rect x="{PAD - 2}" y="{y - 15}" height="{LINE}" width="{n * CHAR + 6:.0f}">'
-                        f'<set attributeName="width" to="0" begin="clk.begin"/>'
-                        f'<animate attributeName="width" from="0" to="{n * CHAR + 6:.0f}" dur="{dur:.2f}s" '
-                        f'begin="clk.begin+{t:.2f}s" fill="freeze" calcMode="discrete" '
-                        f'values="{";".join(f"{k * CHAR:.0f}" for k in range(0, n + 1))}"/></rect></clipPath>')
-            p.append(f'<text x="{PAD}" y="{y}" clip-path="url(#c{i})">'
-                     f'<tspan fill="{TAPE}">$ </tspan><tspan fill="#E6EDF3">{term_text(text)}</tspan></text>')
-            t += dur + 0.45
+            dur = max(0.4, n * 0.03)
+            css.append(f"@keyframes type{i}{{from{{clip-path:inset(0 100% 0 0)}}to{{clip-path:inset(0 0 0 0)}}}}")
+            css.append(f".tp{i}{{animation:type{i} {dur:.2f}s steps({n}) {delay:.2f}s both}}")
+            p.append(f'<text x="{PAD}" y="{y}" class="tp{i}"><tspan fill="{TAPE}">$ </tspan>'
+                     f'<tspan fill="{t["ink"]}">{term_text(text)}</tspan></text>')
+            delay += dur + 0.45
         elif kind != "blank":
-            color = "#FF7B72" if kind == "status" else "#E6EDF3"
+            color = t["status"] if kind == "status" else t["ink"]
             weight = ' font-weight="700"' if kind == "status" else ""
-            body = f'<tspan fill="{color}"{weight}>{term_text(text)}</tspan>'
-            p.append(f'<text x="{PAD}" y="{y}">{body}'
-                     f'<set attributeName="opacity" to="0" begin="clk.begin"/>'
-                     f'<set attributeName="opacity" to="1" begin="clk.begin+{t:.2f}s"/></text>')
-            t += 0.20
+            css.append(f".ln{i}{{animation:reveal 0.01s steps(1) {delay:.2f}s both}}")
+            p.append(f'<text x="{PAD}" y="{y}" fill="{color}"{weight} class="ln{i}">{term_text(text)}</text>')
+            delay += 0.25
         y += LINE
-    # blinking cursor on the last prompt line
-    p.append(f'<text x="{PAD}" y="{y}"><tspan fill="{TAPE}">$ </tspan>'
-             f'<tspan fill="#E6EDF3">▍<animate attributeName="opacity" values="1;0;1" dur="1s" '
-             f'repeatCount="indefinite"/></tspan>'
-             f'<set attributeName="opacity" to="0" begin="clk.begin"/>'
-             f'<set attributeName="opacity" to="1" begin="clk.begin+{t + 0.3:.2f}s"/></text>')
-    assert t + 3 < CYCLE, t
+    css.append(f".end{{animation:reveal 0.01s steps(1) {delay + 0.3:.2f}s both}}")
+    css.append(f".cur{{animation:blink 1s linear {delay + 0.3:.2f}s infinite}}")
+    p.append(f'<text x="{PAD}" y="{y}" class="end"><tspan fill="{TAPE}">$ </tspan>'
+             f'<tspan fill="{t["ink"]}" class="cur">▍</tspan></text>')
     p.append("</g>")
-    p.insert(1, "<defs>" + "".join(defs) + "</defs>")
+    p.insert(1, "<style>" + "".join(css) + "@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>")
     p.append("</svg>")
     return "".join(p)
 
@@ -332,5 +320,6 @@ for name, theme in THEMES.items():
         f.write(hero(theme) + "\n")
     with open(os.path.join(OUT, f"readme-lifecycle-{name}.svg"), "w", encoding="utf-8", newline="\n") as f:
         f.write(lifecycle(theme) + "\n")
-with open(os.path.join(OUT, "readme-retired-check.svg"), "w", encoding="utf-8", newline="\n") as f:
-    f.write(terminal() + "\n")
+for name, colors in TERM.items():
+    with open(os.path.join(OUT, f"readme-retired-check-{name}.svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(terminal(colors) + "\n")
