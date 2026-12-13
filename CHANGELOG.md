@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
+### Added
+
+- A pre-commit hook that runs `trasloco modernize --check` (#70).
+- The modernize JSON report now has a top-level `schemaVersion: 1`, with a
+  documented shape and additive-only changes within version 1 (#125).
+- One-command install scripts for Linux, macOS and Windows that verify release
+  checksums, and the signature when cosign is available (#134).
+- Catalog entries carry a per-task source link (#128).
+- A weekly job checks the catalog against upstream for new deprecations (#127).
+
+### Fixed
+
+- Faster position lookup when a pipeline is rejected by the parser (#73).
+
 ### Changed
 
 - Microsoft moved the Azure Pipelines task retirement date to 2026-11-24;
