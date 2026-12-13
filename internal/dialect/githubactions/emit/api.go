@@ -394,6 +394,10 @@ func requirementDisposition(r requirement, context outcomeContext) Disposition {
 		if context.noFile {
 			return noFilePlaceholder(r)
 		}
+		if r.Kind == "step" {
+			rule := stepKindRule(r.StepKind)
+			return Disposition{ID: r.ID, Kind: rule.kind, Fidelity: rule.fidelity}
+		}
 		return Disposition{ID: r.ID, Kind: DispositionPlaceholder, Fidelity: diag.FidelityNeedsManual}
 	default:
 		// Unreachable: the walker only produces the kinds above. The branch
@@ -457,10 +461,7 @@ func requirementFindings(r requirement, context outcomeContext) []diag.Diagnosti
 		}
 		return findings
 	case "step":
-		if r.StepKind == ir.StepAction {
-			return []diag.Diagnostic{newFinding(actionTaskCode, r)}
-		}
-		return []diag.Diagnostic{newFinding(manualConversionCode, r)}
+		return []diag.Diagnostic{newFinding(stepKindRule(r.StepKind).code, r)}
 	default:
 		return []diag.Diagnostic{newFinding(manualConversionCode, r)}
 	}
@@ -504,13 +505,11 @@ func ruleForFeature(nodeKind string, feature string) featureRule {
 	switch {
 	case nodeKind == "pipeline" && feature == "concurrency":
 		return featureRule{DispositionDropped, unsupportedConstructCode, diag.FidelityUnsupported}
-	case nodeKind == "job" && feature == "permissions":
-		return featureRule{DispositionDropped, permissionWideningCode, diag.FidelityApproximated}
 	case nodeKind == "job":
 		// container, services, matrix, deployment, outputs, uses, concurrency
 		// (emit-gha.md master table, job features row: the job placeholder
 		// replaces the whole job body).
-		return featureRule{DispositionPlaceholder, manualConversionCode, diag.FidelityNeedsManual}
+		return jobFeatureRule(feature)
 	case nodeKind == "step":
 		// checkout-path, checkout-repository, run-operations (sections 5.6 to
 		// 5.8: the step placeholder replaces the step).
