@@ -22,7 +22,7 @@ func TestExtractTasksFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := extractTasks(context.Background(), []namedData{{name: "ExampleTaskV2", data: data}})
+	got, err := extractTasks(context.Background(), []namedData{{name: "ExampleTaskV2", data: data}}, tasksSHA)
 	if err != nil {
 		t.Fatalf("extractTasks() error = %v", err)
 	}
@@ -132,7 +132,7 @@ func TestRemoteTaskFilesAndTruncatedTree(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	files, err := remoteTaskFiles(context.Background(), server.URL, server.URL)
+	files, err := remoteTaskFiles(context.Background(), server.URL, server.URL, tasksSHA)
 	if err != nil {
 		t.Fatalf("remoteTaskFiles() error = %v", err)
 	}
@@ -144,8 +144,46 @@ func TestRemoteTaskFilesAndTruncatedTree(t *testing.T) {
 		_, _ = w.Write([]byte(`{"tree":[],"truncated":true}`))
 	}))
 	defer truncated.Close()
-	if _, err := remoteTaskFiles(context.Background(), truncated.URL, truncated.URL); err == nil || !strings.Contains(err.Error(), "truncated") {
+	if _, err := remoteTaskFiles(context.Background(), truncated.URL, truncated.URL, tasksSHA); err == nil || !strings.Contains(err.Error(), "truncated") {
 		t.Fatalf("remoteTaskFiles(truncated) error = %v", err)
+	}
+}
+
+func TestRunTasksCommitFlag(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/task.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	var treePath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "/git/trees/"):
+			treePath = r.URL.Path
+			_, _ = w.Write([]byte(`{"tree":[{"path":"Tasks/ExampleV1/task.json","type":"blob"}],"truncated":false}`))
+		case strings.HasSuffix(r.URL.Path, "/task.json"):
+			_, _ = w.Write(fixture)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	out := filepath.Join(t.TempDir(), "tasks.yaml")
+	if err := run(context.Background(), []string{"tasks", "--api-base", server.URL, "--raw-base", server.URL, "--commit", commit, "--out", out}); err != nil {
+		t.Fatalf("run(tasks --commit) error = %v", err)
+	}
+	if !strings.Contains(treePath, commit) {
+		t.Fatalf("tree request %q does not use commit %s", treePath, commit)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "# Source: "+tasksRepo+" @ "+commit) || !strings.Contains(string(data), "commit: "+commit) {
+		t.Fatalf("generated catalog does not record commit %s", commit)
+	}
+	if err := run(context.Background(), []string{"tasks", "--src", t.TempDir(), "--commit", "not-a-sha", "--out", filepath.Join(t.TempDir(), "bad.yaml")}); err == nil {
+		t.Fatal("run(tasks --commit invalid) error = nil")
 	}
 }
 
@@ -267,7 +305,7 @@ func TestLookupDeterminismAndConflict(t *testing.T) {
 		t.Fatalf("lookup(equal variants) = %#v, %v, %v", value, ok, err)
 	}
 	data := []byte(`{"Name":"Example","ID":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","Version":{"Major":1,"MAJOR":2,"Minor":0,"Patch":0}}`)
-	_, err := extractTasks(context.Background(), []namedData{{name: "ExampleV1", data: data}})
+	_, err := extractTasks(context.Background(), []namedData{{name: "ExampleV1", data: data}}, tasksSHA)
 	if err == nil || !strings.Contains(err.Error(), "task Example") || !strings.Contains(err.Error(), `key "major"`) {
 		t.Fatalf("extractTasks(conflicting casing) error = %v", err)
 	}

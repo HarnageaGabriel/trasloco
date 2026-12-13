@@ -43,10 +43,17 @@ func TestModernizeJSONAndSARIFShape(t *testing.T) {
 		t.Fatalf("json exit = %d, stderr = %s", code, stderr)
 	}
 	var report struct {
-		Findings []map[string]any `json:"findings"`
+		SchemaVersion int              `json:"schemaVersion"`
+		Findings      []map[string]any `json:"findings"`
 	}
 	if err := json.Unmarshal([]byte(output), &report); err != nil {
 		t.Fatal(err)
+	}
+	if report.SchemaVersion != 1 {
+		t.Fatalf("schemaVersion = %d", report.SchemaVersion)
+	}
+	if !strings.Contains(output, `"schemaVersion": 1`) || strings.Index(output, `"schemaVersion"`) > strings.Index(output, `"findings"`) {
+		t.Fatalf("schemaVersion must be the first key: %s", output)
 	}
 	if len(report.Findings) != 5 {
 		t.Fatalf("findings = %d", len(report.Findings))
@@ -93,6 +100,25 @@ func TestModernizeJSONAndSARIFShape(t *testing.T) {
 		if result.RuleID == "" || len(result.Locations) != 1 || result.Locations[0].PhysicalLocation.ArtifactLocation.URI == "" || result.Locations[0].PhysicalLocation.Region.StartLine == 0 || result.Locations[0].PhysicalLocation.Region.StartColumn == 0 {
 			t.Fatalf("invalid SARIF result: %#v", result)
 		}
+	}
+}
+
+func TestModernizeJSONSummaryOnlyOnWrite(t *testing.T) {
+	root := writeTree(t, map[string]string{"pipeline.yml": retiredCopy})
+	code, output, stderr := executeModernize(t, "modernize", "--write", "--format", "json", root)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("write exit = %d, stderr = %s", code, stderr)
+	}
+	if !strings.Contains(output, `"summary":`) || !strings.Contains(output, `"summaryText":`) {
+		t.Fatalf("write report must include summary and summaryText: %s", output)
+	}
+	root = writeTree(t, map[string]string{"pipeline.yml": retiredCopy})
+	code, output, stderr = executeModernize(t, "modernize", "--check", "--format", "json", root)
+	if code != ExitPolicy || stderr != "" {
+		t.Fatalf("check exit = %d, stderr = %s", code, stderr)
+	}
+	if strings.Contains(output, `"summary":`) || strings.Contains(output, `"summaryText":`) {
+		t.Fatalf("check report must omit summary and summaryText: %s", output)
 	}
 }
 

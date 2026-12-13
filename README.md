@@ -234,9 +234,17 @@ Migration tools fail on the edge cases, so trasloco is tested against them:
 
 ## Getting started
 
-Download a verified Linux, macOS, or Windows release using the
-[installation guide](docs/install.md), or build from source with Go 1.26 or
-newer (see [go.mod](go.mod)):
+Install the latest release with one command on Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh | sh
+```
+
+On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.ps1 | iex`.
+The [installation guide](docs/install.md) covers pinned versions, the install
+directory, and signed manual verification.
+
+Or build from source with Go 1.26 or newer (see [go.mod](go.mod)):
 
 ```sh
 git clone https://github.com/HarnageaGabriel/trasloco.git
@@ -343,9 +351,24 @@ representation (IR); its specification is [docs/spec/ir.md](docs/spec/ir.md).
 
 ## Professional services
 
-trasloco is and will remain free. If you want help planning or running a
-pipeline migration, or upgrading Azure Pipelines before the task removal date,
-the maintainer offers professional migration services:
+trasloco is and will remain free. The maintainer offers fixed-scope paid
+services for teams that want hands-on help with Azure Pipelines before the
+task removal on **2027-03-15**:
+
+- **Assessment**: a survey of your repositories against the retirement
+  catalog, with an inventory of what is exposed.
+- **Remediation plan**: which tasks can be rewritten safely with
+  `modernize --write`, which need manual migration, and in what order.
+- **Workshop**: guidance to run and review `modernize` rewrites with your own
+  team against your repositories.
+- **Fixed-scope report**: a per-repository findings and readiness report you
+  can act on.
+
+For planning beyond pipeline YAML, note that Microsoft has announced the
+retirement of the Azure DevOps workload identity federation issuer for
+**2027-07-01**.
+
+Contact is via GitHub issues, or the maintainer directly at
 gabriel.harnagea06@gmail.com.
 
 ## License

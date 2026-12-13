@@ -38,13 +38,14 @@ func writeModernizeReport(a *app, format string, result modernizeResult, executi
 // is present (never null). filesScanned counts the YAML files read;
 // filesSkipped is the part of them that is not an Azure Pipelines file.
 type modernizeJSONReport struct {
-	Diagnostics  []diag.Diagnostic   `json:"diagnostics"`
-	Summary      *modernizeSummary   `json:"summary,omitempty"`
-	SummaryText  string              `json:"summaryText,omitempty"`
-	Findings     []modernize.Finding `json:"findings"`
-	Warnings     []modernizeWarning  `json:"warnings"`
-	FilesScanned int                 `json:"filesScanned"`
-	FilesSkipped int                 `json:"filesSkipped"`
+	SchemaVersion int                 `json:"schemaVersion"`
+	Diagnostics   []diag.Diagnostic   `json:"diagnostics"`
+	Summary       *modernizeSummary   `json:"summary,omitempty"`
+	SummaryText   string              `json:"summaryText,omitempty"`
+	Findings      []modernize.Finding `json:"findings"`
+	Warnings      []modernizeWarning  `json:"warnings"`
+	FilesScanned  int                 `json:"filesScanned"`
+	FilesSkipped  int                 `json:"filesSkipped"`
 }
 
 type modernizeSummary struct {
@@ -58,7 +59,7 @@ func (s modernizeSummary) String() string {
 }
 
 func modernizeJSON(result modernizeResult) modernizeJSONReport {
-	report := modernizeJSONReport{Findings: result.findings, Warnings: result.warnings, FilesScanned: result.scanned, FilesSkipped: result.skipped}
+	report := modernizeJSONReport{SchemaVersion: 1, Findings: result.findings, Warnings: result.warnings, FilesScanned: result.scanned, FilesSkipped: result.skipped}
 	report.Diagnostics, report.Summary = result.diagnostics, result.summary
 	if report.Summary != nil {
 		report.SummaryText = report.Summary.String()
