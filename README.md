@@ -106,7 +106,7 @@ and fail commits that leave retired Azure Pipelines tasks (see the
 [installation guide](docs/install.md#pre-commit)).
 
 Microsoft has scheduled 73 built-in task versions in **Azure DevOps Services**
-for retirement on **2026-10-15**; on **2027-03-15** they are removed and
+for retirement on **2026-11-24**; on **2027-03-15** they are removed and
 pipelines that still use them fail
 ([official announcement](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement)).
 trasloco ships that list as data and checks pipeline YAML with its full parser.

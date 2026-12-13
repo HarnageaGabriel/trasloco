@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Microsoft moved the Azure Pipelines task retirement date to 2026-11-24;
+  the removal date (2027-03-15) is unchanged. Catalog, docs and report output
+  updated to match (#140).
+
 ## [0.2.1] - 2026-10-15
 
 ### Fixed
