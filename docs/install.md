@@ -189,10 +189,16 @@ trasloco modernize --check --format text -- .
 
 To check several repositories without cloning them yourself, list one clone URL
 or GitHub `owner/repo` per line in a file (blank lines and `#` comments are
-ignored). Each repository is shallow-cloned into a temporary directory, scanned
-and removed afterwards. A repository that cannot be cloned is reported as failed
-and the others still run. Per-repository results use the line as the root label,
-in file order. The mode is read-only and refuses `--write`.
+ignored). Accepted values are `https://`, `ssh://`, scp-like `user@host:path`,
+local filesystem paths and `owner/repo`; `file://` and other schemes, transport
+helpers (`::`) and URLs with a query or fragment are refused. Each repository is
+cloned into a temporary directory without checking out a work tree, scanned and
+removed afterwards; only regular `.yml`/`.yaml` blobs are read, LFS and filters
+do not run, and a per-repository timeout applies. Credentials embedded in a URL
+never appear in reports, and HTTPS credential helpers still work. A repository
+that cannot be cloned is reported as failed and the others still run.
+Per-repository results use the userinfo-free line as the root label, in file
+order. The mode is read-only and refuses `--write`.
 
 ```sh
 cat >repos.txt <<'EOF'

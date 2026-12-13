@@ -5,21 +5,28 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"github.com/HarnageaGabriel/trasloco/internal/yamlx"
 )
 
-const modernizeRepoConcurrency = 4
+const (
+	modernizeRepoConcurrency = 4
+	modernizeCloneTimeout    = 3 * time.Minute
+)
 
 type modernizeRepo struct {
 	label string
@@ -27,7 +34,7 @@ type modernizeRepo struct {
 }
 
 var (
-	repoURLUserInfo = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+@`)
+	repoUserInfo    = regexp.MustCompile(`(?i)[^@\s/:]+(?::[^@\s/]*)?@`)
 	repoSCPLike     = regexp.MustCompile(`^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^@\s]+$`)
 	repoOwners      = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	repoWindowsPath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
@@ -50,7 +57,11 @@ func runModernizeRepos(ctx context.Context, a *app, options modernizeOptions) er
 	if err != nil {
 		return fmt.Errorf("create temporary directory: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(base) }()
+	defer func() {
+		if removeErr := removeModernizeTemp(base); removeErr != nil {
+			_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: could not clean up temporary clones: %v\n", removeErr)
+		}
+	}()
 	hooks := filepath.Join(base, "no-hooks")
 
 	cloneErrs := make([]error, len(repos))
@@ -67,7 +78,9 @@ func runModernizeRepos(ctx context.Context, a *app, options modernizeOptions) er
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			dest := filepath.Join(base, fmt.Sprintf("repo-%d", index))
-			if cloneErr := cloneModernizeRepo(ctx, repos[index].url, dest, hooks); cloneErr != nil {
+			cloneCtx, cancel := context.WithTimeout(ctx, modernizeCloneTimeout)
+			defer cancel()
+			if cloneErr := cloneModernizeRepo(cloneCtx, repos[index].url, dest, hooks); cloneErr != nil {
 				cloneErrs[index] = cloneErr
 			}
 		}(index)
@@ -135,7 +148,7 @@ func readModernizeRepoFile(path string) ([]modernizeRepo, error) {
 		if err != nil {
 			return nil, fmt.Errorf("--repos-file line %d: %w", number+1, err)
 		}
-		label := repoURLUserInfo.ReplaceAllString(line, "$1")
+		label := modernizeRepoLabel(line)
 		key := label + "\x00" + cloneURL
 		if seen[key] {
 			continue
@@ -146,9 +159,17 @@ func readModernizeRepoFile(path string) ([]modernizeRepo, error) {
 	return repos, nil
 }
 
-// modernizeRepoCloneURL accepts only https, ssh, local file URLs/paths and
-// GitHub owner/repo shorthand. Lines starting with '-' are refused so a value
-// can never be read as a git option, even though callers also pass '--'.
+// modernizeRepoLabel is the repository spec with userinfo stripped, so a
+// credential can never reach a report path, warning or error.
+func modernizeRepoLabel(line string) string {
+	return repoUserInfo.ReplaceAllString(line, "")
+}
+
+// modernizeRepoCloneURL accepts only https, ssh, scp-like user@host:path, local
+// filesystem paths and GitHub owner/repo shorthand. Lines starting with '-' are
+// refused so a value can never be read as a git option, even though callers also
+// pass '--'. Queries, fragments and transport helpers are refused because they
+// can carry credentials or run programs.
 func modernizeRepoCloneURL(line string) (string, error) {
 	if strings.HasPrefix(line, "-") {
 		return "", errors.New("repository must not start with '-'")
@@ -158,23 +179,20 @@ func modernizeRepoCloneURL(line string) (string, error) {
 			return "", errors.New("repository contains control characters")
 		}
 	}
+	if strings.Contains(line, "::") {
+		return "", errors.New("repository must not use a transport helper")
+	}
 	lower := strings.ToLower(line)
-	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "ssh://") || strings.HasPrefix(lower, "file://") {
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "ssh://") {
 		parsed, err := url.Parse(line)
 		if err != nil {
 			return "", errors.New("invalid repository URL")
 		}
-		switch parsed.Scheme {
-		case "file":
-			if parsed.Path == "" {
-				return "", errors.New("file URL needs a path")
-			}
-		case "https", "ssh":
-			if parsed.Host == "" {
-				return "", errors.New("repository URL needs a host")
-			}
-		default:
-			return "", fmt.Errorf("unsupported URL scheme %q", parsed.Scheme)
+		if parsed.Host == "" {
+			return "", errors.New("repository URL needs a host")
+		}
+		if parsed.RawQuery != "" || parsed.Fragment != "" {
+			return "", errors.New("repository URL must not contain a query or fragment")
 		}
 		return line, nil
 	}
@@ -182,6 +200,9 @@ func modernizeRepoCloneURL(line string) (string, error) {
 		return "", errors.New("unsupported URL scheme")
 	}
 	if repoSCPLike.MatchString(line) {
+		if strings.ContainsAny(line, "?#") {
+			return "", errors.New("repository must not contain a query or fragment")
+		}
 		return line, nil
 	}
 	if repoWindowsPath.MatchString(line) || strings.HasPrefix(line, "/") || strings.HasPrefix(line, "\\") || strings.HasPrefix(line, ".") {
@@ -193,28 +214,118 @@ func modernizeRepoCloneURL(line string) (string, error) {
 			return "https://github.com/" + line, nil
 		}
 	}
-	return line, nil
+	return "", errors.New("unsupported repository reference")
 }
 
 func cloneModernizeRepo(ctx context.Context, cloneURL, dest, hooks string) error {
 	args := []string{
-		"-c", "core.hooksPath=" + hooks,
-		"-c", "submodule.recurse=false",
-		"clone", "--depth", "1", "--no-tags", "--single-branch",
-		"--no-recurse-submodules", "--quiet", "--", cloneURL, dest,
+		"-c", "protocol.allow=never",
+		"-c", "protocol.https.allow=always",
+		"-c", "protocol.ssh.allow=always",
 	}
+	if repoUsesFileProtocol(cloneURL) {
+		args = append(args, "-c", "protocol.file.allow=always")
+	}
+	args = append(args,
+		"-c", "core.hooksPath="+hooks,
+		"-c", "submodule.recurse=false",
+		"-c", "filter.lfs.smudge=",
+		"-c", "filter.lfs.process=",
+		"clone", "--no-checkout", "--depth", "1", "--no-tags", "--single-branch",
+		"--no-recurse-submodules", "--quiet", "--", cloneURL, dest,
+	)
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed git binary, validated arguments, no shell.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return errors.New(sanitizeGitCloneError(stderr.String(), err))
+		return errors.New(sanitizeGitError(stderr.String(), err))
+	}
+	return materializeModernizeYAML(ctx, dest)
+}
+
+// repoUsesFileProtocol reports whether cloneURL is a local path, which git
+// clones over its file transport.
+func repoUsesFileProtocol(cloneURL string) bool {
+	lower := strings.ToLower(cloneURL)
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "ssh://") {
+		return false
+	}
+	return !repoSCPLike.MatchString(cloneURL)
+}
+
+// materializeModernizeYAML writes only regular *.yml/*.yaml blobs from HEAD into
+// dest. Reading blobs directly runs no checkout filters and creates no symlinks,
+// and the per-file cap matches the scanner's input limit.
+func materializeModernizeYAML(ctx context.Context, dest string) error {
+	listing, err := runModernizeGit(ctx, dest, "ls-tree", "-r", "-l", "-z", "HEAD")
+	if err != nil {
+		return err
+	}
+	for _, entry := range bytes.Split(listing, []byte{0}) {
+		meta, name, ok := strings.Cut(string(entry), "\t")
+		if !ok {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) != 4 || fields[1] != "blob" || (fields[0] != "100644" && fields[0] != "100755") {
+			continue
+		}
+		if !pipelineExtension(name) {
+			continue
+		}
+		size, sizeErr := strconv.ParseInt(fields[3], 10, 64)
+		if sizeErr != nil || size > yamlx.DefaultSizeLimit {
+			continue
+		}
+		clean := filepath.Clean(filepath.FromSlash(name))
+		if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+			continue
+		}
+		data, err := runModernizeGit(ctx, dest, "cat-file", "blob", fields[2])
+		if err != nil {
+			return err
+		}
+		if int64(len(data)) > yamlx.DefaultSizeLimit {
+			continue
+		}
+		target := filepath.Join(dest, clean)
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			return fmt.Errorf("write YAML from clone: %w", err)
+		}
+		if err := os.WriteFile(target, data, 0o644); err != nil { //nolint:gosec // validated relative path inside the temporary clone.
+			return fmt.Errorf("write YAML from clone: %w", err)
+		}
 	}
 	return nil
 }
 
-func sanitizeGitCloneError(stderr string, err error) string {
-	text := repoURLUserInfo.ReplaceAllString(stderr, "$1")
+func runModernizeGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // fixed git binary, fixed subcommands, no shell.
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, errors.New(sanitizeGitError(stderr.String(), err))
+	}
+	return stdout.Bytes(), nil
+}
+
+// removeModernizeTemp clears git's read-only object files before deleting the
+// tree, which Windows refuses otherwise.
+func removeModernizeTemp(base string) error {
+	_ = filepath.WalkDir(base, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			_ = os.Chmod(path, 0o600) //nolint:gosec // path comes from walking our own temporary tree.
+		}
+		return nil
+	})
+	return os.RemoveAll(base)
+}
+
+func sanitizeGitError(stderr string, err error) string {
+	text := repoUserInfo.ReplaceAllString(stderr, "")
 	line := ""
 	for _, candidate := range strings.Split(text, "\n") {
 		if candidate = strings.TrimSpace(candidate); candidate != "" {
@@ -222,9 +333,9 @@ func sanitizeGitCloneError(stderr string, err error) string {
 		}
 	}
 	if line == "" {
-		line = err.Error()
+		line = repoUserInfo.ReplaceAllString(err.Error(), "")
 	}
-	return "git clone failed: " + line
+	return "git failed: " + line
 }
 
 // scanModernizeRepoFiles lists the YAML files of one clone and relabels their

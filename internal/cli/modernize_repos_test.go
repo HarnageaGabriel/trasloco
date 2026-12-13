@@ -151,10 +151,40 @@ func TestModernizeRepoCloneURL(t *testing.T) {
 			t.Fatalf("%q -> %q, %v; want %q", line, got, err, want)
 		}
 	}
-	for _, line := range []string{"-oProxyCommand=calc", "http://example.com/r.git", "git://example.com/r.git", "https://"} {
+	rejected := []string{
+		"-oProxyCommand=calc",
+		"http://example.com/r.git",
+		"git://example.com/r.git",
+		"file:///tmp/repo",
+		"ext::sh -c calc",
+		"fd::3",
+		"https://",
+		"https://example.com/o/r?token=supersecret",
+		"https://example.com/o/r#supersecret",
+		"owner/repo/r",
+	}
+	for _, line := range rejected {
 		if _, err := modernizeRepoCloneURL(line); err == nil {
 			t.Fatalf("%q must be rejected", line)
 		}
+	}
+}
+
+func TestModernizeRepoFileRefusesSecrets(t *testing.T) {
+	for _, line := range []string{
+		"https://example.com/o/r?token=supersecret",
+		"https://example.com/o/r#supersecret",
+	} {
+		if _, err := readModernizeRepoFile(writeReposFile(t, line)); err == nil || strings.Contains(err.Error(), "supersecret") {
+			t.Fatalf("%q: err = %v", line, err)
+		}
+	}
+	repos, err := readModernizeRepoFile(writeReposFile(t, "https://user:pass@example.com/org/repo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 1 || strings.Contains(repos[0].label, "pass") || repos[0].label != "https://example.com/org/repo" {
+		t.Fatalf("label = %q", repos[0].label)
 	}
 }
 
@@ -166,8 +196,13 @@ func TestModernizeRepoFileRedactsCredentials(t *testing.T) {
 	if len(repos) != 1 || strings.Contains(repos[0].label, "secret") || repos[0].label != "https://example.com/org/repo" {
 		t.Fatalf("label = %q", repos[0].label)
 	}
-	message := sanitizeGitCloneError("fatal: unable to access 'https://token:secret@example.com/org/repo': denied", os.ErrPermission)
-	if strings.Contains(message, "secret") {
-		t.Fatalf("clone error leaked credentials: %s", message)
+	for _, stderr := range []string{
+		"fatal: unable to access 'https://token:secret@example.com/org/repo': denied",
+		"fatal: could not read from 'user:pass@example.com:org/repo'",
+	} {
+		message := sanitizeGitError(stderr, os.ErrPermission)
+		if strings.Contains(message, "secret") || strings.Contains(message, "pass") {
+			t.Fatalf("clone error leaked credentials: %s", message)
+		}
 	}
 }
