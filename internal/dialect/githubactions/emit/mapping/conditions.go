@@ -2,6 +2,7 @@ package mapping
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -444,9 +445,17 @@ func quotedScalar(e *ir.Expr) (string, bool) {
 	return "", false
 }
 
-// conditionNumber reports whether a number literal survives a binary64 round
-// trip: a finite value only (emit-gha.md 5.10 rule 3).
+// jsonNumber matches the JSON number grammar, the only spelling GitHub accepts
+// as a numeric literal (emit-gha.md 5.10 rule 3).
+var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
+
+// conditionNumber reports whether a number literal is valid JSON number syntax
+// and survives a binary64 round trip: a finite value only (emit-gha.md 5.10
+// rule 3).
 func conditionNumber(text string) (string, bool) {
+	if !jsonNumber.MatchString(text) {
+		return "", false
+	}
 	value, err := strconv.ParseFloat(text, 64)
 	if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
 		return "", false

@@ -376,6 +376,53 @@ func TestConditionDefaultAndLiteral(t *testing.T) {
 	}
 }
 
+// TestConditionNumberSyntax covers the JSON number grammar of emit-gha.md 5.10
+// rule 3: only a JSON number spelling is a valid numeric literal; any other
+// strconv.ParseFloat spelling leaves the condition untranslatable.
+func TestConditionNumberSyntax(t *testing.T) {
+	cases := []struct {
+		name   string
+		number string
+		wantOK bool
+	}{
+		{name: "zero", number: "0", wantOK: true},
+		{name: "negative integer", number: "-1", wantOK: true},
+		{name: "fraction", number: "1.5", wantOK: true},
+		{name: "exponent", number: "1e3", wantOK: true},
+		{name: "signed exponent", number: "-0.5E-2", wantOK: true},
+		{name: "leading dot", number: ".5", wantOK: false},
+		{name: "leading zero", number: "01", wantOK: false},
+		{name: "leading plus", number: "+5", wantOK: false},
+		{name: "infinity", number: "Inf", wantOK: false},
+		{name: "not a number", number: "NaN", wantOK: false},
+		{name: "hex float", number: "0x1p4", wantOK: false},
+		{name: "underscore", number: "1_000", wantOK: false},
+		{name: "trailing dot", number: "1.", wantOK: false},
+		{name: "overflow", number: "1e999", wantOK: false},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if _, ok := conditionNumber(testCase.number); ok != testCase.wantOK {
+				t.Fatalf("conditionNumber(%q) = %v, want %v", testCase.number, ok, testCase.wantOK)
+			}
+			expr := exprLit(ir.Literal{Type: ir.LiteralNumber, Number: testCase.number})
+			got, ok := renderCondition(&expr, nil)
+			if ok != testCase.wantOK {
+				t.Fatalf("renderCondition(%q) ok = %v, want %v", testCase.number, ok, testCase.wantOK)
+			}
+			if ok && got != testCase.number {
+				t.Errorf("renderCondition(%q) = %q", testCase.number, got)
+			}
+		})
+	}
+	// An invalid spelling rejects the whole condition with the placeholder
+	// diagnostic, exactly like any other untranslatable expression.
+	bad := exprLit(ir.Literal{Type: ir.LiteralNumber, Number: ".5"})
+	if got := translateCondition(&ir.Cond{Expr: &bad}, nil); got.ok || got.code != untranslatableExprCode {
+		t.Errorf("invalid number condition = %+v, want %s", got, untranslatableExprCode)
+	}
+}
+
 // TestConditionOpaque keeps an opaque condition a loud placeholder
 // (emit-gha.md 5.10 rule 2).
 func TestConditionOpaque(t *testing.T) {
