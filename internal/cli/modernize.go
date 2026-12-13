@@ -34,7 +34,7 @@ func newModernizeCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "modernize [paths...]",
 		Short: "Report or rewrite retired Azure Pipelines task versions with fail-closed guards",
-		Long: `Find references to Azure Pipelines tasks that Microsoft retires on 2026-10-15
+		Long: `Find references to Azure Pipelines tasks that Microsoft retired on 2026-11-24
 (removed 2027-03-15) in the YAML files under the given paths (default: the
 current directory). Nothing is modified unless --write is given.
 

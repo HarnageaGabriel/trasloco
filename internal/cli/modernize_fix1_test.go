@@ -219,7 +219,7 @@ func TestModernizeTextLayout(t *testing.T) {
 		"[manual migration]\n",
 		"AppCenterDistribute@2 -> no replacement  [no replacement]\n",
 		"    More: https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/\n",
-		"Found 4 retired task reference(s) in 1 file(s): 1 drop-in, 1 with input changes, 1 manual, 1 no replacement. Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal).\n",
+		"Found 4 retired task reference(s) in 1 file(s): 1 drop-in, 1 with input changes, 1 manual, 1 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
