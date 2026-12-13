@@ -10,16 +10,15 @@
 //
 // # Status
 //
-// Tranche T7b implements the machinery of docs/spec/emit-gha.md: the typed
+// The emitter implements the machinery of docs/spec/emit-gha.md: the typed
 // document model, the YAML writer with its element recorder, the conservation
-// walker and the INV-12 checks. The mapping rules themselves are still
-// missing, so Emit writes the section 2.5 placeholder document: the fixed
-// scaffolding plus one placeholder job per IR job whose step names the
-// registered code of the content the emitter cannot convert. Every IR node
-// and present section 1.2 feature keeps exactly one not-yet-mapped
-// disposition. The mapping rules land in T7c to T7f (triggers, runners,
-// checkout, run steps, variables, conditions); they change this file's body,
-// not its caller.
+// walker and the INV-12 checks. Emit dispatches the registered mappers of
+// internal/dialect/githubactions/emit/mapping (triggers, runners, permissions,
+// checkout, variables, secrets); the concerns without a mapper yet (steps,
+// step options, conditions) keep the section 2.5 placeholder document: every
+// unclaimed IR node and present section 1.2 feature keeps exactly one
+// not-yet-mapped disposition. Later mapping tranches change the registry, not
+// this file's callers.
 package emit
 
 import (
@@ -193,27 +192,26 @@ type Result struct {
 // The pipeline is validated input: Emit does not re-validate it and never
 // panics. A nil pipeline carries no nodes, so the result is blocked and empty.
 //
-// T7b implements no mapping rules (see the package comment). Emit therefore
-// renders the section 2.5 placeholder file: the scaffolding of section 4.1
-// (name, the synthesized workflow_dispatch event, the deny-all permissions,
-// jobs) and one placeholder job per IR job. Every IR node keeps the
-// not-yet-mapped disposition its spec rules prescribe; every present
+// Emit dispatches the registered mapping mappers (mapping.Dispatch) with the
+// action lock pinned to the checkout concern. Every IR node no mapper claims
+// keeps the not-yet-mapped disposition its spec rules prescribe; every present
 // out-of-scope feature keeps the disposition its master-table row assigns.
-// A pipeline without jobs yields no file (TRL-EMIT-0001, section 2.2);
-// Options.Strict suppresses the file when an error-severity diagnostic was
-// collected. T7b results are always blocked, because
-// no node is truly converted yet: the emitted pipeline disposition only
-// claims the scaffolding.
+// A job the Runners concern placeholdered keeps the section 2.5 failing
+// placeholder body: claims and fragments inside it revert to the emitter
+// defaults (issue #121). A pipeline without jobs yields no file
+// (TRL-EMIT-0001, section 2.2); Options.Strict suppresses the file when an
+// error-severity diagnostic was collected. Results stay blocked until every
+// concern has a mapper.
 //
 // A conservation violation (INV-12), a naming inventory miss or an
 // unparseable file is an internal defect: the result reports TRL-EMIT-0002,
 // yields no file and blocks (never a panic, never a silent drop).
 // Diagnostics are attributed to the origin of the IR node that caused them
 // (ADR 0003) and carry identifiers only, never literal source values (INV-05).
-//
-//nolint:revive // The lock is consumed by later mapping tranches; T7b renders none of its keys.
 func Emit(pipeline *ir.Pipeline, actions catalog.ActionsLock, naming Naming, options Options, findings *diag.Collector) Result {
-	return emitMapped(pipeline, naming, options, findings, mapping.Dispatch)
+	return emitMapped(pipeline, naming, options, findings, func(p *ir.Pipeline) (mapping.Output, error) {
+		return mapping.Dispatch(p, actions)
+	})
 }
 
 // emitMapped is Emit with the mapper dispatch injected, so tests can run fake
@@ -240,6 +238,7 @@ func emitMapped(pipeline *ir.Pipeline, naming Naming, options Options, findings 
 	if err != nil {
 		return noFile(pipelineNoteInternal, internalFailureMessage)
 	}
+	mapped = dropPlaceholderJobClaims(pipeline, mapped)
 	merged, err := mergeFragments(mapped.Fragments)
 	if err != nil {
 		return noFile(pipelineNoteInternal, internalFailureMessage)

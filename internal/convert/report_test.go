@@ -411,6 +411,22 @@ func TestNewReportPlaceholderRequiredAccepted(t *testing.T) {
 	}
 }
 
+// TestNewReportPlaceholderRequiredKeepsCarriedFeature accepts a placeholder
+// node whose reader-recorded extension stays carried: the placeholder rule
+// binds the node, not its features (emit-gha.md 2.3).
+func TestNewReportPlaceholderRequiredKeepsCarriedFeature(t *testing.T) {
+	inputs := []convert.Input{{Path: "a.yml", Result: emit.Result{
+		Diagnostics: []diag.Diagnostic{diag.MustNew("TRL-CAT-0003", resource("step", "j/step-1"))},
+		Dispositions: []emit.Disposition{
+			{ID: "step:j/step-1", Kind: emit.DispositionPlaceholder, Fidelity: diag.FidelityNeedsManual},
+			{ID: "step:j/step-1#carried/x-azure-pipelines", Kind: emit.DispositionCarried, Fidelity: diag.FidelityExact},
+		},
+	}}}
+	if _, err := convert.New(inputs); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestNewReportDroppedFeatureMatchesOwner accepts a feature ID whose
 // diagnostic names the owning node.
 func TestNewReportDroppedFeatureMatchesOwner(t *testing.T) {

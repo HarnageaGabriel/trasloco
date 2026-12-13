@@ -110,8 +110,7 @@ func checkoutEmitVersion(t *testing.T, lock catalog.ActionsLock) string {
 
 // TestEmitCheckoutVectorBytes runs the checkout EMITV inputs through the
 // reader and the real emit path: the registered mappers (mapping.Dispatch)
-// plus the opt-in checkout mapper injected into the dispatch, exactly as the
-// permissions end-to-end test runs the registered mappers. The final emitted
+// with the checkout mapper pinned to the repository lock. The final emitted
 // bytes of every checkout step compare exactly against the normative fragment
 // bodies (placeholder pseudo-keys expand to the section 2.5 step, !absent keys
 // drop out, uses carries the lock version comment of INV-03). Steps of other
@@ -200,8 +199,8 @@ func TestEmitCheckoutVectorBytes(t *testing.T) {
 	}
 }
 
-// checkoutEmitRun reads one vector input, runs the registered mappers plus the
-// opt-in checkout mapper pinned to lock, and emits with options.
+// checkoutEmitRun reads one vector input, runs the registered mappers with the
+// checkout mapper pinned to lock, and emits with options.
 func checkoutEmitRun(t *testing.T, ado string, lock catalog.ActionsLock, options Options) (Result, *ir.Pipeline) {
 	t.Helper()
 	parsed := parse.Source("azure-pipelines.yml", []byte(ado), diag.NewCollector())
@@ -215,17 +214,7 @@ func checkoutEmitRun(t *testing.T, ado string, lock catalog.ActionsLock, options
 		t.Fatalf("jobs = %d, want the single __default job", len(pipeline.Jobs))
 	}
 	dispatch := func(p *ir.Pipeline) (mapping.Output, error) {
-		out, err := mapping.Dispatch(p)
-		if err != nil {
-			return mapping.Output{}, err
-		}
-		injected, err := mapping.Run(p, mapping.NewCheckoutMapper(lock))
-		if err != nil {
-			return mapping.Output{}, err
-		}
-		out.Outcomes = append(out.Outcomes, injected.Outcomes...)
-		out.Fragments = append(out.Fragments, injected.Fragments...)
-		return out, nil
+		return mapping.Dispatch(p, lock)
 	}
 	return emitMapped(pipeline, stubNaming{}, options, nil, dispatch), pipeline
 }

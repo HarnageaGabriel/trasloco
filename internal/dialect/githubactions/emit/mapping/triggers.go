@@ -20,8 +20,7 @@ const (
 )
 
 // triggerMapper converts IR triggers to the workflow on mapping
-// (emit-gha.md sections 5.2 and 5.3). It stays opt-in: callers inject it
-// into Run; the default Emit dispatch registers no mapper yet.
+// (emit-gha.md sections 5.2 and 5.3). The init of mapping.go registers it.
 type triggerMapper struct{}
 
 func (triggerMapper) Concern() Concern { return Triggers }
