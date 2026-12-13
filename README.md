@@ -203,7 +203,7 @@ exists today.
 | `modernize --check` retired-task reporting (no rewrites) | Done | M2 / 0.1.0 |
 | Curated task -> action mappings | Planned | M2 |
 | Class A/B `modernize --write` with fail-closed guards; C/D never edited | Done | M2 |
-| GitHub Actions output and `convert` | Planned | M2 |
+| GitHub Actions output and `convert` | Preview: first conversion slice, unsupported constructs become explicit placeholders | M2 |
 | `audit` | Planned | M3 |
 | `plan` / `apply` / `resume` / `rollback` (the ledger is done) | Planned | M4 |
 | GitHub -> Azure DevOps | Planned | M6 |
