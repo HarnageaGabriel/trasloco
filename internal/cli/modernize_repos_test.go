@@ -161,11 +161,17 @@ func TestModernizeRepoCloneURL(t *testing.T) {
 		"https://",
 		"https://example.com/o/r?token=supersecret",
 		"https://example.com/o/r#supersecret",
+		"https://user@example.com/o/r",
+		"https://user:supersecret@example.com/o/r",
+		"ssh://git:supersecret@github.com/o/r.git",
+		"user:supersecret@github.com:o/r.git",
 		"owner/repo/r",
 	}
 	for _, line := range rejected {
 		if _, err := modernizeRepoCloneURL(line); err == nil {
 			t.Fatalf("%q must be rejected", line)
+		} else if strings.Contains(err.Error(), "supersecret") {
+			t.Fatalf("%q: error leaked the credential: %v", line, err)
 		}
 	}
 }
@@ -174,27 +180,24 @@ func TestModernizeRepoFileRefusesSecrets(t *testing.T) {
 	for _, line := range []string{
 		"https://example.com/o/r?token=supersecret",
 		"https://example.com/o/r#supersecret",
+		"https://user:supersecret@example.com/org/repo",
+		"https://supersecret@example.com/org/repo",
+		"user:supersecret@example.com:org/repo",
 	} {
 		if _, err := readModernizeRepoFile(writeReposFile(t, line)); err == nil || strings.Contains(err.Error(), "supersecret") {
 			t.Fatalf("%q: err = %v", line, err)
 		}
 	}
-	repos, err := readModernizeRepoFile(writeReposFile(t, "https://user:pass@example.com/org/repo"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(repos) != 1 || strings.Contains(repos[0].label, "pass") || repos[0].label != "https://example.com/org/repo" {
-		t.Fatalf("label = %q", repos[0].label)
-	}
 }
 
 func TestModernizeRepoFileRedactsCredentials(t *testing.T) {
-	repos, err := readModernizeRepoFile(writeReposFile(t, "https://token:secret@example.com/org/repo"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(repos) != 1 || strings.Contains(repos[0].label, "secret") || repos[0].label != "https://example.com/org/repo" {
-		t.Fatalf("label = %q", repos[0].label)
+	for _, line := range []string{
+		"https://token:secret@example.com/org/repo",
+		"ssh://user:secret@example.com/org/repo",
+	} {
+		if _, err := readModernizeRepoFile(writeReposFile(t, line)); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Fatalf("%q: err = %v", line, err)
+		}
 	}
 	for _, stderr := range []string{
 		"fatal: unable to access 'https://token:secret@example.com/org/repo': denied",
@@ -204,5 +207,49 @@ func TestModernizeRepoFileRedactsCredentials(t *testing.T) {
 		if strings.Contains(message, "secret") || strings.Contains(message, "pass") {
 			t.Fatalf("clone error leaked credentials: %s", message)
 		}
+	}
+}
+
+func TestModernizeTreePath(t *testing.T) {
+	for _, name := range []string{
+		"", "/a.yml", "a//b.yml", "./a.yml", "a/./b.yml", "../a.yml", "a/../b.yml",
+		"a/.git/config.yml", ".GIT/x.yml", `a\b.yml`, "a:b.yml", "a./b.yml", "a /b.yml",
+		"CON.yml", "dir/COM1.yaml", "dir/sub/LPT9.yml", "nul",
+	} {
+		if _, err := modernizeTreePath(map[string]struct{}{}, name); err == nil {
+			t.Fatalf("%q must be rejected", name)
+		}
+	}
+	for _, name := range []string{"azure-pipelines.yml", "dir/sub/pipeline.yaml", ".github/workflows/a.yml", "com10.yml", "console.yml"} {
+		clean, err := modernizeTreePath(map[string]struct{}{}, name)
+		if err != nil || filepath.ToSlash(clean) != name {
+			t.Fatalf("%q -> %q, %v", name, clean, err)
+		}
+	}
+}
+
+func TestModernizeTreePathDetectsCaseCollisions(t *testing.T) {
+	seen := make(map[string]struct{})
+	if _, err := modernizeTreePath(seen, "dir/pipeline.yml"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := modernizeTreePath(seen, "dir/PIPELINE.yml"); err == nil {
+		t.Fatal("case-insensitive collision must be rejected")
+	}
+}
+
+func TestModernizeYAMLBudget(t *testing.T) {
+	budget := modernizeYAMLBudget{}
+	for index := 0; index < modernizeMaxYAMLEntries; index++ {
+		if err := budget.admit(1); err != nil {
+			t.Fatalf("entry %d: %v", index, err)
+		}
+	}
+	if err := budget.admit(1); err == nil {
+		t.Fatal("entry budget must be enforced")
+	}
+	budget = modernizeYAMLBudget{}
+	if err := budget.admit(modernizeMaxYAMLBytes + 1); err == nil {
+		t.Fatal("byte budget must be enforced")
 	}
 }
