@@ -220,12 +220,10 @@ func convertInputPath(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Rel fails across Windows drives: that is also "outside the current directory".
 	rel, err := filepath.Rel(cwd, absolute)
-	if err != nil {
-		return "", fmt.Errorf("%s: %w", path, err)
-	}
 	rel = filepath.ToSlash(rel)
-	if rel == ".." || strings.HasPrefix(rel, "../") || filepath.IsAbs(rel) {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, "../") || filepath.IsAbs(rel) {
 		return "", fmt.Errorf("%s: input must be inside the current directory (the report needs a repository-relative path)", path)
 	}
 	return rel, nil

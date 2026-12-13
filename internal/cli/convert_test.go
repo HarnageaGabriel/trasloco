@@ -307,11 +307,10 @@ func TestConvertOutputSymlinkEscape(t *testing.T) {
 
 func TestConvertReportFailureRemovesWorkflow(t *testing.T) {
 	path, outDir := convertFixture(t, convertCheckoutSource)
-	blocker := filepath.Join(t.TempDir(), "blocker")
-	if err := os.WriteFile(blocker, []byte("keep"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	code, _, errOut := execConvert(t, "convert", path, "--out", outDir, "--report", filepath.Join(blocker, "report.json"))
+	// Absent at the pre-check, a directory once the workflow is written: the
+	// report write fails after the workflow exists, on every OS.
+	report := filepath.Join(outDir, ".github")
+	code, _, errOut := execConvert(t, "convert", path, "--out", outDir, "--report", report)
 	if code != ExitError {
 		t.Fatalf("exit = %d, want 1; stderr: %s", code, errOut)
 	}
