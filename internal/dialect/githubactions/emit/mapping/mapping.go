@@ -98,6 +98,12 @@ type NodeDiagnostics struct {
 	Node string
 	// Diagnostics are the findings of this node, in emission order.
 	Diagnostics []diag.Diagnostic
+	// Placeholder downgrades the decorated node itself to the section 2.5
+	// placeholder when the node's body cannot be rendered (emit-gha.md 5.4
+	// rule 5). Run rewrites an emitted disposition to placeholder/needs-manual
+	// before the emitter reverts the fragments inside it (issue #121), and
+	// keeps the findings, including on a node already a placeholder.
+	Placeholder bool
 }
 
 // Entry is one key of a dynamic mapping field (on, env, permissions, with).
@@ -294,9 +300,15 @@ func Run(pipeline *ir.Pipeline, mappers ...Mapper) (Output, error) {
 			if !ok {
 				return Output{}, fmt.Errorf("mapping: diagnostics for unclaimed ID %q", nodeDiagnostics.Node)
 			}
-			// A placeholder renders none of the decorated fields.
-			if out.Outcomes[index].Disposition.Kind == "emitted" {
-				out.Outcomes[index].Diagnostics = append(out.Outcomes[index].Diagnostics, nodeDiagnostics.Diagnostics...)
+			outcome := &out.Outcomes[index]
+			if nodeDiagnostics.Placeholder && outcome.Disposition.Kind == "emitted" {
+				outcome.Disposition.Kind = "placeholder"
+				outcome.Disposition.Fidelity = diag.FidelityNeedsManual
+			}
+			// A plain placeholder renders none of the decorated fields; a
+			// requested placeholder carries the finding that caused it.
+			if outcome.Disposition.Kind == "emitted" || nodeDiagnostics.Placeholder {
+				outcome.Diagnostics = append(outcome.Diagnostics, nodeDiagnostics.Diagnostics...)
 			}
 		}
 		out.Fragments = append(out.Fragments, result.Fragment)
