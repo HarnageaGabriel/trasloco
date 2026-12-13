@@ -21,14 +21,14 @@ const (
 const checkoutAction = "actions/checkout"
 
 // checkoutMapper maps self checkout steps to the lock-pinned actions/checkout
-// (emit-gha.md section 5.8). It stays opt-in: callers inject it into Run with
-// the action lock; no init registers it.
+// (emit-gha.md section 5.8). The registry holds the zero-lock default; Dispatch
+// replaces it with the mapper pinned to the caller's action lock.
 type checkoutMapper struct {
 	lock catalog.ActionsLock
 }
 
-// NewCheckoutMapper returns the checkout mapper pinned to lock, for callers
-// that inject it into Run. It registers nothing; the mapper stays opt-in.
+// NewCheckoutMapper returns the checkout mapper pinned to lock, for Dispatch
+// and for callers that inject it into Run.
 func NewCheckoutMapper(lock catalog.ActionsLock) Mapper {
 	return checkoutMapper{lock: lock}
 }

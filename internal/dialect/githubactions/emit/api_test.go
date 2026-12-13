@@ -84,7 +84,7 @@ func TestEmitReportsOneDispositionPerNode(t *testing.T) {
 		"pipeline:ci":                {DispositionEmitted, diag.FidelityApproximated},
 		"stage:st1":                  {DispositionDropped, diag.FidelityNeedsManual},
 		"step:Job A/step-1":          {DispositionPlaceholder, diag.FidelityNeedsManual},
-		"trigger:tr1":                {DispositionDropped, diag.FidelityNeedsManual},
+		"trigger:tr1":                {DispositionEmitted, diag.FidelityApproximated},
 		"variable:job:Job A/0/BAR":   {DispositionDropped, diag.FidelityNeedsManual},
 		"variable:pipeline:ci/0/FOO": {DispositionDropped, diag.FidelityNeedsManual},
 	}
