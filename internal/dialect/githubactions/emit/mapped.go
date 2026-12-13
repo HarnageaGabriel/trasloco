@@ -231,6 +231,81 @@ func mergeFragments(fragments []mapping.Fragment) (mergedFragments, error) {
 	return merged, nil
 }
 
+// dropPlaceholderJobClaims reverts the mapper claims and fragments inside a
+// job body the Runners concern placeholdered to the emitter's not-yet-mapped
+// outcomes: the section 2.5 job placeholder replaces the whole body, so a job
+// or step fragment must not render the job as converted (issue #121). Only
+// emitted claims need an output element inside the body; the other kinds keep
+// their mapper outcome. Secret declarations keep their default outcome and
+// required-secret name: the placeholder job still needs them after review.
+func dropPlaceholderJobClaims(pipeline *ir.Pipeline, mapped mapping.Output) mapping.Output {
+	claimed := claimedOutcomes(mapped)
+	blocked := make(map[string]bool, len(pipeline.Jobs))
+	for _, job := range pipeline.Jobs {
+		if outcome, ok := claimed[mapping.QualifyID("job", job.ID)]; ok && outcome.Disposition.Kind == "placeholder" {
+			blocked[job.ID] = true
+		}
+	}
+	if len(blocked) == 0 {
+		return mapped
+	}
+	var prefixes []string
+	for _, job := range pipeline.Jobs {
+		if blocked[job.ID] {
+			prefixes = append(prefixes,
+				mapping.QualifyID("step", job.ID)+"/",
+				mapping.QualifyID("variable", "job:"+job.ID)+"/",
+				mapping.QualifyID("job", job.ID)+"#")
+		}
+	}
+	for _, stage := range pipeline.Stages {
+		// Stage variables render only into the env of their stage's jobs.
+		if len(stage.Jobs) == 0 {
+			continue
+		}
+		allBlocked := true
+		for _, jobID := range stage.Jobs {
+			if !blocked[jobID] {
+				allBlocked = false
+				break
+			}
+		}
+		if allBlocked {
+			prefixes = append(prefixes, mapping.QualifyID("variable", "stage:"+stage.ID)+"/")
+		}
+	}
+	inside := func(id string) bool {
+		for _, prefix := range prefixes {
+			if strings.HasPrefix(id, prefix) {
+				return true
+			}
+		}
+		return false
+	}
+	out := mapping.Output{Fragments: make([]mapping.Fragment, 0, len(mapped.Fragments))}
+	for _, outcome := range mapped.Outcomes {
+		if outcome.Disposition.Kind == "emitted" && inside(outcome.Disposition.ID) {
+			continue
+		}
+		out.Outcomes = append(out.Outcomes, outcome)
+	}
+	for _, fragment := range mapped.Fragments {
+		kept := mapping.Fragment{Workflow: fragment.Workflow, RequiredSecrets: fragment.RequiredSecrets}
+		for _, f := range fragment.Jobs {
+			if !blocked[f.JobID] {
+				kept.Jobs = append(kept.Jobs, f)
+			}
+		}
+		for _, f := range fragment.Steps {
+			if !blocked[f.JobID] {
+				kept.Steps = append(kept.Steps, f)
+			}
+		}
+		out.Fragments = append(out.Fragments, kept)
+	}
+	return out
+}
+
 // recordKeys records the present scalar keys of owner under base, in the
 // fixed key order, followed by the per-entry elements of the mapping fields.
 func (w *fileWriter) recordKeys(base string, keys []string, owner owned, maps map[string]*mergedMap) {

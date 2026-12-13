@@ -3,6 +3,7 @@ package mapping
 import (
 	"testing"
 
+	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
@@ -195,7 +196,7 @@ func TestRunnersKeepJobOrder(t *testing.T) {
 func TestDispatchDefaultsToUnknownVisibility(t *testing.T) {
 	pipeline := newPipeline("ci").withJob("build").build()
 	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "windows-2025-vs2026"}
-	out, err := Dispatch(pipeline)
+	out, err := Dispatch(pipeline, catalog.ActionsLock{})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}

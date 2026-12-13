@@ -26,11 +26,13 @@ func claim(id, kind string) mapping.Outcome {
 	return mapping.Outcome{Disposition: mapping.Disposition{ID: id, Kind: kind, Fidelity: diag.FidelityApproximated}}
 }
 
-func TestEmitWithoutMappersIsUnchanged(t *testing.T) {
+func TestEmitUsesTheRegisteredDispatch(t *testing.T) {
 	want := Emit(samplePipeline(), catalog.ActionsLock{}, stubNaming{}, Options{}, nil)
-	got := emitMapped(samplePipeline(), stubNaming{}, Options{}, nil, fakeDispatch())
+	got := emitMapped(samplePipeline(), stubNaming{}, Options{}, nil, func(p *ir.Pipeline) (mapping.Output, error) {
+		return mapping.Dispatch(p, catalog.ActionsLock{})
+	})
 	if len(want.Files) != 1 || len(got.Files) != 1 || !bytes.Equal(want.Files[0].Data, got.Files[0].Data) {
-		t.Fatal("an empty dispatch changed the emitted file")
+		t.Fatal("Emit does not dispatch the registered mappers")
 	}
 	if len(want.Dispositions) != len(got.Dispositions) {
 		t.Errorf("disposition count %d, want %d", len(got.Dispositions), len(want.Dispositions))
@@ -331,7 +333,7 @@ func TestEmitPermissionsDenyAllWithRealMappers(t *testing.T) {
 	pipeline := samplePipeline()
 	pipeline.Jobs[0].Permissions.Set("pull-requests", "write")
 
-	mapped, err := mapping.Dispatch(pipeline)
+	mapped, err := mapping.Dispatch(pipeline, catalog.ActionsLock{})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -408,5 +410,55 @@ func TestEmitUsesComment(t *testing.T) {
 	}
 	if !strings.Contains(string(got.Files[0].Data), "uses: "+uses+" # v4.2.2") {
 		t.Errorf("missing uses version comment:\n%s", got.Files[0].Data)
+	}
+}
+
+// TestEmitPlaceholderJobKeepsFailingBody checks issue #121: when the Runners
+// concern placeholderes a job, a successfully mapped checkout step must not
+// render the job from the model. The job keeps the section 2.5 failing
+// placeholder and the step reverts to its not-yet-mapped placeholder outcome.
+func TestEmitPlaceholderJobKeepsFailingBody(t *testing.T) {
+	pipeline := &ir.Pipeline{
+		ID:            "ci",
+		Name:          "ci",
+		SchemaVersion: ir.SchemaVersion,
+		Jobs: []ir.Job{{
+			ID:     "build",
+			Name:   "build",
+			Runner: ir.RunnerReq{Pool: "self-hosted"},
+			Steps: []ir.Step{{
+				ID: "co", Name: "co", Kind: ir.StepCheckout,
+				Checkout: &ir.CheckoutStep{Repository: "self", RefSource: ir.CheckoutRefSourceVersion},
+			}},
+		}},
+	}
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{
+		Name: "actions/checkout", Version: "v4.2.2",
+		SHA: "0123456789abcdef0123456789abcdef01234567", RunsUsing: "node24",
+	}}}
+	got := Emit(pipeline, lock, stubNaming{}, Options{}, nil)
+	if len(got.Files) != 1 {
+		t.Fatalf("files = %d, want 1 (diagnostics: %v)", len(got.Files), got.Diagnostics)
+	}
+	data := string(got.Files[0].Data)
+	if strings.Contains(data, "uses: actions/checkout") {
+		t.Errorf("a placeholdered job rendered the mapped checkout step:\n%s", data)
+	}
+	if !strings.Contains(data, "manual conversion required (TRL-CONV-0003)") {
+		t.Errorf("the job lost its failing placeholder body:\n%s", data)
+	}
+	kinds := make(map[string]Disposition, len(got.Dispositions))
+	for _, disposition := range got.Dispositions {
+		kinds[disposition.ID] = disposition
+	}
+	for _, id := range []string{"job:build", "step:build/co"} {
+		if kinds[id].Kind != DispositionPlaceholder {
+			t.Errorf("%s kind = %s, want placeholder", id, kinds[id].Kind)
+		}
+	}
+	for _, finding := range got.Diagnostics {
+		if finding.Code == internalEmitterCode {
+			t.Errorf("conservation violated: %s", finding.Message)
+		}
 	}
 }

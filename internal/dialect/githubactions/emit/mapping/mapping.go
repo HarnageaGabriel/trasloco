@@ -6,7 +6,10 @@
 //
 // A mapper file implements Mapper and registers itself from an init function:
 //
-//	func init() { Register(triggerMapper{}) }
+//	func init() { Register(runnersMapper{}) }
+//
+// Mappers whose configuration arrives at dispatch time (triggers, checkout)
+// are registered together by the init of this file instead.
 //
 // The registry is a fixed array indexed by Concern, so the run order is the
 // declaration order of the Concern constants below and never depends on file
@@ -38,10 +41,19 @@ import (
 
 	goyaml "go.yaml.in/yaml/v3"
 
+	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 )
+
+// init registers the mappers whose configuration arrives at dispatch time
+// (issue #121): one place owns their registration so the registry is complete
+// and Dispatch pins the checkout mapper to the caller's action lock.
+func init() {
+	Register(triggerMapper{})
+	Register(checkoutMapper{})
+}
 
 // Concern identifies one mapping concern. The constants are the fixed run
 // order of the mappers: earlier concerns run first.
@@ -214,9 +226,12 @@ func Register(m Mapper) {
 	registry[concern] = m
 }
 
-// Dispatch runs the registered mappers in concern order.
-func Dispatch(pipeline *ir.Pipeline) (Output, error) {
-	return Run(pipeline, registry[:]...)
+// Dispatch runs the registered mappers in concern order, with the checkout
+// mapper pinned to the caller's action lock.
+func Dispatch(pipeline *ir.Pipeline, lock catalog.ActionsLock) (Output, error) {
+	mappers := registry
+	mappers[Checkout] = NewCheckoutMapper(lock)
+	return Run(pipeline, mappers[:]...)
 }
 
 // Run runs mappers in the order given, skipping nil entries. It validates

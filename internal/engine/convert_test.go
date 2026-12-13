@@ -3,13 +3,20 @@ package engine
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	goyaml "go.yaml.in/yaml/v3"
+
+	shippedcatalog "github.com/HarnageaGabriel/trasloco/catalog"
+	"github.com/HarnageaGabriel/trasloco/internal/actionlint"
+	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/convert"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/normalize"
 )
 
 const corpus = "../../testdata/azurepipelines/corpus/"
@@ -18,12 +25,6 @@ func run(t *testing.T, path string, data []byte) (ConvertResult, []byte) {
 	t.Helper()
 	result, err := Convert(context.Background(), path, data, ConvertOptions{})
 	if err != nil {
-		if strings.Contains(err.Error(), "invalid kind/fidelity pair") {
-			// emit (T7b) emits dropped/needs-manual for triggers, stages and
-			// variables; convert.validPair rejects that pair. Spec conflict
-			// outside C1 scope; see the PR body.
-			t.Skipf("blocked by emit/report disposition-pair conflict: %v", err)
-		}
 		t.Fatalf("Convert(%s): %v", path, err)
 	}
 	encoded, err := convert.Encode(result.Report)
@@ -83,5 +84,98 @@ func TestConvertSecretValueNeverEscapes(t *testing.T) {
 	}
 	if result.File != nil && strings.Contains(string(result.File.Data), secret) {
 		t.Fatal("secret reached the emitted file")
+	}
+}
+
+// shippedLock loads the repository action lock the emitted checkout pins to.
+func shippedLock(t *testing.T) catalog.ActionsLock {
+	t.Helper()
+	data, err := fs.ReadFile(shippedcatalog.FS, "github-actions/actions.lock.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lock catalog.ActionsLock
+	if err := goyaml.Unmarshal(data, &lock); err != nil {
+		t.Fatal(err)
+	}
+	return lock
+}
+
+// TestConvertCheckoutPipelineEndToEnd converts a small pipeline with no run
+// steps through the registered mappers: bytes in, workflow YAML plus report
+// out, deterministic across two runs, actionlint-clean, and the normalize
+// synthesis diagnostic reaches the report.
+func TestConvertCheckoutPipelineEndToEnd(t *testing.T) {
+	src := []byte("pool:\n  vmImage: ubuntu-22.04\nsteps:\n  - checkout: self\n    fetchDepth: 1\n")
+	options := ConvertOptions{
+		Actions:        shippedLock(t),
+		RepositoryType: normalize.RepositoryGitHub,
+	}
+	first, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if first.File == nil || len(first.File.Data) == 0 {
+		t.Fatalf("no file emitted; report: %+v", first.Report)
+	}
+	if !strings.Contains(string(first.File.Data), "uses: actions/checkout@") {
+		t.Fatalf("the registered checkout mapper did not run:\n%s", first.File.Data)
+	}
+	findings, err := actionlint.Validate(context.Background(), first.File.Path, first.File.Data)
+	if err != nil {
+		t.Fatalf("actionlint: %v", err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("actionlint findings: %+v\n%s", findings, first.File.Data)
+	}
+	if len(first.Report.Files) != 1 || first.Report.Files[0].Input != "azure-pipelines.yml" ||
+		first.Report.Files[0].Output != first.File.Path || first.Report.Files[0].SHA256 == "" {
+		t.Fatalf("report file entry = %+v", first.Report.Files)
+	}
+	synthesized := false
+	for _, d := range first.Report.Files[0].Diagnostics {
+		if d.Code == "TRL-CONV-0004" {
+			synthesized = true
+		}
+	}
+	if !synthesized {
+		t.Fatal("the normalize synthesis diagnostic did not reach the report")
+	}
+	second, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert (second run): %v", err)
+	}
+	if second.File == nil || !bytes.Equal(first.File.Data, second.File.Data) || first.File.Path != second.File.Path {
+		t.Fatal("emitted file is not deterministic")
+	}
+	firstReport, err := convert.Encode(first.Report)
+	if err != nil {
+		t.Fatalf("Encode: %v", err)
+	}
+	secondReport, err := convert.Encode(second.Report)
+	if err != nil {
+		t.Fatalf("Encode (second run): %v", err)
+	}
+	if !bytes.Equal(firstReport, secondReport) {
+		t.Fatal("report is not deterministic")
+	}
+}
+
+// TestConvertResolveDiagnosticReachesReport checks a resolve-stage failure:
+// the missing template is an error diagnostic in the report and no file is
+// emitted.
+func TestConvertResolveDiagnosticReachesReport(t *testing.T) {
+	result, encoded := run(t, "azure-pipelines.yml", []byte("steps:\n  - template: missing.yml\n"))
+	if result.File != nil {
+		t.Fatalf("file emitted despite a missing template: %s", result.File.Path)
+	}
+	found := false
+	for _, d := range result.Report.Files[0].Diagnostics {
+		if d.Code == "TRL-TPL-0001" && d.Severity == diag.SeverityError {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no TRL-TPL-0001 error in report: %s", encoded)
 	}
 }

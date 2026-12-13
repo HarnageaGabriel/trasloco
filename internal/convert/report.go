@@ -303,6 +303,12 @@ func validateInput(input Input) []error {
 			continue
 		}
 		for _, disposition := range result.Dispositions {
+			// Features keep their master-table disposition even when the
+			// owning node is a placeholder (emit-gha.md 2.3): a carried
+			// extension of a placeholder node stays carried.
+			if strings.Contains(disposition.ID, "#") {
+				continue
+			}
 			if refersTo(*diagnostic.Resource, disposition.ID) && disposition.Kind != emit.DispositionPlaceholder {
 				problems = append(problems, fmt.Errorf("node %q requires a placeholder (%s) but is %q", disposition.ID, placeholderRequiredCode, disposition.Kind))
 			}
