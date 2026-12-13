@@ -339,6 +339,74 @@ func TestConditionVariableVisibility(t *testing.T) {
 	}
 }
 
+// TestConditionShadowedProjection covers emit-gha.md 5.10 rule 4 with 5.9
+// rule 2: when a later scope reuses a projected env key with a different
+// variable name, the earlier name is no longer written to the step env, so a
+// condition on it is untranslatable instead of reading the wrong value.
+func TestConditionShadowedProjection(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("build", "s1").build()
+	pipeline.Variables = []ir.Variable{{
+		Name: "foo-bar", Scope: ir.ScopePipeline,
+		Value: &ir.Expr{Kind: ir.ExprLiteral, Literal: &ir.Literal{Type: ir.LiteralString, String: "pipeline"}},
+	}}
+	job := &pipeline.Jobs[0]
+	job.Variables = []ir.Variable{{
+		Name: "foo_bar", Scope: ir.ScopeJob, ScopeID: "build",
+		Value: &ir.Expr{Kind: ir.ExprLiteral, Literal: &ir.Literal{Type: ir.LiteralString, String: "job"}},
+	}}
+
+	lookup := stepEnvironment(pipeline, *job)
+	if got, ok := lookup["foo_bar"]; !ok || got != "FOO_BAR" {
+		t.Errorf("winning name foo_bar = %q, want env.FOO_BAR", got)
+	}
+	if _, ok := lookup["foo-bar"]; ok {
+		t.Error("shadowed name foo-bar stayed translatable")
+	}
+	if _, ok := renderVariable(exprRef("foo-bar").Ref, lookup); ok {
+		t.Error("condition on the shadowed projected name rendered")
+	}
+	if got, ok := renderVariable(exprRef("foo_bar").Ref, lookup); !ok || got != "env.FOO_BAR" {
+		t.Errorf("condition on the winning projected name = (%q, %v), want env.FOO_BAR", got, ok)
+	}
+
+	// A same-scope collision keeps only the later entry (5.9 rule 2): the
+	// earlier name is dropped from env, so its condition is untranslatable.
+	pipeline.Variables = []ir.Variable{
+		{
+			Name: "a-b", Scope: ir.ScopePipeline,
+			Value: &ir.Expr{Kind: ir.ExprLiteral, Literal: &ir.Literal{Type: ir.LiteralString, String: "first"}},
+		},
+		{
+			Name: "a_b", Scope: ir.ScopePipeline,
+			Value: &ir.Expr{Kind: ir.ExprLiteral, Literal: &ir.Literal{Type: ir.LiteralString, String: "second"}},
+		},
+	}
+	job.Variables = nil
+	lookup = stepEnvironment(pipeline, *job)
+	if _, ok := lookup["a-b"]; ok {
+		t.Error("same-scope shadowed name a-b stayed translatable")
+	}
+	if got, ok := lookup["a_b"]; !ok || got != "A_B" {
+		t.Errorf("same-scope winning name a_b = %q, want env.A_B", got)
+	}
+
+	// A later declaration of the same name that is dropped (non-literal) still
+	// changes the step-visible value in Azure, so the earlier written value
+	// must not be used: the name is untranslatable, not stale.
+	pipeline.Variables = []ir.Variable{{
+		Name: "mode", Scope: ir.ScopePipeline,
+		Value: &ir.Expr{Kind: ir.ExprLiteral, Literal: &ir.Literal{Type: ir.LiteralString, String: "fast"}},
+	}}
+	job.Variables = []ir.Variable{{
+		Name: "mode", Scope: ir.ScopeJob, ScopeID: "build",
+		Value: &ir.Expr{Kind: ir.ExprRef, Ref: &ir.RefExpr{Context: ir.RefVariables, Path: []string{"x"}}},
+	}}
+	lookup = stepEnvironment(pipeline, *job)
+	if _, ok := lookup["mode"]; ok {
+		t.Error("name whose more specific declaration is dropped stayed translatable")
+	}
+}
+
 // TestConditionDefaultAndLiteral covers the default success() omission and the
 // rule 6 wrapping of emit-gha.md 5.10.
 func TestConditionDefaultAndLiteral(t *testing.T) {

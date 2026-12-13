@@ -490,22 +490,43 @@ func isBoolOrNumberLiteral(e *ir.Expr) bool {
 // translated condition.
 func stepEnvironment(pipeline *ir.Pipeline, job ir.Job) map[string]string {
 	never := func(string) bool { return false }
-	keyOwner := map[string]string{}
-	apply := func(uses []*variableUse) {
+	pipelineUses := buildVariableUses("pipeline:"+pipeline.ID, pipeline.Variables, never)
+	stageID, stageVars := jobStage(pipeline, job.ID)
+	stageUses := buildVariableUses("stage:"+stageID, stageVars, never)
+	jobUses := buildVariableUses("job:"+job.ID, job.Variables, never)
+
+	// latest is the most specific declaration of each name, emitted or not. A
+	// name whose winning declaration is not written to env (dropped by 5.9
+	// rule 3) still changes the step-visible value in Azure, so it must stay
+	// untranslatable even when an earlier declaration was written.
+	latest := make(map[string]*variableUse)
+	record := func(uses []*variableUse) {
 		for _, use := range uses {
-			keyOwner[use.key] = use.variable.Name
+			latest[strings.ToLower(use.variable.Name)] = use
 		}
 	}
-	apply(resolveScope(buildVariableUses("pipeline:"+pipeline.ID, pipeline.Variables, never)))
-	stageID, stageVars := jobStage(pipeline, job.ID)
-	stageUses := resolveScope(buildVariableUses("stage:"+stageID, stageVars, never))
-	jobUses := resolveScope(buildVariableUses("job:"+job.ID, job.Variables, never))
-	apply(mergeJobEnv(stageUses, jobUses))
-	// keyOwner keeps the winning name of each env key; a name whose key was
-	// taken by a later, differently named variable does not reach the step.
+	record(pipelineUses)
+	record(stageUses)
+	record(jobUses)
+
+	// keyOwner is the declaration that actually holds each projected env key.
+	keyOwner := make(map[string]*variableUse)
+	apply := func(uses []*variableUse) {
+		for _, use := range uses {
+			keyOwner[use.key] = use
+		}
+	}
+	apply(resolveScope(pipelineUses))
+	apply(mergeJobEnv(resolveScope(stageUses), resolveScope(jobUses)))
+
+	// A name is translatable only when the declaration holding its key is also
+	// its most specific declaration; otherwise env reads a different value.
 	names := make(map[string]string, len(keyOwner))
-	for key, name := range keyOwner { //trasloco:unordered-ok lookup map, one key per projected name
-		names[strings.ToLower(name)] = key
+	for key, use := range keyOwner { //trasloco:unordered-ok lookup map, one key per projected name
+		name := strings.ToLower(use.variable.Name)
+		if latest[name] == use {
+			names[name] = key
+		}
 	}
 	return names
 }
