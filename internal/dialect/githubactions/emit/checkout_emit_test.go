@@ -279,6 +279,49 @@ func TestEmitCheckoutMissingLock(t *testing.T) {
 	}
 }
 
+// TestEmitCheckoutWithoutPayload covers a checkout step whose IR payload is
+// missing: the checkout mapper neither panics nor drops it, so the emitter
+// renders the section 2.5 placeholder with TRL-CONV-0003.
+func TestEmitCheckoutWithoutPayload(t *testing.T) {
+	pipeline := &ir.Pipeline{
+		ID:            "ci",
+		Name:          "ci",
+		SchemaVersion: ir.SchemaVersion,
+		Jobs: []ir.Job{{
+			ID:     "build",
+			Name:   "build",
+			Runner: ir.RunnerReq{Image: "ubuntu-24.04"},
+			Steps:  []ir.Step{{ID: "co", Name: "co", Kind: ir.StepCheckout}},
+		}},
+	}
+	got := Emit(pipeline, loadCheckoutEmitLock(t), stubNaming{}, Options{}, nil)
+	if len(got.Files) != 1 {
+		t.Fatalf("files = %d, want 1 (diagnostics: %v)", len(got.Files), got.Diagnostics)
+	}
+	if !bytes.Contains(got.Files[0].Data, []byte("manual conversion required (TRL-CONV-0003)")) {
+		t.Errorf("checkout without payload did not become a placeholder:\n%s", got.Files[0].Data)
+	}
+	id := mapping.QualifyID("step", "build", "co")
+	placeholder := false
+	for _, disposition := range got.Dispositions {
+		if disposition.ID == id && disposition.Kind == DispositionPlaceholder {
+			placeholder = true
+		}
+	}
+	if !placeholder {
+		t.Errorf("step %s is not a placeholder: %+v", id, got.Dispositions)
+	}
+	finding := false
+	for _, diagnostic := range got.Diagnostics {
+		if diagnostic.Resource != nil && diagnostic.Resource.Key == id && diagnostic.Code == "TRL-CONV-0003" {
+			finding = true
+		}
+	}
+	if !finding {
+		t.Errorf("no TRL-CONV-0003 for %s (diagnostics: %v)", id, got.Diagnostics)
+	}
+}
+
 // checkoutEmitYAML parses one YAML document into its root mapping node.
 func checkoutEmitYAML(t *testing.T, text string) *goyaml.Node {
 	t.Helper()
