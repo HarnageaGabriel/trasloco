@@ -288,3 +288,26 @@ func TestConvertStrictFlagReflectsSuppression(t *testing.T) {
 		t.Fatal("strict flag set although a file was emitted")
 	}
 }
+
+// TestConvertAllowFailureApproximationReachesReport converts a job with
+// continueOnError through the registered mappers and checks the step-option
+// concern's allowFailure approximation reaches the report for that job.
+func TestConvertAllowFailureApproximationReachesReport(t *testing.T) {
+	src := []byte("jobs:\n- job: build\n  pool:\n    vmImage: ubuntu-22.04\n  continueOnError: true\n  steps:\n  - script: echo hi\n")
+	result, err := Convert(context.Background(), "azure-pipelines.yml", src, ConvertOptions{RepositoryType: normalize.RepositoryGitHub})
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if result.File == nil || len(result.File.Data) == 0 {
+		t.Fatalf("no file emitted; report: %+v", result.Report)
+	}
+	if !strings.Contains(string(result.File.Data), "continue-on-error: true") {
+		t.Fatalf("job allowFailure did not render continue-on-error:\n%s", result.File.Data)
+	}
+	for _, d := range result.Report.Files[0].Diagnostics {
+		if d.Code == "TRL-CONV-0001" && d.Resource != nil && d.Resource.Key == "job:build" {
+			return
+		}
+	}
+	t.Fatalf("no TRL-CONV-0001 for job:build in report: %+v", result.Report.Files[0].Diagnostics)
+}

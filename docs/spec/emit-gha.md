@@ -206,7 +206,7 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Step` `artifactPublish`, `artifactRestore`, `cache`, `raw`, protocol operations | step placeholder | needs-manual | n/a | `TRL-CONV-0003`. |
 | `Step.if` | `if:` | exact or approximated | GH-EX, AZ-COND | Section 5.10. |
 | `Step.env` | `env:` | exact | GH-WS, AZ-SCR | Secret and macro rules in 5.9. |
-| `Step.timeout` | `timeout-minutes:` | exact | GH-WS, AZ-SCR | Same rounding as the job. |
+| `Step.timeout` | `timeout-minutes:` | exact or approximated | GH-WS, AZ-SCR | Same rounding as the job. |
 | `Step.continueOnError` | `continue-on-error: true` | exact | GH-WS, AZ-SCR | `false` is the default and is omitted. |
 | `Step.retry` > 0 | none | approximated | GH-WS | GitHub has no native step retry; `TRL-CONV-0001`. |
 | `Variable` literal | `env` entry | exact | AZ-JOBS | |
