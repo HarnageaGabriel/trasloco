@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Homebrew formula (`brew install HarnageaGabriel/tap/trasloco`, macOS and Linux)
+  and Scoop manifest for Windows, published by GoReleaser with each release
+  and pinned by archive checksum (#71).
+
 ## [0.2.2] - 2026-12-13
 
 ### Added
