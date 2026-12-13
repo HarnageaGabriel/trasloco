@@ -36,6 +36,9 @@ func TestExtractTasksFixture(t *testing.T) {
 	if diff := strings.Join(version.Inputs[0].Options, ","); diff != "fast,safe" {
 		t.Fatalf("options = %q", diff)
 	}
+	if want := tasksRepo + "/blob/" + tasksSHA + "/Tasks/ExampleTaskV2/task.json"; version.Source != want {
+		t.Fatalf("source = %q, want %q", version.Source, want)
+	}
 	encoded := string(data)
 	if strings.Contains(stringValue(got), "ignored prose") || !strings.Contains(encoded, "ignored prose") {
 		t.Fatal("fixture did not prove prose exclusion")
@@ -368,6 +371,13 @@ func TestRunActionsAndNetworkRetirement(t *testing.T) {
 	}
 	if err := run(context.Background(), []string{"retirement", "--url", server.URL + "/retirement", "--out", filepath.Join(root, "retirement.yaml")}); err != nil {
 		t.Fatalf("run(retirement network) error = %v", err)
+	}
+	retirementData, err := os.ReadFile(filepath.Join(root, "retirement.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(retirementData), "source: "+server.URL+"/retirement") {
+		t.Fatalf("retirement entries missing source URL:\n%s", retirementData)
 	}
 }
 

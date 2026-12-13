@@ -16,6 +16,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AndroidSigningV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AndroidSigningV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -88,6 +89,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AndroidSigningV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AndroidSigningV3/task.json
           handlers:
             - Node10
             - Node16
@@ -180,6 +182,7 @@ tasks:
           minor: 281
           patch: 0
           dir: ANTV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ANTV1/task.json
           handlers:
             - Node10
             - Node16
@@ -310,6 +313,7 @@ tasks:
           minor: 279
           patch: 0
           dir: RunJMeterLoadTestV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/RunJMeterLoadTestV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -381,6 +385,7 @@ tasks:
           minor: 262
           patch: 0
           dir: AppCenterDistributeV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AppCenterDistributeV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -466,6 +471,7 @@ tasks:
           minor: 262
           patch: 0
           dir: AppCenterDistributeV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AppCenterDistributeV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -552,6 +558,7 @@ tasks:
           minor: 279
           patch: 0
           dir: AppCenterDistributeV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AppCenterDistributeV3/task.json
           handlers:
             - Node16
             - Node20_1
@@ -658,6 +665,7 @@ tasks:
           minor: 269
           patch: 0
           dir: AppCenterTestV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AppCenterTestV1/task.json
           handlers:
             - Node16
             - Node20_1
@@ -905,6 +913,7 @@ tasks:
           minor: 281
           patch: 0
           dir: ArchiveFilesV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ArchiveFilesV2/task.json
           handlers:
             - Node10
             - Node16
@@ -978,6 +987,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AutomatedAnalysisV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AutomatedAnalysisV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -1149,6 +1159,7 @@ tasks:
           minor: 279
           patch: 0
           dir: AzureAppConfigurationExportV10
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureAppConfigurationExportV10/task.json
           handlers:
             - Node16
             - Node20_1
@@ -1195,6 +1206,7 @@ tasks:
           minor: 279
           patch: 0
           dir: AzureAppConfigurationImportV10
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureAppConfigurationImportV10/task.json
           handlers:
             - Node16
             - Node20_1
@@ -1298,6 +1310,7 @@ tasks:
           minor: 279
           patch: 0
           dir: AzureAppConfigurationSnapshotV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureAppConfigurationSnapshotV1/task.json
           handlers:
             - Node16
             - Node20_1
@@ -1346,6 +1359,7 @@ tasks:
           minor: 281
           patch: 1
           dir: AzureAppServiceManageV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureAppServiceManageV0/task.json
           handlers:
             - Node10
             - Node16
@@ -1434,6 +1448,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureAppServiceSettingsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureAppServiceSettingsV1/task.json
           handlers:
             - Node10
             - Node16
@@ -1472,6 +1487,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureCLIV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureCLIV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -1526,6 +1542,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureCLIV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureCLIV2/task.json
           handlers:
             - Node10
             - Node16
@@ -1607,6 +1624,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureCLIV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureCLIV3/task.json
           handlers:
             - Node10
             - Node16
@@ -1707,6 +1725,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureCloudPowerShellDeploymentV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureCloudPowerShellDeploymentV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -1790,6 +1809,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureCloudPowerShellDeploymentV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureCloudPowerShellDeploymentV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -1850,6 +1870,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureContainerAppsV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureContainerAppsV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -1906,6 +1927,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureContainerAppsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureContainerAppsV1/task.json
           handlers:
             - Node10
             - Node16
@@ -1965,6 +1987,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFileCopyV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFileCopyV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -2082,6 +2105,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFileCopyV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFileCopyV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -2206,6 +2230,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFileCopyV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFileCopyV3/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -2305,6 +2330,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFileCopyV4
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFileCopyV4/task.json
           handlers:
             - PowerShell3
           preJobHandlers:
@@ -2396,6 +2422,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFileCopyV5
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFileCopyV5/task.json
           handlers:
             - PowerShell3
           preJobHandlers:
@@ -2486,6 +2513,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFileCopyV6
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFileCopyV6/task.json
           handlers:
             - PowerShell3
           preJobHandlers:
@@ -2575,6 +2603,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzureFunctionV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionV1/task.json
           handlers:
             - HttpRequest
           groups:
@@ -2623,6 +2652,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzureFunctionV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionV2/task.json
           handlers:
             - HttpRequest
           groups:
@@ -2678,6 +2708,7 @@ tasks:
           minor: 281
           patch: 1
           dir: AzureFunctionAppV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionAppV1/task.json
           handlers:
             - Node10
             - Node16
@@ -2769,6 +2800,7 @@ tasks:
           minor: 281
           patch: 1
           dir: AzureFunctionAppV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionAppV2/task.json
           handlers:
             - Node10
             - Node16
@@ -2859,6 +2891,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureFunctionAppContainerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionAppContainerV1/task.json
           handlers:
             - Node10
             - Node16
@@ -2903,6 +2936,7 @@ tasks:
           minor: 280
           patch: 1
           dir: AzureFunctionOnKubernetesV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionOnKubernetesV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -2949,6 +2983,7 @@ tasks:
           minor: 280
           patch: 2
           dir: AzureFunctionOnKubernetesV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureFunctionOnKubernetesV1/task.json
           preview: true
           handlers:
             - Node10
@@ -3025,6 +3060,7 @@ tasks:
           minor: 281
           patch: 1
           dir: AzureIoTEdgeV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureIoTEdgeV2/task.json
           handlers:
             - Node10
             - Node16
@@ -3150,6 +3186,7 @@ tasks:
           minor: 280
           patch: 1
           dir: AzureKeyVaultV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureKeyVaultV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -3181,6 +3218,7 @@ tasks:
           minor: 280
           patch: 2
           dir: AzureKeyVaultV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureKeyVaultV2/task.json
           handlers:
             - Node10
             - Node16
@@ -3213,6 +3251,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzureMonitorV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureMonitorV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -3244,6 +3283,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzureMonitorV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureMonitorV1/task.json
           handlers:
             - HttpRequest
           groups:
@@ -3315,6 +3355,7 @@ tasks:
           minor: 280
           patch: 1
           dir: AzureMysqlDeploymentV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureMysqlDeploymentV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -3392,6 +3433,7 @@ tasks:
           minor: 280
           patch: 1
           dir: AzureMysqlDeploymentV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureMysqlDeploymentV2/task.json
           handlers:
             - Node16
             - Node20_1
@@ -3469,6 +3511,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzureNLBManagementV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureNLBManagementV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -3500,6 +3543,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzurePolicyV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzurePolicyV0/task.json
           handlers:
             - HttpRequestChain
           groups:
@@ -3525,6 +3569,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzurePowerShellV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzurePowerShellV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -3584,6 +3629,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzurePowerShellV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzurePowerShellV3/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -3663,6 +3709,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzurePowerShellV4
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzurePowerShellV4/task.json
           handlers:
             - Node10
             - Node16
@@ -3738,6 +3785,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzurePowerShellV5
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzurePowerShellV5/task.json
           handlers:
             - Node10
             - Node16
@@ -3813,6 +3861,7 @@ tasks:
           minor: 280
           patch: 3
           dir: AzureResourceGroupDeploymentV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureResourceGroupDeploymentV2/task.json
           handlers:
             - Node10
             - Node16
@@ -3962,6 +4011,7 @@ tasks:
           minor: 280
           patch: 3
           dir: AzureResourceManagerTemplateDeploymentV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureResourceManagerTemplateDeploymentV3/task.json
           handlers:
             - Node10
             - Node16
@@ -4072,6 +4122,7 @@ tasks:
           minor: 282
           patch: 0
           dir: AzureRmWebAppDeploymentV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureRmWebAppDeploymentV3/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -4278,6 +4329,7 @@ tasks:
           minor: 282
           patch: 0
           dir: AzureRmWebAppDeploymentV4
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureRmWebAppDeploymentV4/task.json
           handlers:
             - Node10
             - Node16
@@ -4482,6 +4534,7 @@ tasks:
           minor: 282
           patch: 0
           dir: AzureRmWebAppDeploymentV5
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureRmWebAppDeploymentV5/task.json
           handlers:
             - Node10
             - Node16
@@ -4744,6 +4797,7 @@ tasks:
           minor: 279
           patch: 0
           dir: AzureSpringCloudV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureSpringCloudV0/task.json
           handlers:
             - Node10
             - Node16
@@ -4858,6 +4912,7 @@ tasks:
           minor: 279
           patch: 0
           dir: AzureStaticWebAppV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureStaticWebAppV0/task.json
           preview: true
           handlers:
             - Node10
@@ -4913,6 +4968,7 @@ tasks:
           minor: 280
           patch: 0
           dir: AzureTestPlanV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureTestPlanV0/task.json
           preview: true
           handlers:
             - Node10
@@ -4986,6 +5042,7 @@ tasks:
           minor: 280
           patch: 2
           dir: AzureVmssDeploymentV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureVmssDeploymentV0/task.json
           handlers:
             - Node10
             - Node16
@@ -5046,6 +5103,7 @@ tasks:
           minor: 280
           patch: 2
           dir: AzureVmssDeploymentV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureVmssDeploymentV1/task.json
           handlers:
             - Node16
             - Node20_1
@@ -5108,6 +5166,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureWebAppV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureWebAppV1/task.json
           handlers:
             - Node10
             - Node16
@@ -5225,6 +5284,7 @@ tasks:
           minor: 281
           patch: 0
           dir: AzureWebAppContainerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureWebAppContainerV1/task.json
           handlers:
             - Node10
             - Node16
@@ -5274,6 +5334,7 @@ tasks:
           minor: 279
           patch: 0
           dir: BashV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/BashV3/task.json
           handlers:
             - Node10
             - Node16
@@ -5320,6 +5381,7 @@ tasks:
           minor: 279
           patch: 0
           dir: BatchScriptV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/BatchScriptV1/task.json
           handlers:
             - Process
           groups:
@@ -5347,6 +5409,7 @@ tasks:
           minor: 281
           patch: 0
           dir: BicepDeployV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/BicepDeployV0/task.json
           handlers:
             - Node20
             - Node24
@@ -5519,6 +5582,7 @@ tasks:
           minor: 282
           patch: 0
           dir: CacheV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CacheV2/task.json
           handlers:
             - AgentPlugin
           postJobHandlers:
@@ -5544,6 +5608,7 @@ tasks:
           minor: 279
           patch: 0
           dir: CacheBetaV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CacheBetaV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -5564,6 +5629,7 @@ tasks:
           minor: 279
           patch: 0
           dir: CacheBetaV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CacheBetaV1/task.json
           preview: true
           handlers:
             - AgentPlugin
@@ -5587,6 +5653,7 @@ tasks:
           minor: 280
           patch: 0
           dir: CargoAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CargoAuthenticateV0/task.json
           handlers:
             - Node10
             - Node16
@@ -5605,6 +5672,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ChefV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ChefV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -5631,6 +5699,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ChefKnifeV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ChefKnifeV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -5652,6 +5721,7 @@ tasks:
           minor: 279
           patch: 0
           dir: RunLoadTestV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/RunLoadTestV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -5706,6 +5776,7 @@ tasks:
           minor: 281
           patch: 0
           dir: CMakeV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CMakeV1/task.json
           handlers:
             - Node10
             - Node16
@@ -5732,6 +5803,7 @@ tasks:
           minor: 281
           patch: 0
           dir: CmdLineV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CmdLineV2/task.json
           handlers:
             - Node10
             - Node16
@@ -5762,6 +5834,7 @@ tasks:
           minor: 281
           patch: 0
           dir: CocoaPodsV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CocoaPodsV0/task.json
           handlers:
             - Node10
             - Node16
@@ -5789,6 +5862,7 @@ tasks:
           minor: 280
           patch: 0
           dir: CondaAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CondaAuthenticateV0/task.json
           handlers:
             - Node10
             - Node16
@@ -5801,6 +5875,7 @@ tasks:
           minor: 281
           patch: 0
           dir: CondaEnvironmentV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CondaEnvironmentV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -5830,6 +5905,7 @@ tasks:
           minor: 281
           patch: 0
           dir: CondaEnvironmentV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CondaEnvironmentV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -5868,6 +5944,7 @@ tasks:
           minor: 280
           patch: 2
           dir: ContainerBuildV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ContainerBuildV0/task.json
           preview: true
           handlers:
             - Node10
@@ -5896,6 +5973,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ContainerStructureTestV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ContainerStructureTestV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -5933,6 +6011,7 @@ tasks:
           minor: 279
           patch: 0
           dir: CopyFilesV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CopyFilesV2/task.json
           handlers:
             - Node10
             - Node16
@@ -5985,6 +6064,7 @@ tasks:
           minor: 281
           patch: 1
           dir: CopyFilesOverSSHV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CopyFilesOverSSHV0/task.json
           handlers:
             - Node16
             - Node20_1
@@ -6048,6 +6128,7 @@ tasks:
           minor: 281
           patch: 2
           dir: CUrlUploaderV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/CUrlUploaderV2/task.json
           handlers:
             - Node10
             - Node16
@@ -6095,6 +6176,7 @@ tasks:
           minor: 281
           patch: 1
           dir: DecryptFileV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DecryptFileV1/task.json
           handlers:
             - Node10
             - Node16
@@ -6127,6 +6209,7 @@ tasks:
           minor: 280
           patch: 0
           dir: DelayV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DelayV1/task.json
           handlers:
             - Delay
           inputs:
@@ -6141,6 +6224,7 @@ tasks:
           minor: 281
           patch: 1
           dir: DeleteFilesV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DeleteFilesV1/task.json
           handlers:
             - Node10
             - Node16
@@ -6169,6 +6253,7 @@ tasks:
           minor: 280
           patch: 4
           dir: DockerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DockerV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -6317,6 +6402,7 @@ tasks:
           minor: 280
           patch: 2
           dir: DockerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DockerV1/task.json
           handlers:
             - Node10
             - Node16
@@ -6494,6 +6580,7 @@ tasks:
           minor: 280
           patch: 0
           dir: DockerV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DockerV2/task.json
           handlers:
             - Node10
             - Node16
@@ -6562,6 +6649,7 @@ tasks:
           minor: 280
           patch: 3
           dir: DockerComposeV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DockerComposeV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -6708,6 +6796,7 @@ tasks:
           minor: 280
           patch: 2
           dir: DockerComposeV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DockerComposeV1/task.json
           handlers:
             - Node20_1
             - Node24
@@ -6854,6 +6943,7 @@ tasks:
           minor: 280
           patch: 1
           dir: DockerInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DockerInstallerV0/task.json
           handlers:
             - Node10
             - Node16
@@ -6879,6 +6969,7 @@ tasks:
           minor: 281
           patch: 1
           dir: DotNetCoreCLIV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DotNetCoreCLIV2/task.json
           handlers:
             - Node10
             - Node16
@@ -7125,6 +7216,7 @@ tasks:
           minor: 281
           patch: 1
           dir: DotNetCoreInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DotNetCoreInstallerV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7147,6 +7239,7 @@ tasks:
           minor: 281
           patch: 1
           dir: DotNetCoreInstallerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DotNetCoreInstallerV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -7187,6 +7280,7 @@ tasks:
           minor: 281
           patch: 0
           dir: DownloadBuildArtifactsV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadBuildArtifactsV0/task.json
           handlers:
             - Node10
             - Node16
@@ -7285,6 +7379,7 @@ tasks:
           minor: 280
           patch: 0
           dir: DownloadBuildArtifactsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadBuildArtifactsV1/task.json
           handlers:
             - AgentPlugin
           groups:
@@ -7379,6 +7474,7 @@ tasks:
           minor: 280
           patch: 1
           dir: DownloadFileshareArtifactsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadFileshareArtifactsV1/task.json
           handlers:
             - Node10
             - Node16
@@ -7411,6 +7507,7 @@ tasks:
           minor: 281
           patch: 0
           dir: DownloadGitHubNpmPackageV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadGitHubNpmPackageV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7442,6 +7539,7 @@ tasks:
           minor: 280
           patch: 0
           dir: DownloadGitHubNugetPackageV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadGitHubNugetPackageV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7477,6 +7575,7 @@ tasks:
           minor: 280
           patch: 1
           dir: DownloadGitHubReleaseV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadGitHubReleaseV0/task.json
           preview: true
           handlers:
             - Node10
@@ -7516,6 +7615,7 @@ tasks:
           minor: 275
           patch: 0
           dir: DownloadPackageV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadPackageV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2023-12-11"
@@ -7541,6 +7641,7 @@ tasks:
           minor: 279
           patch: 0
           dir: DownloadPackageV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadPackageV1/task.json
           handlers:
             - Node10
             - Node16
@@ -7593,6 +7694,7 @@ tasks:
           minor: 279
           patch: 0
           dir: DownloadPipelineArtifactV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadPipelineArtifactV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7611,6 +7713,7 @@ tasks:
           minor: 279
           patch: 0
           dir: DownloadPipelineArtifactV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadPipelineArtifactV1/task.json
           handlers:
             - AgentPlugin
           inputs:
@@ -7673,6 +7776,7 @@ tasks:
           minor: 279
           patch: 0
           dir: DownloadPipelineArtifactV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadPipelineArtifactV2/task.json
           handlers:
             - AgentPlugin
           inputs:
@@ -7760,6 +7864,7 @@ tasks:
           minor: 281
           patch: 1
           dir: DownloadSecureFileV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DownloadSecureFileV1/task.json
           preJobHandlers:
             - Node10
             - Node16
@@ -7781,6 +7886,7 @@ tasks:
           minor: 280
           patch: 1
           dir: DuffleInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/DuffleInstallerV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7802,6 +7908,7 @@ tasks:
           minor: 281
           patch: 1
           dir: ExtractFilesV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ExtractFilesV1/task.json
           handlers:
             - Node10
             - Node16
@@ -7832,6 +7939,7 @@ tasks:
           minor: 279
           patch: 0
           dir: FileTransformV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/FileTransformV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7866,6 +7974,7 @@ tasks:
           minor: 279
           patch: 0
           dir: FileTransformV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/FileTransformV2/task.json
           handlers:
             - Node10
             - Node16
@@ -7901,6 +8010,7 @@ tasks:
           minor: 281
           patch: 1
           dir: FtpUploadV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/FtpUploadV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -7980,6 +8090,7 @@ tasks:
           minor: 281
           patch: 2
           dir: FtpUploadV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/FtpUploadV2/task.json
           handlers:
             - Node10
             - Node16
@@ -8066,6 +8177,7 @@ tasks:
           minor: 280
           patch: 0
           dir: FuncToolsInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/FuncToolsInstallerV0/task.json
           preview: true
           handlers:
             - Node10
@@ -8083,6 +8195,7 @@ tasks:
           minor: 279
           patch: 0
           dir: GitHubCommentV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GitHubCommentV0/task.json
           preview: true
           handlers:
             - Node10
@@ -8108,6 +8221,7 @@ tasks:
           minor: 280
           patch: 0
           dir: GitHubReleaseV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GitHubReleaseV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           preview: true
@@ -8225,6 +8339,7 @@ tasks:
           minor: 280
           patch: 0
           dir: GitHubReleaseV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GitHubReleaseV1/task.json
           handlers:
             - Node10
             - Node16
@@ -8351,6 +8466,7 @@ tasks:
           minor: 280
           patch: 0
           dir: GoV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GoV0/task.json
           handlers:
             - Node10
             - Node16
@@ -8384,6 +8500,7 @@ tasks:
           minor: 280
           patch: 0
           dir: GoToolV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GoToolV0/task.json
           handlers:
             - Node10
             - Node16
@@ -8413,6 +8530,7 @@ tasks:
           minor: 281
           patch: 1
           dir: GradleV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GradleV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -8614,6 +8732,7 @@ tasks:
           minor: 281
           patch: 1
           dir: GradleV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GradleV3/task.json
           handlers:
             - Node10
             - Node16
@@ -8814,6 +8933,7 @@ tasks:
           minor: 281
           patch: 1
           dir: GradleV4
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GradleV4/task.json
           handlers:
             - Node10
             - Node16
@@ -8978,6 +9098,7 @@ tasks:
           minor: 281
           patch: 0
           dir: GradleAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GradleAuthenticateV0/task.json
           handlers:
             - Node20_1
             - Node24
@@ -9002,6 +9123,7 @@ tasks:
           minor: 281
           patch: 1
           dir: GruntV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GruntV0/task.json
           handlers:
             - Node10
             - Node16
@@ -9073,6 +9195,7 @@ tasks:
           minor: 281
           patch: 1
           dir: GulpV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GulpV0/task.json
           handlers:
             - Node10
             - Node16
@@ -9142,6 +9265,7 @@ tasks:
           minor: 281
           patch: 0
           dir: GulpV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/GulpV1/task.json
           preview: true
           handlers:
             - Node10
@@ -9212,6 +9336,7 @@ tasks:
           minor: 280
           patch: 2
           dir: HelmDeployV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/HelmDeployV0/task.json
           handlers:
             - Node10
             - Node16
@@ -9452,6 +9577,7 @@ tasks:
           minor: 280
           patch: 2
           dir: HelmDeployV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/HelmDeployV1/task.json
           handlers:
             - Node10
             - Node16
@@ -9700,6 +9826,7 @@ tasks:
           minor: 280
           patch: 1
           dir: HelmInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/HelmInstallerV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -9739,6 +9866,7 @@ tasks:
           minor: 280
           patch: 0
           dir: HelmInstallerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/HelmInstallerV1/task.json
           preview: true
           handlers:
             - Node10
@@ -9756,6 +9884,7 @@ tasks:
           minor: 280
           patch: 0
           dir: IISWebAppDeployment
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/IISWebAppDeployment/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -9953,6 +10082,7 @@ tasks:
           minor: 279
           patch: 0
           dir: IISWebAppDeploymentOnMachineGroupV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/IISWebAppDeploymentOnMachineGroupV0/task.json
           handlers:
             - Node10
             - Node16
@@ -10007,6 +10137,7 @@ tasks:
           minor: 280
           patch: 0
           dir: IISWebAppManagementOnMachineGroupV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/IISWebAppManagementOnMachineGroupV0/task.json
           handlers:
             - PowerShell3
           groups:
@@ -10344,6 +10475,7 @@ tasks:
           minor: 281
           patch: 0
           dir: InstallAppleCertificateV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/InstallAppleCertificateV2/task.json
           preJobHandlers:
             - Node10
             - Node16
@@ -10405,6 +10537,7 @@ tasks:
           minor: 281
           patch: 0
           dir: InstallAppleProvisioningProfileV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/InstallAppleProvisioningProfileV1/task.json
           handlers:
             - Node10
             - Node16
@@ -10446,6 +10579,7 @@ tasks:
           minor: 281
           patch: 0
           dir: InstallSSHKeyV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/InstallSSHKeyV0/task.json
           preJobHandlers:
             - Node10
             - Node16
@@ -10500,6 +10634,7 @@ tasks:
           minor: 280
           patch: 0
           dir: InvokeRestApiV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/InvokeRestApiV1/task.json
           handlers:
             - HttpRequest
           groups:
@@ -10575,6 +10710,7 @@ tasks:
           minor: 281
           patch: 0
           dir: JavaToolInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/JavaToolInstallerV0/task.json
           handlers:
             - Node10
             - Node16
@@ -10641,6 +10777,7 @@ tasks:
           minor: 281
           patch: 0
           dir: JavaToolInstallerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/JavaToolInstallerV1/task.json
           handlers:
             - Node10
             - Node16
@@ -10710,6 +10847,7 @@ tasks:
           minor: 280
           patch: 2
           dir: JenkinsDownloadArtifactsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/JenkinsDownloadArtifactsV1/task.json
           handlers:
             - Node10
             - Node16
@@ -10799,6 +10937,7 @@ tasks:
           minor: 280
           patch: 2
           dir: JenkinsDownloadArtifactsV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/JenkinsDownloadArtifactsV2/task.json
           handlers:
             - Node10
             - Node16
@@ -10891,6 +11030,7 @@ tasks:
           minor: 281
           patch: 0
           dir: JenkinsQueueJobV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/JenkinsQueueJobV2/task.json
           handlers:
             - Node10
             - Node16
@@ -10951,6 +11091,7 @@ tasks:
           minor: 280
           patch: 0
           dir: KubectlInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/KubectlInstallerV0/task.json
           handlers:
             - Node10
             - Node16
@@ -10967,6 +11108,7 @@ tasks:
           minor: 280
           patch: 1
           dir: KubeloginInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/KubeloginInstallerV0/task.json
           handlers:
             - Node10
             - Node16
@@ -10985,6 +11127,7 @@ tasks:
           minor: 280
           patch: 2
           dir: KubernetesV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/KubernetesV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -11136,6 +11279,7 @@ tasks:
           minor: 281
           patch: 0
           dir: KubernetesV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/KubernetesV1/task.json
           handlers:
             - Node10
             - Node16
@@ -11333,6 +11477,7 @@ tasks:
           minor: 280
           patch: 1
           dir: KubernetesManifestV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/KubernetesManifestV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -11489,6 +11634,7 @@ tasks:
           minor: 280
           patch: 2
           dir: KubernetesManifestV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/KubernetesManifestV1/task.json
           handlers:
             - Node10
             - Node16
@@ -11679,6 +11825,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ManualInterventionV8
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ManualInterventionV8/task.json
           handlers:
             - RM:ManualIntervention
           inputs:
@@ -11699,6 +11846,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ManualValidationV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ManualValidationV0/task.json
           handlers:
             - ManualValidation
           inputs:
@@ -11717,6 +11865,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ManualValidationV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ManualValidationV1/task.json
           handlers:
             - ManualValidationV1
           inputs:
@@ -11743,6 +11892,7 @@ tasks:
           minor: 281
           patch: 0
           dir: MavenV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MavenV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -11954,6 +12104,7 @@ tasks:
           minor: 281
           patch: 0
           dir: MavenV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MavenV3/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -12201,6 +12352,7 @@ tasks:
           minor: 281
           patch: 0
           dir: MavenV4
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MavenV4/task.json
           handlers:
             - Node10
             - Node16
@@ -12454,6 +12606,7 @@ tasks:
           minor: 280
           patch: 0
           dir: MavenAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MavenAuthenticateV0/task.json
           handlers:
             - Node10
             - Node16
@@ -12476,6 +12629,7 @@ tasks:
           minor: 281
           patch: 0
           dir: MSBuildV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MSBuildV1/task.json
           handlers:
             - Node10
             - Node16
@@ -12562,6 +12716,7 @@ tasks:
           minor: 280
           patch: 0
           dir: MysqlDeploymentOnMachineGroupV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MysqlDeploymentOnMachineGroupV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -12604,6 +12759,7 @@ tasks:
           minor: 281
           patch: 0
           dir: NodeTaskRunnerInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NodeTaskRunnerInstallerV0/task.json
           preview: true
           handlers:
             - Node10
@@ -12629,6 +12785,7 @@ tasks:
           minor: 281
           patch: 0
           dir: NodeToolV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NodeToolV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -12677,6 +12834,7 @@ tasks:
           minor: 281
           patch: 0
           dir: NotationV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NotationV0/task.json
           handlers:
             - Node16
             - Node20_1
@@ -12789,6 +12947,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NpmV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NpmV0/task.json
           handlers:
             - Node10
             - Node16
@@ -12807,6 +12966,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NpmV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NpmV1/task.json
           handlers:
             - Node10
             - Node16
@@ -12880,6 +13040,7 @@ tasks:
           minor: 281
           patch: 0
           dir: NpmAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NpmAuthenticateV0/task.json
           handlers:
             - Node10
             - Node16
@@ -12903,6 +13064,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -12924,6 +13086,7 @@ tasks:
           minor: 279
           patch: 1
           dir: NuGetAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetAuthenticateV0/task.json
           deprecated: true
           removalDate: "2024-01-31"
           handlers:
@@ -12939,6 +13102,7 @@ tasks:
           minor: 280
           patch: 0
           dir: NuGetAuthenticateV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetAuthenticateV1/task.json
           handlers:
             - Node10
             - Node16
@@ -12957,6 +13121,7 @@ tasks:
           minor: 280
           patch: 1
           dir: NuGetCommandV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetCommandV2/task.json
           handlers:
             - Node10
             - Node16
@@ -13189,6 +13354,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetInstallerV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2023-12-11"
@@ -13246,6 +13412,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetPackagerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetPackagerV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -13318,6 +13485,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetPublisherV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetPublisherV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -13383,6 +13551,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetRestoreV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetRestoreV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2023-12-11"
@@ -13437,6 +13606,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetToolInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetToolInstallerV0/task.json
           handlers:
             - Node10
             - Node16
@@ -13452,6 +13622,7 @@ tasks:
           minor: 279
           patch: 0
           dir: NuGetToolInstallerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/NuGetToolInstallerV1/task.json
           handlers:
             - Node10
             - Node16
@@ -13474,6 +13645,7 @@ tasks:
           minor: 280
           patch: 0
           dir: OpenPolicyAgentInstallerV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/OpenPolicyAgentInstallerV0/task.json
           handlers:
             - Node10
             - Node16
@@ -13490,6 +13662,7 @@ tasks:
           minor: 281
           patch: 0
           dir: PackerBuildV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PackerBuildV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -13603,6 +13776,7 @@ tasks:
           minor: 281
           patch: 1
           dir: PackerBuildV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PackerBuildV1/task.json
           handlers:
             - Node10
             - Node16
@@ -13743,6 +13917,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PipAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PipAuthenticateV0/task.json
           handlers:
             - Node10
             - Node16
@@ -13765,6 +13940,7 @@ tasks:
           minor: 280
           patch: 2
           dir: PipAuthenticateV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PipAuthenticateV1/task.json
           handlers:
             - Node10
             - Node16
@@ -13794,6 +13970,7 @@ tasks:
           minor: 281
           patch: 0
           dir: PowerShellV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PowerShellV2/task.json
           handlers:
             - Node10
             - Node16
@@ -13909,6 +14086,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PowerShellOnTargetMachinesV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PowerShellOnTargetMachinesV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -13964,6 +14142,7 @@ tasks:
           minor: 279
           patch: 1
           dir: PowerShellOnTargetMachinesV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PowerShellOnTargetMachinesV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -14019,6 +14198,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PowerShellOnTargetMachinesV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PowerShellOnTargetMachinesV3/task.json
           handlers:
             - PowerShell3
           groups:
@@ -14115,6 +14295,7 @@ tasks:
           minor: 281
           patch: 0
           dir: PublishBuildArtifactsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishBuildArtifactsV1/task.json
           handlers:
             - Node10
             - Node16
@@ -14166,6 +14347,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PublishCodeCoverageResultsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishCodeCoverageResultsV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -14197,6 +14379,7 @@ tasks:
           minor: 281
           patch: 1
           dir: PublishCodeCoverageResultsV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishCodeCoverageResultsV2/task.json
           handlers:
             - Node10
             - Node16
@@ -14221,6 +14404,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PublishPipelineArtifactV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishPipelineArtifactV0/task.json
           handlers:
             - AgentPlugin
           inputs:
@@ -14237,6 +14421,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PublishPipelineArtifactV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishPipelineArtifactV1/task.json
           handlers:
             - AgentPlugin
           inputs:
@@ -14280,6 +14465,7 @@ tasks:
           minor: 280
           patch: 0
           dir: PublishPipelineMetadataV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishPipelineMetadataV0/task.json
           preview: true
           handlers:
             - Node10
@@ -14293,6 +14479,7 @@ tasks:
           minor: 280
           patch: 0
           dir: PublishSymbolsV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishSymbolsV2/task.json
           handlers:
             - Node10
             - Node16
@@ -14387,6 +14574,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PublishTestResultsV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishTestResultsV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -14429,6 +14617,7 @@ tasks:
           minor: 279
           patch: 0
           dir: PublishTestResultsV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishTestResultsV2/task.json
           handlers:
             - Node10
             - Node16
@@ -14490,6 +14679,7 @@ tasks:
           minor: 280
           patch: 0
           dir: PublishToAzureServiceBusV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishToAzureServiceBusV1/task.json
           handlers:
             - ServiceBus
           groups:
@@ -14532,6 +14722,7 @@ tasks:
           minor: 280
           patch: 0
           dir: PublishToAzureServiceBusV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishToAzureServiceBusV2/task.json
           handlers:
             - ServiceBus
           groups:
@@ -14583,6 +14774,7 @@ tasks:
           minor: 281
           patch: 0
           dir: PyPIPublisherV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PyPIPublisherV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -14612,6 +14804,7 @@ tasks:
           minor: 281
           patch: 0
           dir: PythonScriptV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PythonScriptV0/task.json
           handlers:
             - Node10
             - Node16
@@ -14654,6 +14847,7 @@ tasks:
           minor: 280
           patch: 0
           dir: QueryWorkItemsV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/QueryWorkItemsV0/task.json
           handlers:
             - HttpRequest
           groups:
@@ -14678,6 +14872,7 @@ tasks:
           minor: 279
           patch: 0
           dir: QuickPerfTestV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/QuickPerfTestV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -14758,6 +14953,7 @@ tasks:
           minor: 279
           patch: 0
           dir: ReviewAppV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ReviewAppV0/task.json
           preview: true
           handlers:
             - Node10
@@ -14779,6 +14975,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ServiceFabricComposeDeployV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ServiceFabricComposeDeployV0/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -14856,6 +15053,7 @@ tasks:
           minor: 281
           patch: 0
           dir: ServiceFabricDeployV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ServiceFabricDeployV1/task.json
           handlers:
             - PowerShell3
           groups:
@@ -15037,6 +15235,7 @@ tasks:
           minor: 280
           patch: 0
           dir: ServiceFabricPowerShellV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ServiceFabricPowerShellV1/task.json
           handlers:
             - PowerShell3
           inputs:
@@ -15068,6 +15267,7 @@ tasks:
           minor: 281
           patch: 0
           dir: ServiceFabricUpdateManifestsV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ServiceFabricUpdateManifestsV2/task.json
           handlers:
             - PowerShell3
           inputs:
@@ -15133,6 +15333,7 @@ tasks:
           minor: 281
           patch: 0
           dir: ShellScriptV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/ShellScriptV2/task.json
           handlers:
             - Node10
             - Node16
@@ -15165,6 +15366,7 @@ tasks:
           minor: 281
           patch: 0
           dir: SqlAzureDacpacDeploymentV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/SqlAzureDacpacDeploymentV1/task.json
           handlers:
             - PowerShell3
           groups:
@@ -15328,6 +15530,7 @@ tasks:
           minor: 280
           patch: 0
           dir: SqlDacpacDeploymentOnMachineGroupV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/SqlDacpacDeploymentOnMachineGroupV0/task.json
           handlers:
             - PowerShell3
           inputs:
@@ -15417,6 +15620,7 @@ tasks:
           minor: 280
           patch: 0
           dir: SqlServerDacpacDeployment
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/SqlServerDacpacDeployment/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -15507,6 +15711,7 @@ tasks:
           minor: 281
           patch: 0
           dir: SshV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/SshV0/task.json
           handlers:
             - Node16
             - Node20_1
@@ -15572,6 +15777,7 @@ tasks:
           minor: 279
           patch: 0
           dir: TwineAuthenticateV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/TwineAuthenticateV0/task.json
           handlers:
             - Node10
             - Node16
@@ -15604,6 +15810,7 @@ tasks:
           minor: 280
           patch: 2
           dir: TwineAuthenticateV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/TwineAuthenticateV1/task.json
           handlers:
             - Node10
             - Node16
@@ -15635,6 +15842,7 @@ tasks:
           minor: 279
           patch: 0
           dir: UniversalPackagesV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/UniversalPackagesV0/task.json
           handlers:
             - Node10
             - Node16
@@ -15808,6 +16016,7 @@ tasks:
           minor: 280
           patch: 0
           dir: UniversalPackagesV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/UniversalPackagesV1/task.json
           handlers:
             - Node20_1
             - Node24
@@ -15851,6 +16060,7 @@ tasks:
           minor: 281
           patch: 2
           dir: UseDotNetV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/UseDotNetV2/task.json
           handlers:
             - Node10
             - Node16
@@ -15904,6 +16114,7 @@ tasks:
           minor: 281
           patch: 0
           dir: UseNodeV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/UseNodeV1/task.json
           preview: true
           handlers:
             - Node10
@@ -15950,6 +16161,7 @@ tasks:
           minor: 281
           patch: 0
           dir: UsePythonVersionV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/UsePythonVersionV0/task.json
           handlers:
             - Node10
             - Node16
@@ -15992,6 +16204,7 @@ tasks:
           minor: 281
           patch: 0
           dir: UseRubyVersionV0
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/UseRubyVersionV0/task.json
           handlers:
             - Node10
             - Node16
@@ -16012,6 +16225,7 @@ tasks:
           minor: 279
           patch: 0
           dir: VsTestPlatformToolInstallerV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/VsTestPlatformToolInstallerV1/task.json
           handlers:
             - Node10
             - Node16
@@ -16068,6 +16282,7 @@ tasks:
           minor: 281
           patch: 0
           dir: VSBuildV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/VSBuildV1/task.json
           handlers:
             - PowerShell3
           groups:
@@ -16147,6 +16362,7 @@ tasks:
           minor: 279
           patch: 0
           dir: VsTestV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/VsTestV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -16221,6 +16437,7 @@ tasks:
           minor: 280
           patch: 0
           dir: VsTestV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/VsTestV2/task.json
           handlers:
             - Node10
             - Node16
@@ -16449,6 +16666,7 @@ tasks:
           minor: 279
           patch: 0
           dir: VsTestV3
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/VsTestV3/task.json
           handlers:
             - Node10
             - Node16
@@ -16693,6 +16911,7 @@ tasks:
           minor: 281
           patch: 0
           dir: WindowsMachineFileCopyV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/WindowsMachineFileCopyV1/task.json
           handlers:
             - PowerShell
           groups:
@@ -16735,6 +16954,7 @@ tasks:
           minor: 281
           patch: 0
           dir: WindowsMachineFileCopyV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/WindowsMachineFileCopyV2/task.json
           handlers:
             - PowerShell3
           groups:
@@ -16773,6 +16993,7 @@ tasks:
           minor: 281
           patch: 0
           dir: XamarinAndroidV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/XamarinAndroidV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -16897,6 +17118,7 @@ tasks:
           minor: 281
           patch: 0
           dir: XamariniOSV2
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/XamariniOSV2/task.json
           deprecated: true
           hasDeprecationMessage: true
           handlers:
@@ -16965,6 +17187,7 @@ tasks:
           minor: 281
           patch: 0
           dir: XamarinTestCloudV1
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/XamarinTestCloudV1/task.json
           deprecated: true
           hasDeprecationMessage: true
           removalDate: "2024-01-31"
@@ -17060,6 +17283,7 @@ tasks:
           minor: 281
           patch: 0
           dir: XcodeV5
+          source: https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/XcodeV5/task.json
           handlers:
             - Node10
             - Node16

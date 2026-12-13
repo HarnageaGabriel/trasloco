@@ -29,6 +29,7 @@ type TaskVersion struct {
 	Minor                 int      `yaml:"minor"`
 	Patch                 int      `yaml:"patch"`
 	Dir                   string   `yaml:"dir"`
+	Source                string   `yaml:"source,omitempty"`
 	Deprecated            bool     `yaml:"deprecated,omitempty"`
 	HasDeprecationMessage bool     `yaml:"hasDeprecationMessage,omitempty"`
 	RemovalDate           string   `yaml:"removalDate,omitempty"`
@@ -73,6 +74,7 @@ type RetiredTask struct {
 	Task            string   `yaml:"task"`
 	Name            string   `yaml:"name"`
 	Major           int      `yaml:"major"`
+	Source          string   `yaml:"source,omitempty"`
 	DeprecatedOn    string   `yaml:"deprecatedOn,omitempty"`
 	LegacyBuiltin   bool     `yaml:"legacyBuiltin,omitempty"`
 	ReplacementKind string   `yaml:"replacementKind"`

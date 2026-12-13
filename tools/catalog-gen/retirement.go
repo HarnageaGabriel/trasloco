@@ -46,6 +46,9 @@ func runRetirement(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	for i := range retired {
+		retired[i].Source = *pageURL
+	}
 	result := catalogmodel.RetirementFile{
 		SchemaVersion: 1, Kind: "task-retirement", Source: catalogmodel.RetirementSource{URL: *pageURL},
 		RetirementDate: "2026-11-24", RemovalDate: "2027-03-15", Tasks: retired,
