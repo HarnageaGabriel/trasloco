@@ -88,6 +88,18 @@ type Outcome struct {
 	Diagnostics []diag.Diagnostic
 }
 
+// NodeDiagnostics attaches findings to a node another concern claimed. It lets
+// a decorating concern (step options, conditions) report an approximation
+// without claiming the node a second time. Run appends them to the node's
+// outcome only when that outcome is emitted: a placeholder node renders none of
+// the decorated fields, so its approximation does not apply.
+type NodeDiagnostics struct {
+	// Node is the qualified ID of the already-claimed node.
+	Node string
+	// Diagnostics are the findings of this node, in emission order.
+	Diagnostics []diag.Diagnostic
+}
+
 // Entry is one key of a dynamic mapping field (on, env, permissions, with).
 // Every entry is attributed to its own Node and recorded as its own output
 // element. Entries merge key-wise in first-occurrence order; a key written by
@@ -188,7 +200,9 @@ type StepFragment struct {
 type Result struct {
 	// Outcomes are the claimed IDs with their dispositions.
 	Outcomes []Outcome
-	Fragment Fragment
+	// NodeDiagnostics decorates already-claimed nodes without claiming them.
+	NodeDiagnostics []NodeDiagnostics
+	Fragment        Fragment
 }
 
 // Mapper converts one concern of the IR.
@@ -243,6 +257,7 @@ func Dispatch(pipeline *ir.Pipeline, lock catalog.ActionsLock) (Output, error) {
 func Run(pipeline *ir.Pipeline, mappers ...Mapper) (Output, error) {
 	var out Output
 	claimed := make(map[string]bool)
+	outcomeIndex := make(map[string]int)
 	isClaimed := func(id string) bool { return claimed[id] }
 	for _, m := range mappers {
 		if m == nil {
@@ -268,7 +283,21 @@ func Run(pipeline *ir.Pipeline, mappers ...Mapper) (Output, error) {
 				return Output{}, fmt.Errorf("mapping: ID %q has unknown fidelity %q", disposition.ID, disposition.Fidelity)
 			}
 			claimed[disposition.ID] = true
+			outcomeIndex[disposition.ID] = len(out.Outcomes)
 			out.Outcomes = append(out.Outcomes, outcome)
+		}
+		for _, nodeDiagnostics := range result.NodeDiagnostics {
+			if err := validateID(nodeDiagnostics.Node); err != nil {
+				return Output{}, err
+			}
+			index, ok := outcomeIndex[nodeDiagnostics.Node]
+			if !ok {
+				return Output{}, fmt.Errorf("mapping: diagnostics for unclaimed ID %q", nodeDiagnostics.Node)
+			}
+			// A placeholder renders none of the decorated fields.
+			if out.Outcomes[index].Disposition.Kind == "emitted" {
+				out.Outcomes[index].Diagnostics = append(out.Outcomes[index].Diagnostics, nodeDiagnostics.Diagnostics...)
+			}
 		}
 		out.Fragments = append(out.Fragments, result.Fragment)
 	}
