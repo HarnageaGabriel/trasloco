@@ -24,6 +24,7 @@ package emit
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
@@ -229,7 +230,7 @@ func emitMapped(pipeline *ir.Pipeline, naming Naming, options Options, findings 
 		dispositions, diagnostics := requirementOutcomes(requirements, outcomeContext{
 			note: note, message: message, noFile: true, nameUnrepresentable: nameUnrepresentable,
 		})
-		return assembledResult(nil, nil, dispositions, diagnostics, findings)
+		return assembledResult(nil, nil, dispositions, diagnostics, nil, findings)
 	}
 	if len(pipeline.Jobs) == 0 {
 		return noFile(pipelineNoteNoJobs, "")
@@ -263,7 +264,25 @@ func emitMapped(pipeline *ir.Pipeline, naming Naming, options Options, findings 
 	if err := checkConservation(requirements, dispositions, elements, len(files)); err != nil {
 		return noFile(pipelineNoteInternal, internalFailureMessage)
 	}
-	return assembledResult(files, elements, dispositions, diagnostics, findings)
+	return assembledResult(files, elements, dispositions, diagnostics, sortedSecrets(merged.requiredSecrets), findings)
+}
+
+// sortedSecrets returns the sorted, de-duplicated secret names of one
+// emission (emit-gha.md 2.2 rule 5, INV-01). A nil input stays nil so a
+// pipeline without secret references reports none.
+func sortedSecrets(names []string) []string {
+	if len(names) == 0 {
+		return nil
+	}
+	sorted := append([]string(nil), names...)
+	sort.Strings(sorted)
+	unique := sorted[:1]
+	for _, name := range sorted[1:] {
+		if name != unique[len(unique)-1] {
+			unique = append(unique, name)
+		}
+	}
+	return unique
 }
 
 // internalFailureMessage is the fixed message of an internal emitter defect.
@@ -715,7 +734,7 @@ func originLine(origin *ir.Origin) int {
 // the result. Dispositions and diagnostics were produced in ID byte order
 // (INV-01), and T7b results are always blocked: no node is really converted
 // yet.
-func assembledResult(files []File, elements []OutputElement, dispositions []Disposition, diagnostics []diag.Diagnostic, findings *diag.Collector) Result {
+func assembledResult(files []File, elements []OutputElement, dispositions []Disposition, diagnostics []diag.Diagnostic, requiredSecrets []string, findings *diag.Collector) Result {
 	if findings != nil {
 		for _, finding := range diagnostics {
 			findings.Add(finding)
@@ -726,7 +745,7 @@ func assembledResult(files []File, elements []OutputElement, dispositions []Disp
 		Diagnostics:     diagnostics,
 		Dispositions:    dispositions,
 		OutputElements:  elements,
-		RequiredSecrets: nil,
+		RequiredSecrets: requiredSecrets,
 		Blocked:         true,
 	}
 }

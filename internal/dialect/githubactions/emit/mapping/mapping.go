@@ -103,6 +103,10 @@ type Fragment struct {
 	Workflow []WorkflowFragment
 	Jobs     []JobFragment
 	Steps    []StepFragment
+	// RequiredSecrets are the normalized GitHub secret names this fragment
+	// references or declares. The emitter sorts and de-duplicates them into
+	// Result.RequiredSecrets; values are never carried (INV-04).
+	RequiredSecrets []string
 }
 
 // WorkflowFragment sets workflow-level mapping keys. The emitter owns name
