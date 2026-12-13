@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/convert"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/normalize"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit"
 )
 
 const corpus = "../../testdata/azurepipelines/corpus/"
@@ -177,5 +179,81 @@ func TestConvertResolveDiagnosticReachesReport(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("no TRL-TPL-0001 error in report: %s", encoded)
+	}
+}
+
+// chainTemplates serves a fixed set of repository-relative template files.
+type chainTemplates map[string]string
+
+func (m chainTemplates) Open(_ context.Context, _, name string) ([]byte, diag.Source, error) {
+	content, ok := m[name]
+	if !ok {
+		return nil, diag.Source{}, fmt.Errorf("template %q not found", name)
+	}
+	return []byte(content), diag.Source{File: name}, nil
+}
+
+// TestConvertExpansionLimitYieldsReportWithoutFile checks that the resolver
+// expansion budget is an ordinary input problem: Convert returns a report
+// carrying TRL-TPL-0003 and no file instead of a hard error.
+func TestConvertExpansionLimitYieldsReportWithoutFile(t *testing.T) {
+	templates := chainTemplates{}
+	for i := 1; i <= 101; i++ {
+		next := fmt.Sprintf("steps:\n- template: t%d.yml\n", i+1)
+		if i == 101 {
+			next = "steps:\n- script: leaf\n"
+		}
+		templates[fmt.Sprintf("t%d.yml", i)] = next
+	}
+	result, err := Convert(context.Background(), "azure-pipelines.yml", []byte("steps:\n- template: t1.yml\n"), ConvertOptions{Templates: templates})
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if result.File != nil {
+		t.Fatalf("file emitted despite the expansion limit: %s", result.File.Path)
+	}
+	if len(result.Report.Files) != 1 {
+		t.Fatalf("report files = %+v", result.Report.Files)
+	}
+	found := false
+	for _, d := range result.Report.Files[0].Diagnostics {
+		if d.Code == "TRL-TPL-0003" && d.Severity == diag.SeverityError {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("no TRL-TPL-0003 error in report")
+	}
+}
+
+// TestConvertStrictFlagReflectsSuppression checks the report's strict flag:
+// it is set only when --strict actually suppressed the file, and stays false
+// when the file was emitted.
+func TestConvertStrictFlagReflectsSuppression(t *testing.T) {
+	src := []byte("pool:\n  vmImage: ubuntu-22.04\nsteps:\n  - checkout: self\n")
+	options := ConvertOptions{
+		RepositoryType: normalize.RepositoryGitHub,
+		Emit:           emit.Options{Strict: true},
+	}
+	result, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if result.File != nil {
+		t.Fatalf("strict mode emitted a file despite an error diagnostic: %s", result.File.Path)
+	}
+	if len(result.Report.Files) != 1 || !result.Report.Files[0].Strict || !result.Report.Files[0].NoFile {
+		t.Fatalf("report file entry = %+v, want strict suppression", result.Report.Files)
+	}
+	options.Emit.Strict = false
+	loose, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert (non-strict): %v", err)
+	}
+	if loose.File == nil {
+		t.Fatal("non-strict conversion emitted no file")
+	}
+	if loose.Report.Files[0].Strict {
+		t.Fatal("strict flag set although a file was emitted")
 	}
 }

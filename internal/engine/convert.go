@@ -71,7 +71,7 @@ func Convert(ctx context.Context, path string, data []byte, options ConvertOptio
 
 	input := convert.Input{
 		Path:        path,
-		Strict:      options.Emit.Strict && len(result.Files) == 0 && hasError(result.Diagnostics),
+		Strict:      options.Emit.Strict && strictSuppressed(result),
 		Diagnostics: pre,
 		Result:      result,
 	}
@@ -102,6 +102,10 @@ func frontEnd(ctx context.Context, path string, data []byte, options ConvertOpti
 	}
 	resolved, err := resolve.Resolve(ctx, root, source, resolve.Options{Collector: collector, RootPath: path})
 	if err != nil {
+		// The expansion limit is an input problem: TRL-TPL-0003 is already collected.
+		if errors.Is(err, resolve.ErrExpansionLimit) {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("engine: resolve: %w", err)
 	}
 	if resolved == nil || hasError(collector.List()) {
@@ -136,6 +140,19 @@ func frontEnd(ctx context.Context, path string, data []byte, options ConvertOpti
 func hasError(diagnostics []diag.Diagnostic) bool {
 	for _, d := range diagnostics {
 		if d.Severity == diag.SeverityError {
+			return true
+		}
+	}
+	return false
+}
+
+// strictSuppressed reports that the emitter itself refused the file under
+// --strict: its pipeline note is the only outcome that says so. An internal
+// defect (TRL-EMIT-0002) or a pipeline without jobs also yields no file, but
+// neither is a strict suppression.
+func strictSuppressed(result emit.Result) bool {
+	for _, d := range result.Diagnostics {
+		if d.Code == "TRL-EMIT-0001" && d.Message == "Options.Strict refused the placeholder workflow file" {
 			return true
 		}
 	}
