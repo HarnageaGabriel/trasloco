@@ -2,6 +2,14 @@ package emit
 
 import (
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -52,12 +60,121 @@ func TestUnsupportedMatrixIsExhaustive(t *testing.T) {
 	for _, feature := range jobFeatureKinds {
 		assertMatrixRule(t, "job feature "+feature, jobFeatureRule(feature))
 	}
-	if len(stepKinds) != 13 {
-		t.Errorf("step kind matrix has %d entries, want 13", len(stepKinds))
+	if diff := cmp.Diff(irStepKindVocabulary(t), stepKindNames(stepKinds)); diff != "" {
+		t.Errorf("step kind matrix differs from internal/ir vocabulary (-ir +matrix):\n%s", diff)
 	}
 	for _, kind := range stepKinds {
 		assertMatrixRule(t, "step kind "+string(kind), stepKindRule(kind))
 	}
+}
+
+// TestStepKindMatrixMatchesWalker builds a one-step pipeline for every IR step
+// kind the source declares and asserts the walker yields that step and the
+// emitter reports it, so a kind the matrix misses still surfaces here
+// (emit-gha.md 2.3).
+func TestStepKindMatrixMatchesWalker(t *testing.T) {
+	for _, name := range irStepKindVocabulary(t) {
+		kind := ir.StepKind(name)
+		pipeline := &ir.Pipeline{
+			ID:   "ci",
+			Jobs: []ir.Job{{ID: "j", Steps: []ir.Step{{ID: "s", Kind: kind}}}},
+		}
+		requirements := walkPipeline(pipeline)
+		var found *requirement
+		for index := range requirements {
+			if requirements[index].Kind == "step" && requirements[index].StepKind == kind {
+				found = &requirements[index]
+				break
+			}
+		}
+		if found == nil {
+			t.Errorf("step kind %q: walker produced no step requirement", name)
+			continue
+		}
+		if findings := requirementFindings(*found, outcomeContext{}); len(findings) == 0 {
+			t.Errorf("step kind %q: no diagnostic, silent loss", name)
+		}
+	}
+}
+
+// irStepKindVocabulary derives the step-kind vocabulary from the internal/ir
+// package source, so a new ir.StepKind fails the matrix test even when the
+// hand-maintained list is not updated.
+func irStepKindVocabulary(t *testing.T) []string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the test source")
+	}
+	dir := filepath.Join(filepath.Dir(file), "..", "..", "..", "ir")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read ir package %s: %v", dir, err)
+	}
+	values := make(map[string]bool)
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || filepath.Ext(name) != ".go" || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			t.Fatalf("parse %s: %v", name, err)
+		}
+		collectStepKinds(parsed, values)
+	}
+	names := make([]string, 0, len(values))
+	for value := range values { //trasloco:unordered-ok sorted immediately after collection
+		names = append(names, value)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// collectStepKinds adds every string constant declared with type StepKind,
+// honoring the Go const-group rule that a spec without a type inherits the
+// previous one.
+func collectStepKinds(file *ast.File, values map[string]bool) {
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		isStepKind := false
+		for _, spec := range gen.Specs {
+			valueSpec, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			if valueSpec.Type != nil {
+				ident, ok := valueSpec.Type.(*ast.Ident)
+				isStepKind = ok && ident.Name == "StepKind"
+			}
+			if !isStepKind {
+				continue
+			}
+			for _, value := range valueSpec.Values {
+				literal, ok := value.(*ast.BasicLit)
+				if !ok || literal.Kind != token.STRING {
+					continue
+				}
+				if unquoted, err := strconv.Unquote(literal.Value); err == nil {
+					values[unquoted] = true
+				}
+			}
+		}
+	}
+}
+
+// stepKindNames renders a step-kind list as its sorted string values, so the
+// comparison with the source vocabulary is order-insensitive.
+func stepKindNames(kinds []ir.StepKind) []string {
+	names := make([]string, len(kinds))
+	for index, kind := range kinds {
+		names[index] = string(kind)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // TestJobFeatureMatrixMatchesWalker keeps the matrix list and the walker's
