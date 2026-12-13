@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "diagnostics": [],
+  "findings": [
+    {
+      "code": "TRL-MOD-0005",
+      "severity": "warning",
+      "path": "testdata/modernize/pipeline.yml",
+      "line": 4,
+      "column": 12,
+      "retiredTask": "CopyFiles@1",
+      "action": "Cannot determine the task version; replace the retired task reference by hand."
+    },
+    {
+      "code": "TRL-MOD-0001",
+      "severity": "warning",
+      "path": "testdata/modernize/pipeline.yml",
+      "line": 6,
+      "column": 9,
+      "retiredTask": "COPYFILES@1",
+      "class": "A",
+      "replacements": [
+        "CopyFiles@2"
+      ],
+      "action": "Replace CopyFiles@1 with CopyFiles@2.",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+      "help": "https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/"
+    },
+    {
+      "code": "TRL-MOD-0002",
+      "severity": "warning",
+      "path": "testdata/modernize/pipeline.yml",
+      "line": 9,
+      "column": 9,
+      "retiredTask": "333b11bd-d341-40d9-afcf-b32d5ce6f23b@1",
+      "class": "B",
+      "replacements": [
+        "NuGetCommand@2"
+      ],
+      "action": "Replace NuGetRestore@1 with NuGetCommand@2 and review the replacement inputs before updating the pipeline.",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+      "help": "https://harnageagabriel.github.io/trasloco/tasks/nugetrestore-1/"
+    },
+    {
+      "code": "TRL-MOD-0010",
+      "severity": "info",
+      "path": "testdata/modernize/pipeline.yml",
+      "line": 10,
+      "column": 9,
+      "retiredTask": "acme.tools.CopyFiles@1",
+      "action": "This looks like an extension task that shares its name with a retired built-in task. Check the extension publisher's retirement guidance."
+    },
+    {
+      "code": "TRL-MOD-0005",
+      "severity": "warning",
+      "path": "testdata/modernize/pipeline.yml",
+      "line": 11,
+      "column": 9,
+      "retiredTask": "${{ parameters.taskName }}",
+      "action": "Cannot determine the task version; replace the retired task reference by hand."
+    }
+  ],
+  "warnings": [],
+  "filesScanned": 1,
+  "filesSkipped": 0
+}

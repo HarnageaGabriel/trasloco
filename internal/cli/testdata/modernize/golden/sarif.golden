@@ -1,0 +1,237 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "trasloco modernize",
+          "informationUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+          "rules": [
+            {
+              "id": "TRL-MOD-0001",
+              "name": "TRL-MOD-0001",
+              "shortDescription": {
+                "text": "Retired task with a drop-in replacement"
+              },
+              "help": {
+                "text": "Use the replacement task named in the report; the inputs are identical."
+              },
+              "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "TRL-MOD-0002",
+              "name": "TRL-MOD-0002",
+              "shortDescription": {
+                "text": "Retired task whose replacement needs input changes"
+              },
+              "help": {
+                "text": "Use the replacement task and change its inputs as described in the report; test the pipeline."
+              },
+              "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "TRL-MOD-0003",
+              "name": "TRL-MOD-0003",
+              "shortDescription": {
+                "text": "Retired task needs a manual migration"
+              },
+              "help": {
+                "text": "Use `replacements` and follow `action`; no automatic mapping is documented."
+              },
+              "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "TRL-MOD-0004",
+              "name": "TRL-MOD-0004",
+              "shortDescription": {
+                "text": "Retired task has no replacement task"
+              },
+              "help": {
+                "text": "Follow the official guidance in `action`."
+              },
+              "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "TRL-MOD-0005",
+              "name": "TRL-MOD-0005",
+              "shortDescription": {
+                "text": "Task reference is not static or names a retired task as a string"
+              },
+              "help": {
+                "text": "Replace the retired task by hand where the value is used."
+              },
+              "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "TRL-MOD-0010",
+              "name": "TRL-MOD-0010",
+              "shortDescription": {
+                "text": "Extension task with a retired built-in name not rewritten"
+              },
+              "help": {
+                "text": "None; check that the extension task is not retired by its publisher."
+              },
+              "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "TRL-MOD-0005",
+          "level": "warning",
+          "message": {
+            "text": "CopyFiles@1: Cannot determine the task version; replace the retired task reference by hand."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "testdata/modernize/pipeline.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 12
+                }
+              }
+            }
+          ],
+          "properties": {
+            "help": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          }
+        },
+        {
+          "ruleId": "TRL-MOD-0001",
+          "level": "warning",
+          "message": {
+            "text": "COPYFILES@1: Replace CopyFiles@1 with CopyFiles@2. Source: https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "testdata/modernize/pipeline.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 6,
+                  "startColumn": 9
+                }
+              }
+            }
+          ],
+          "properties": {
+            "class": "A",
+            "help": "https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/",
+            "replacements": [
+              "CopyFiles@2"
+            ],
+            "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          }
+        },
+        {
+          "ruleId": "TRL-MOD-0002",
+          "level": "warning",
+          "message": {
+            "text": "333b11bd-d341-40d9-afcf-b32d5ce6f23b@1: Replace NuGetRestore@1 with NuGetCommand@2 and review the replacement inputs before updating the pipeline. Source: https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "testdata/modernize/pipeline.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 9,
+                  "startColumn": 9
+                }
+              }
+            }
+          ],
+          "properties": {
+            "class": "B",
+            "help": "https://harnageagabriel.github.io/trasloco/tasks/nugetrestore-1/",
+            "replacements": [
+              "NuGetCommand@2"
+            ],
+            "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          }
+        },
+        {
+          "ruleId": "TRL-MOD-0010",
+          "level": "note",
+          "message": {
+            "text": "acme.tools.CopyFiles@1: This looks like an extension task that shares its name with a retired built-in task. Check the extension publisher's retirement guidance."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "testdata/modernize/pipeline.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 10,
+                  "startColumn": 9
+                }
+              }
+            }
+          ],
+          "properties": {
+            "help": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          }
+        },
+        {
+          "ruleId": "TRL-MOD-0005",
+          "level": "warning",
+          "message": {
+            "text": "${{ parameters.taskName }}: Cannot determine the task version; replace the retired task reference by hand."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "testdata/modernize/pipeline.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 11,
+                  "startColumn": 9
+                }
+              }
+            }
+          ],
+          "properties": {
+            "help": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
+          }
+        }
+      ]
+    }
+  ]
+}

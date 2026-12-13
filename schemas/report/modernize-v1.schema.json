@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HarnageaGabriel/trasloco/schemas/report/modernize-v1.schema.json",
+  "title": "trasloco modernize report (version 1)",
+  "description": "Report written by `trasloco modernize --format json`. Within schemaVersion 1 only additive changes are allowed (new optional fields with a documented default); see docs/spec/modernize-ado.md and docs/spec/schema-versioning.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "diagnostics", "findings", "warnings", "filesScanned", "filesSkipped"],
+  "dependentRequired": { "summaryText": ["summary"] },
+  "properties": {
+    "schemaVersion": { "const": 1, "description": "Report schema version; always the first key." },
+    "diagnostics": {
+      "type": "array",
+      "description": "Never null.",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    },
+    "summary": { "$ref": "#/$defs/summary", "description": "Present only on --write." },
+    "summaryText": { "type": "string", "description": "Human-readable form of summary; present only on --write." },
+    "findings": {
+      "type": "array",
+      "description": "Never null.",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "Parse problems in Azure Pipelines files; never null.",
+      "items": { "$ref": "#/$defs/warning" }
+    },
+    "filesScanned": { "type": "integer", "minimum": 0, "description": "YAML files read." },
+    "filesSkipped": { "type": "integer", "minimum": 0, "description": "Scanned files that are not Azure Pipelines files." }
+  },
+  "$defs": {
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stepsRewritten", "filesRewritten", "manualSteps"],
+      "properties": {
+        "stepsRewritten": { "type": "integer", "minimum": 0 },
+        "filesRewritten": { "type": "integer", "minimum": 0 },
+        "manualSteps": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "description": "The diagnostic model of docs/spec/diagnostics.md.",
+      "additionalProperties": false,
+      "required": ["code", "severity", "fidelity", "provenance", "message", "source", "resource", "remediation", "docsUrl"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "fidelity": { "enum": ["exact", "approximated", "needs-manual", "unsupported", null] },
+        "provenance": { "enum": ["deterministic", "llm"] },
+        "message": { "type": "string" },
+        "source": { "oneOf": [{ "$ref": "#/$defs/source" }, { "type": "null" }] },
+        "resource": { "oneOf": [{ "$ref": "#/$defs/resource" }, { "type": "null" }] },
+        "remediation": { "type": "string" },
+        "docsUrl": { "type": "string" },
+        "params": { "type": "object" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "One-based lines and columns; zero coordinates are omitted.",
+      "additionalProperties": false,
+      "properties": {
+        "platform": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "col": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endCol": { "type": "integer", "minimum": 1 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "endOffset": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "key", "name"],
+      "properties": {
+        "kind": { "type": "string" },
+        "key": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "description": "One retired or indeterminate task reference.",
+      "additionalProperties": false,
+      "required": ["code", "severity", "path", "line", "column", "retiredTask", "action"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "path": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "retiredTask": { "type": "string" },
+        "class": { "enum": ["A", "B", "C", "D"], "description": "Migration class; omitted when indeterminate." },
+        "replacements": { "type": "array", "items": { "type": "string" } },
+        "action": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "help": { "type": "string", "description": "Documentation page of the task." },
+        "diagnostics": { "type": "array", "items": { "type": "string" } },
+        "rewriteNotes": {
+          "type": "array",
+          "description": "Present only on --write when notes exist, explaining why a step was left unchanged.",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "path", "line", "column", "message"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "path": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}
