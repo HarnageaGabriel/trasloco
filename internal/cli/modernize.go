@@ -23,10 +23,11 @@ import (
 const retirementURL = "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
 
 type modernizeOptions struct {
-	write  bool
-	check  bool
-	strict bool
-	format string
+	write     bool
+	check     bool
+	strict    bool
+	format    string
+	reposFile string
 }
 
 func newModernizeCmd(a *app) *cobra.Command {
@@ -76,7 +77,11 @@ directory, makes the scan incomplete and exits 1. The report still lists every
 finding produced.`,
 		Args: usageArgs(cobra.ArbitraryArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
+			if options.reposFile != "" {
+				if len(args) != 0 {
+					return usageError(errors.New("--repos-file cannot be combined with paths"))
+				}
+			} else if len(args) == 0 {
 				args = []string{"."}
 			}
 			return runModernize(cmd.Context(), a, options, args)
@@ -86,6 +91,7 @@ finding produced.`,
 	cmd.Flags().BoolVar(&options.write, "write", false, "rewrite class A/B tasks with fail-closed guards; report steps needing manual migration")
 	cmd.Flags().BoolVar(&options.strict, "strict", false, "return exit code 1 when an Azure Pipelines file cannot be parsed")
 	cmd.Flags().StringVar(&options.format, "format", "text", "report format: text, json or sarif")
+	cmd.Flags().StringVar(&options.reposFile, "repos-file", "", "check repositories listed in a file (one clone URL or GitHub owner/repo per line); read-only")
 	return cmd
 }
 
@@ -124,6 +130,12 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	if options.format != "text" && options.format != "json" && options.format != "sarif" {
 		return usageError(fmt.Errorf("invalid --format %q (want text, json or sarif)", options.format))
 	}
+	if options.reposFile != "" {
+		if options.write {
+			return usageError(errors.New("--write cannot be used with --repos-file"))
+		}
+		return runModernizeRepos(ctx, a, options)
+	}
 	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
 	cat, err := catalog.Load(ctx, catalogdata.FS, collector)
 	if err != nil {
@@ -149,7 +161,17 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	if options.write {
 		result.summary = &modernizeSummary{}
 	}
-	ioFailed, strictFailed := pathFailures, false
+	result, ioFailed, strictFailed, rewriteFailed := scanModernizeFiles(ctx, a, options, cat, files, result, rootIndex, pathFailures)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return finishModernize(a, options, result, ioFailed, strictFailed, rewriteFailed)
+}
+
+// scanModernizeFiles scans files sequentially and returns the accumulated
+// result plus the I/O, strict-mode and rewrite failure counts.
+func scanModernizeFiles(ctx context.Context, a *app, options modernizeOptions, cat *catalog.Catalog, files []scanFile, result modernizeResult, rootIndex map[string]int, ioFailed int) (modernizeResult, int, bool, bool) {
+	strictFailed := false
 	rewriteFailed := false
 	countScanned := func(file scanFile) {
 		for _, root := range file.roots {
@@ -180,7 +202,7 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	}
 	for _, file := range files {
 		if err := ctx.Err(); err != nil {
-			return err
+			return result, ioFailed, strictFailed, rewriteFailed
 		}
 		if options.write {
 			if err := modernizeNoSymlinks(file.path); err != nil {
@@ -284,19 +306,26 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 			_, _ = fmt.Fprintf(a.io.Err, "warning: %s:%d:%d: %s: %s\n", warning.Path, warning.Line, warning.Column, warning.Code, warning.Message)
 		}
 	}
-	sort.SliceStable(result.findings, func(i, j int) bool {
-		x, y := result.findings[i], result.findings[j]
-		if x.Path != y.Path {
-			return x.Path < y.Path
-		}
-		if x.Line != y.Line {
-			return x.Line < y.Line
-		}
-		if x.Column != y.Column {
-			return x.Column < y.Column
-		}
-		return x.Code < y.Code
-	})
+	return result, ioFailed, strictFailed, rewriteFailed
+}
+
+func finishModernize(a *app, options modernizeOptions, result modernizeResult, ioFailed int, strictFailed, rewriteFailed bool) error {
+	// Repositories keep the order of --repos-file; path runs sort by path.
+	if options.reposFile == "" {
+		sort.SliceStable(result.findings, func(i, j int) bool {
+			x, y := result.findings[i], result.findings[j]
+			if x.Path != y.Path {
+				return x.Path < y.Path
+			}
+			if x.Line != y.Line {
+				return x.Line < y.Line
+			}
+			if x.Column != y.Column {
+				return x.Column < y.Column
+			}
+			return x.Code < y.Code
+		})
+	}
 	mergeRewriteDiagnostics(&result)
 	for index := range result.roots {
 		result.roots[index].Pass = result.roots[index].Findings == 0 && !result.roots[index].Unscanned

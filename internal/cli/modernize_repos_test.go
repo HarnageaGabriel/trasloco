@@ -1,0 +1,173 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func gitBareRepo(t *testing.T, files map[string]string) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not available")
+	}
+	work := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(context.Background(), "git", args...)
+		cmd.Dir = work
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.com",
+			"GIT_TERMINAL_PROMPT=0")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	for name, content := range files {
+		path := filepath.Join(work, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("add", "-A")
+	run("commit", "-q", "-m", "init")
+	bare := filepath.Join(t.TempDir(), "repo.git")
+	run("clone", "-q", "--bare", work, bare)
+	return bare
+}
+
+func writeReposFile(t *testing.T, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "repos.txt")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+type repoReport struct {
+	Findings []struct {
+		Path string `json:"path"`
+	} `json:"findings"`
+	Roots []struct {
+		Path         string `json:"path"`
+		FilesScanned int    `json:"filesScanned"`
+		Findings     int    `json:"findings"`
+		Pass         bool   `json:"pass"`
+	} `json:"roots"`
+}
+
+func TestModernizeReposFileScansLocalBareRepos(t *testing.T) {
+	retired := gitBareRepo(t, map[string]string{"azure-pipelines.yml": retiredCopy})
+	clean := gitBareRepo(t, map[string]string{"pipeline.yml": "steps:\n- script: echo ok\n"})
+	repos := writeReposFile(t, "# repositories", "", clean, retired)
+
+	code, output, stderr := executeModernize(t, "modernize", "--repos-file", repos, "--format", "json")
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	var report repoReport
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Roots) != 2 {
+		t.Fatalf("roots = %d, want 2: %s", len(report.Roots), output)
+	}
+	if report.Roots[0].Path != clean || report.Roots[1].Path != retired {
+		t.Fatalf("roots must follow file order: %#v", report.Roots)
+	}
+	if report.Roots[0].Findings != 0 || !report.Roots[0].Pass || report.Roots[1].Findings != 1 || report.Roots[1].Pass {
+		t.Fatalf("root stats = %#v", report.Roots)
+	}
+	if len(report.Findings) != 1 || !strings.HasPrefix(report.Findings[0].Path, retired+"/") {
+		t.Fatalf("finding path must use the repo label: %#v", report.Findings)
+	}
+	if strings.Contains(output, filepath.Base(repos)) || strings.Contains(output, "trasloco-repos-") {
+		t.Fatalf("report leaked a temporary path: %s", output)
+	}
+
+	code, _, stderr = executeModernize(t, "modernize", "--repos-file", repos, "--check")
+	if code != ExitPolicy || stderr != "" {
+		t.Fatalf("--check exit = %d, stderr = %s", code, stderr)
+	}
+}
+
+func TestModernizeReposFileIsolatesCloneFailure(t *testing.T) {
+	retired := gitBareRepo(t, map[string]string{"azure-pipelines.yml": retiredCopy})
+	missing := filepath.Join(t.TempDir(), "missing")
+	repos := writeReposFile(t, missing, retired)
+
+	code, output, stderr := executeModernize(t, "modernize", "--repos-file", repos, "--format", "json")
+	if code != ExitError {
+		t.Fatalf("exit = %d, want 1; stderr = %s", code, stderr)
+	}
+	if !strings.Contains(stderr, missing) {
+		t.Fatalf("clone failure must name the repository: %s", stderr)
+	}
+	var report repoReport
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Roots) != 2 || report.Roots[0].Path != missing || report.Roots[0].Pass || report.Roots[1].FilesScanned != 1 || report.Roots[1].Findings != 1 {
+		t.Fatalf("failed clone must only fail its own root: %#v", report.Roots)
+	}
+	if len(report.Findings) != 1 || !strings.HasPrefix(report.Findings[0].Path, retired+"/") {
+		t.Fatalf("other repositories must still be scanned: %#v", report.Findings)
+	}
+}
+
+func TestModernizeReposFileRefusesWrite(t *testing.T) {
+	code, _, stderr := executeModernize(t, "modernize", "--write", "--repos-file", "repos.txt")
+	if code != ExitUsage {
+		t.Fatalf("exit = %d, want 64; stderr = %s", code, stderr)
+	}
+	if !strings.Contains(stderr, "--write cannot be used with --repos-file") {
+		t.Fatalf("stderr = %s", stderr)
+	}
+}
+
+func TestModernizeRepoCloneURL(t *testing.T) {
+	accepted := map[string]string{
+		"https://github.com/o/r":       "https://github.com/o/r",
+		"ssh://git@github.com/o/r.git": "ssh://git@github.com/o/r.git",
+		"git@github.com:o/r.git":       "git@github.com:o/r.git",
+		"owner/repo":                   "https://github.com/owner/repo",
+		"/tmp/repo":                    "/tmp/repo",
+		`C:\repos\example`:             `C:\repos\example`,
+		"./relative/repo":              "./relative/repo",
+	}
+	for line, want := range accepted {
+		got, err := modernizeRepoCloneURL(line)
+		if err != nil || got != want {
+			t.Fatalf("%q -> %q, %v; want %q", line, got, err, want)
+		}
+	}
+	for _, line := range []string{"-oProxyCommand=calc", "http://example.com/r.git", "git://example.com/r.git", "https://"} {
+		if _, err := modernizeRepoCloneURL(line); err == nil {
+			t.Fatalf("%q must be rejected", line)
+		}
+	}
+}
+
+func TestModernizeRepoFileRedactsCredentials(t *testing.T) {
+	repos, err := readModernizeRepoFile(writeReposFile(t, "https://token:secret@example.com/org/repo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 1 || strings.Contains(repos[0].label, "secret") || repos[0].label != "https://example.com/org/repo" {
+		t.Fatalf("label = %q", repos[0].label)
+	}
+	message := sanitizeGitCloneError("fatal: unable to access 'https://token:secret@example.com/org/repo': denied", os.ErrPermission)
+	if strings.Contains(message, "secret") {
+		t.Fatalf("clone error leaked credentials: %s", message)
+	}
+}

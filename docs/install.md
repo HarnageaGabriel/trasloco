@@ -187,6 +187,23 @@ precedence over exit 5.
 trasloco modernize --check --format text -- .
 ```
 
+To check several repositories without cloning them yourself, list one clone URL
+or GitHub `owner/repo` per line in a file (blank lines and `#` comments are
+ignored). Each repository is shallow-cloned into a temporary directory, scanned
+and removed afterwards. A repository that cannot be cloned is reported as failed
+and the others still run. Per-repository results use the line as the root label,
+in file order. The mode is read-only and refuses `--write`.
+
+```sh
+cat >repos.txt <<'EOF'
+# GitHub shorthand
+HarnageaGabriel/trasloco
+# full URL or local path
+https://github.com/example/pipelines.git
+EOF
+trasloco modernize --check --repos-file repos.txt
+```
+
 This complete Azure Pipelines example pins a release, verifies the exact Linux
 amd64 archive entry before extraction, and runs the check from a Bash step.
 It verifies the archive against `checksums.txt` from the same release only (no

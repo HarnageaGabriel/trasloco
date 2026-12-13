@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   report gains a `roots` array (scanned files, actionable findings, pass/fail
   per root) and the text summary lists each root when there is more than one.
   The aggregate exit code is unchanged (#129).
+- `modernize --repos-file <file>` shallow-clones and checks the repositories
+  listed in a file (one clone URL or GitHub `owner/repo` per line, `#` comments
+  ignored), with per-repository failure isolation and file-order results. The
+  mode is read-only; `--write` is refused (#130).
 - `trasloco convert <file>` (preview): converts one Azure Pipelines YAML file to
   a GitHub Actions workflow plus a JSON conversion report. Unsupported
   constructs become explicit placeholders or diagnostics.
