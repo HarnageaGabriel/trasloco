@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -129,5 +130,110 @@ func TestModernizeContinuesAfterNonPipelineYAML(t *testing.T) {
 	}
 	if !strings.Contains(output, "AppCenterDistribute@2") || stderr != "" || strings.Contains(output, "not-pipeline") {
 		t.Fatalf("stdout=%s\nstderr=%s", output, stderr)
+	}
+}
+
+func TestModernizeGroupsRootsForMultiPath(t *testing.T) {
+	clean := writeTree(t, map[string]string{"pipeline.yml": "steps:\n- script: echo ok\n"})
+	retired := writeTree(t, map[string]string{"pipeline.yml": retiredCopy})
+
+	code, output, stderr := executeModernize(t, "modernize", "--format", "json", clean, retired)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	var report struct {
+		Roots []struct {
+			Path         string `json:"path"`
+			FilesScanned int    `json:"filesScanned"`
+			Findings     int    `json:"findings"`
+			Pass         bool   `json:"pass"`
+		} `json:"roots"`
+	}
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Roots) != 2 {
+		t.Fatalf("roots = %d, want 2: %s", len(report.Roots), output)
+	}
+	if report.Roots[0].FilesScanned != 1 || report.Roots[0].Findings != 0 || !report.Roots[0].Pass {
+		t.Fatalf("clean root = %#v", report.Roots[0])
+	}
+	if report.Roots[1].FilesScanned != 1 || report.Roots[1].Findings != 1 || report.Roots[1].Pass {
+		t.Fatalf("retired root = %#v", report.Roots[1])
+	}
+
+	code, output, stderr = executeModernize(t, "modernize", clean, retired)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if !strings.Contains(output, "Roots:") || !strings.Contains(output, "[pass]") || !strings.Contains(output, "[fail]") {
+		t.Fatalf("multi-root text summary = %s", output)
+	}
+
+	code, output, stderr = executeModernize(t, "modernize", retired)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	if strings.Contains(output, "Roots:") {
+		t.Fatalf("single root must omit per-root section: %s", output)
+	}
+}
+
+func TestModernizeRootFailsWhenInputNotFullyScanned(t *testing.T) {
+	broken := writeTree(t, map[string]string{"azure-pipelines.yml": "steps:\n\t- task: Bash@3\n"})
+	code, output, stderr := executeModernize(t, "modernize", "--format", "json", broken)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	var report struct {
+		Roots []struct {
+			FilesScanned int  `json:"filesScanned"`
+			Findings     int  `json:"findings"`
+			Pass         bool `json:"pass"`
+		} `json:"roots"`
+	}
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Roots) != 1 {
+		t.Fatalf("roots = %d, want 1: %s", len(report.Roots), output)
+	}
+	if report.Roots[0].Pass || report.Roots[0].FilesScanned != 1 || report.Roots[0].Findings != 0 {
+		t.Fatalf("parse-error root must not pass: %#v", report.Roots[0])
+	}
+}
+
+func TestModernizeNestedRootsDeduplicateFile(t *testing.T) {
+	root := writeTree(t, map[string]string{"sub/azure-pipelines.yml": retiredCopy})
+	sub := filepath.Join(root, "sub")
+
+	code, output, stderr := executeModernize(t, "modernize", "--format", "json", root, sub)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	var report struct {
+		FilesScanned int `json:"filesScanned"`
+		Findings     []struct {
+			Path string `json:"path"`
+		} `json:"findings"`
+		Roots []struct {
+			FilesScanned int  `json:"filesScanned"`
+			Findings     int  `json:"findings"`
+			Pass         bool `json:"pass"`
+		} `json:"roots"`
+	}
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.FilesScanned != 1 || len(report.Findings) != 1 {
+		t.Fatalf("aggregate must stay deduplicated: %s", output)
+	}
+	if len(report.Roots) != 2 {
+		t.Fatalf("roots = %d, want 2: %s", len(report.Roots), output)
+	}
+	for _, root := range report.Roots {
+		if root.FilesScanned != 1 || root.Findings != 1 || root.Pass {
+			t.Fatalf("each containing root must count the file: %#v", root)
+		}
 	}
 }

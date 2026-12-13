@@ -46,6 +46,18 @@ type modernizeJSONReport struct {
 	Warnings      []modernizeWarning  `json:"warnings"`
 	FilesScanned  int                 `json:"filesScanned"`
 	FilesSkipped  int                 `json:"filesSkipped"`
+	Roots         []modernizeRoot     `json:"roots"`
+}
+
+// modernizeRoot groups the scan by input path. Findings counts actionable
+// findings only; pass is true when the root has none and every file under it
+// was fully scanned.
+type modernizeRoot struct {
+	Path         string `json:"path"`
+	FilesScanned int    `json:"filesScanned"`
+	Findings     int    `json:"findings"`
+	Pass         bool   `json:"pass"`
+	Unscanned    bool   `json:"-"`
 }
 
 type modernizeSummary struct {
@@ -59,7 +71,7 @@ func (s modernizeSummary) String() string {
 }
 
 func modernizeJSON(result modernizeResult) modernizeJSONReport {
-	report := modernizeJSONReport{SchemaVersion: 1, Findings: result.findings, Warnings: result.warnings, FilesScanned: result.scanned, FilesSkipped: result.skipped}
+	report := modernizeJSONReport{SchemaVersion: 1, Findings: result.findings, Warnings: result.warnings, FilesScanned: result.scanned, FilesSkipped: result.skipped, Roots: result.roots}
 	report.Diagnostics, report.Summary = result.diagnostics, result.summary
 	if report.Summary != nil {
 		report.SummaryText = report.Summary.String()
@@ -72,6 +84,9 @@ func modernizeJSON(result modernizeResult) modernizeJSONReport {
 	}
 	if report.Warnings == nil {
 		report.Warnings = []modernizeWarning{}
+	}
+	if report.Roots == nil {
+		report.Roots = []modernizeRoot{}
 	}
 	return report
 }
@@ -136,6 +151,16 @@ func writeModernizeText(out io.Writer, result modernizeResult) error {
 	}
 	if result.summary != nil {
 		fmt.Fprintln(&builder, result.summary.String())
+	}
+	if len(result.roots) > 1 {
+		builder.WriteString("\nRoots:\n")
+		for _, root := range result.roots {
+			status := "pass"
+			if !root.Pass {
+				status = "fail"
+			}
+			fmt.Fprintf(&builder, "%s: %d YAML file(s) scanned, %d actionable finding(s) [%s]\n", root.Path, root.FilesScanned, root.Findings, status)
+		}
 	}
 	_, err := io.WriteString(out, builder.String())
 	return err
