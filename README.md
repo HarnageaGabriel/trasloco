@@ -24,6 +24,7 @@ between Azure DevOps, GitHub and more. Predictable and reviewable by design.</h3
 </p>
 
 <p align="center">
+  <a href="#60-second-try">60-second try</a> ·
   <a href="#try-it-now-find-retired-azure-pipelines-tasks">Try it now</a> ·
   <a href="#design-goals">Design goals</a> ·
   <a href="#status">Status</a> ·
@@ -67,6 +68,54 @@ is free software under Apache-2.0 and will stay free.
 > [trasloco and GitHub Actions Importer](#trasloco-and-github-actions-importer).
 > Star the repository and watch releases to follow progress.
 
+## 60-second try
+
+Install the latest release with one command on Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh | sh
+```
+
+On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.ps1 | iex`.
+If the installer prints a PATH hint, run the command it shows first.
+
+Save this tiny pipeline as `azure-pipelines.yml`:
+
+```yaml
+trigger: [main]
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - task: CopyFiles@1
+    inputs:
+      Contents: '**'
+      TargetFolder: $(Build.ArtifactStagingDirectory)
+```
+
+Check it (nothing is modified):
+
+```sh
+trasloco modernize --check azure-pipelines.yml
+```
+
+Real output, exit status 5:
+
+```text
+azure-pipelines.yml:5:11  CopyFiles@1 -> CopyFiles@2  [drop-in replacement]
+    Replace CopyFiles@1 with CopyFiles@2.
+    More: https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/
+
+Found 1 retired task reference(s) in 1 file(s): 1 drop-in, 0 with input changes, 0 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).
+```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-retired-check-dark.svg">
+    <img src="docs/assets/readme-retired-check-light.svg" width="880"
+      alt="Animated terminal: trasloco modernize --check finds the retired CopyFiles@1 task in azure-pipelines.yml, suggests CopyFiles@2 and exits with status 5">
+  </picture>
+</p>
+
 ## Try it now: find retired Azure Pipelines tasks
 
 Install the [latest trasloco release](https://github.com/HarnageaGabriel/trasloco/releases/latest)
@@ -85,11 +134,6 @@ trasloco modernize --write -- .
 `--write` edits only class A and B tasks, each behind fail-closed guards that
 leave a step untouched when the rewrite is not provably safe; class C and D
 tasks are only reported, never edited.
-
-<p align="center">
-  <img src="docs/assets/readme-retired-check.svg" width="880"
-    alt="trasloco modernize check finding three retired Azure Pipelines tasks and exiting with status 5">
-</p>
 
 Or add the GitHub Action to an existing workflow:
 
@@ -348,6 +392,13 @@ representation (IR); its specification is [docs/spec/ir.md](docs/spec/ir.md).
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute (DCO sign-off required) |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting (private reporting enabled) |
 | [TRADEMARKS.md](TRADEMARKS.md) | Use of the trasloco name |
+
+## Related projects
+
+- [scadenza](https://github.com/HarnageaGabriel/scadenza): which public TLS
+  certificates will not survive 100-day lifetimes.
+- [varco](https://github.com/HarnageaGabriel/varco): prove the new ingress
+  answers like the old one.
 
 ## Professional services
 
