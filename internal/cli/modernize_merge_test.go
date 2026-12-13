@@ -8,7 +8,7 @@ import (
 
 const mergeMore = "    More: https://harnageagabriel.github.io/trasloco/tasks/"
 
-const mergeTail = "\nFound 2 retired task reference(s) in 1 file(s): 0 drop-in, 2 with input changes, 0 manual, 0 no replacement. Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal).\n" +
+const mergeTail = "\nFound 2 retired task reference(s) in 1 file(s): 0 drop-in, 2 with input changes, 0 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).\n" +
 	"Rewrote 0 step(s) in 0 file(s); 2 step(s) need manual migration\n"
 
 const mergeDotNet = "    Replace DotNetCoreCLI@1 with DotNetCoreCLI@2 and review the replacement inputs before updating the pipeline.\n"
@@ -52,7 +52,7 @@ var mergeCases = []struct {
 		want: "pipeline.yml:2:9  df857559-8715-46eb-a74e-ac98b9178aa0@1 -> Gradle@4  [manual migration]\n" +
 			"    Migrate this step manually to Gradle@4, reviewing the documented behavior and input differences.\n" +
 			mergeMore + "androidbuild-1/\n" +
-			"\nFound 1 retired task reference(s) in 1 file(s): 0 drop-in, 0 with input changes, 1 manual, 0 no replacement. Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal).\n" +
+			"\nFound 1 retired task reference(s) in 1 file(s): 0 drop-in, 0 with input changes, 1 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).\n" +
 			"Rewrote 0 step(s) in 0 file(s); 1 step(s) need manual migration\n",
 		notes: [][]string{nil},
 	},

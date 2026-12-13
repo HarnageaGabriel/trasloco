@@ -11,27 +11,27 @@
     <id>https://example.test/site/tasks/androidbuild-1/</id>
     <link href="https://example.test/site/tasks/androidbuild-1/"/>
     <updated>2026-10-12T00:00:00Z</updated>
-    <summary>AndroidBuild@1 retired 2026-10-15, removed 2027-03-15. Replace it with Gradle@4.</summary>
+    <summary>AndroidBuild@1 retired 2026-11-24, removed 2027-03-15. Replace it with Gradle@4.</summary>
   </entry>
   <entry>
     <title>Chef@1 retired: what to do</title>
     <id>https://example.test/site/tasks/chef-1/</id>
     <link href="https://example.test/site/tasks/chef-1/"/>
     <updated>2026-10-12T00:00:00Z</updated>
-    <summary>Chef@1 retired 2026-10-15, removed 2027-03-15. Retired platform or external tool: migrate off it using the guidance on this page.</summary>
+    <summary>Chef@1 retired 2026-11-24, removed 2027-03-15. Retired platform or external tool: migrate off it using the guidance on this page.</summary>
   </entry>
   <entry>
     <title>CopyFiles@1 retired: use CopyFiles@2</title>
     <id>https://example.test/site/tasks/copyfiles-1/</id>
     <link href="https://example.test/site/tasks/copyfiles-1/"/>
     <updated>2026-10-12T00:00:00Z</updated>
-    <summary>CopyFiles@1 retired 2026-10-15, removed 2027-03-15. Replace it with CopyFiles@2.</summary>
+    <summary>CopyFiles@1 retired 2026-11-24, removed 2027-03-15. Replace it with CopyFiles@2.</summary>
   </entry>
   <entry>
     <title>InvokeRESTAPI@0 retired: use InvokeRESTAPI@1</title>
     <id>https://example.test/site/tasks/invokerestapi-0/</id>
     <link href="https://example.test/site/tasks/invokerestapi-0/"/>
     <updated>2026-10-12T00:00:00Z</updated>
-    <summary>InvokeRESTAPI@0 retired 2026-10-15, removed 2027-03-15. Replace it with InvokeRESTAPI@1.</summary>
+    <summary>InvokeRESTAPI@0 retired 2026-11-24, removed 2027-03-15. Replace it with InvokeRESTAPI@1.</summary>
   </entry>
 </feed>
