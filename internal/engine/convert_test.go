@@ -163,6 +163,37 @@ func TestConvertCheckoutPipelineEndToEnd(t *testing.T) {
 	}
 }
 
+// TestConvertRunStepSecretEnvEndToEnd converts a script step whose env
+// references a declared secret macro through the registered mappers: the env
+// entry renders the GitHub secret reference, the secret value never reaches
+// the file, and actionlint accepts the workflow.
+func TestConvertRunStepSecretEnvEndToEnd(t *testing.T) {
+	const secret = "hunter2-Azure-secret-value"
+	src := []byte("pool:\n  vmImage: ubuntu-22.04\nvariables:\n  - name: TOKEN\n    value: " + secret +
+		"\nsteps:\n  - script: echo hello\n    env:\n      TOKEN: $(TOKEN)\n")
+	options := ConvertOptions{RepositoryType: normalize.RepositoryGitHub}
+	result, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if result.File == nil || len(result.File.Data) == 0 {
+		t.Fatalf("no file emitted; report: %+v", result.Report)
+	}
+	if !strings.Contains(string(result.File.Data), "${{ secrets.TOKEN }}") {
+		t.Fatalf("the registered steps mapper did not render the secret reference:\n%s", result.File.Data)
+	}
+	if strings.Contains(string(result.File.Data), secret) {
+		t.Fatal("secret value reached the emitted file")
+	}
+	findings, err := actionlint.Validate(context.Background(), result.File.Path, result.File.Data)
+	if err != nil {
+		t.Fatalf("actionlint: %v", err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("actionlint findings: %+v\n%s", findings, result.File.Data)
+	}
+}
+
 // TestConvertResolveDiagnosticReachesReport checks a resolve-stage failure:
 // the missing template is an error diagnostic in the report and no file is
 // emitted.

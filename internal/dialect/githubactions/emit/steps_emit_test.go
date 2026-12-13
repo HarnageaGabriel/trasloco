@@ -21,6 +21,10 @@ import (
 func TestEmitRunStepsCanary(t *testing.T) {
 	const canary = "s3cr3t-canary-e8-0002"
 	pipeline := secretsEmitPipeline(canary)
+	// The registered Runners concern placeholders a job without a mappable
+	// runner, and issue #121 reverts the step claims inside it: the canary
+	// needs a hosted runner so the run step renders.
+	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-24.04"}
 	step := &pipeline.Jobs[0].Steps[0]
 	step.Run = &ir.RunStep{Script: "echo x", Shell: "bash"}
 	var env ir.OrderedMapBuilder[ir.Expr]
