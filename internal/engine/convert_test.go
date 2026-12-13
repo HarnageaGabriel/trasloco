@@ -194,6 +194,48 @@ func TestConvertRunStepSecretEnvEndToEnd(t *testing.T) {
 	}
 }
 
+// TestConvertConditionsEndToEnd converts step conditions through the
+// registered mappers (E10): a translatable condition renders its GitHub `if`,
+// and an untranslatable one becomes a loud placeholder whose diagnostic
+// reaches the report.
+func TestConvertConditionsEndToEnd(t *testing.T) {
+	options := ConvertOptions{RepositoryType: normalize.RepositoryGitHub}
+	src := []byte("pool:\n  vmImage: ubuntu-22.04\nsteps:\n" +
+		"  - script: echo a\n    condition: always()\n" +
+		"  - script: echo b\n    condition: failed()\n")
+	result, err := Convert(context.Background(), "azure-pipelines.yml", src, options)
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if result.File == nil || len(result.File.Data) == 0 {
+		t.Fatalf("no file emitted; report: %+v", result.Report)
+	}
+	for _, want := range []string{"${{ always() }}", "${{ failure() }}"} {
+		if !strings.Contains(string(result.File.Data), want) {
+			t.Fatalf("emitted workflow lacks %q:\n%s", want, result.File.Data)
+		}
+	}
+
+	bad := []byte("pool:\n  vmImage: ubuntu-22.04\nvariables:\n  count: \"1\"\nsteps:\n" +
+		"  - script: echo a\n    condition: and(succeeded(), lt(variables.count, 3))\n")
+	badResult, err := Convert(context.Background(), "azure-pipelines.yml", bad, options)
+	if err != nil {
+		t.Fatalf("Convert (untranslatable): %v", err)
+	}
+	if badResult.File == nil || !strings.Contains(string(badResult.File.Data), "TRL-EXPR-0002") {
+		t.Fatalf("untranslatable condition did not become a placeholder:\n%s", badResult.File.Data)
+	}
+	found := false
+	for _, d := range badResult.Report.Files[0].Diagnostics {
+		if d.Code == "TRL-EXPR-0002" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("TRL-EXPR-0002 did not reach the report: %+v", badResult.Report.Files[0].Diagnostics)
+	}
+}
+
 // TestConvertResolveDiagnosticReachesReport checks a resolve-stage failure:
 // the missing template is an error diagnostic in the report and no file is
 // emitted.

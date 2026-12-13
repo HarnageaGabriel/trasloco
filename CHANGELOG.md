@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Homebrew formula (`brew install HarnageaGabriel/tap/trasloco`, macOS and Linux)
   and Scoop manifest for Windows, published by GoReleaser with each release
   and pinned by archive checksum (#71).
+- `trasloco convert` emits the verified subset of Azure Pipelines conditions as
+  GitHub Actions `if` expressions, and turns a condition outside that subset
+  into an explicit placeholder with a diagnostic (#105).
 
 ## [0.2.2] - 2026-12-13
 
