@@ -310,9 +310,19 @@ func checkoutEmitLookup(t *testing.T, node *goyaml.Node, key string) *goyaml.Nod
 func checkoutEmitWantStep(t *testing.T, wantStep *goyaml.Node, version string) *goyaml.Node {
 	t.Helper()
 	if code := checkoutEmitLookup(t, wantStep, "placeholder"); code != nil {
-		return checkoutEmitYAML(t, "name: Manual conversion required\nshell: bash\nrun: |\n"+
-			"  echo \"::error::trasloco: manual conversion required ("+code.Value+")\"\n"+
-			"  exit 1\n")
+		step := model.Step{
+			Shell: "bash",
+			Run: "echo \"::error::trasloco: manual conversion required (" + code.Value + ")\"\n" +
+				"exit 1\n",
+		}
+		if name := checkoutEmitLookup(t, wantStep, "name"); name != nil && name.Tag != "!absent" {
+			step.Name = name.Value
+		}
+		node, err := encodeStruct(step)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return node
 	}
 	kept := checkoutEmitStripAbsent(wantStep)
 	for i := 0; i+1 < len(kept.Content); i += 2 {

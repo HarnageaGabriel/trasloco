@@ -1100,7 +1100,8 @@
                       "exitClass":  "error",
                       "remediation":  "Add the action to the allowlist policy or choose another.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "params":  ["action"]
                   },
                   {
                       "code":  "TRL-CAT-0004",
@@ -1110,7 +1111,8 @@
                       "exitClass":  "error",
                       "remediation":  "Only `node24`, composite and docker actions are allowed.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "params":  ["action", "runtime"]
                   },
                   {
                       "code":  "TRL-CAT-0005",

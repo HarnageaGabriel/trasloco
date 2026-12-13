@@ -442,6 +442,31 @@ func TestCheckoutNameRule(t *testing.T) {
 	}
 }
 
+func TestCheckoutPlaceholderKeepsName(t *testing.T) {
+	cases := []struct {
+		name, want string
+	}{
+		{"Checkout tools", "Checkout tools"},
+		{"deploy ${{ vars.TARGET }}", ""},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			checkout := selfCheckout()
+			checkout.Path = "src"
+			step := checkoutStep(checkout)
+			step.Name = testCase.name
+			out := runCheckout(t, checkoutPipeline(step), loadCheckoutLock(t))
+			fragment := out.Fragments[0].Steps[0]
+			if fragment.Kind != StepPlaceholder {
+				t.Fatalf("kind = %v, want a placeholder", fragment.Kind)
+			}
+			if fragment.Name != testCase.want {
+				t.Errorf("placeholder name = %q, want %q", fragment.Name, testCase.want)
+			}
+		})
+	}
+}
+
 func TestCheckoutCarriesReaderFidelity(t *testing.T) {
 	step := checkoutStep(selfCheckout())
 	step.Fidelity = diag.FidelityApproximated
