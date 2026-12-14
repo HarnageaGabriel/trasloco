@@ -187,6 +187,16 @@ precedence over exit 5.
 trasloco modernize --check --format text -- .
 ```
 
+To preview the rewrites `--write` would make without touching any file, use
+`--diff`. It prints a git-style unified diff (paths relative to the scan root)
+that applies with `git apply -p1`, reuses the same rewrite engine, and is
+mutually exclusive with `--write`. Its exit code follows the `--check` rules:
+5 when actionable retired tasks are found, 0 when none remain.
+
+```sh
+trasloco modernize --diff -- . | git apply -p1
+```
+
 To check several repositories without cloning them yourself, list one clone URL
 or GitHub `owner/repo` per line in a file (blank lines and `#` comments are
 ignored). Accepted values are `https://`, `ssh://`, scp-like `user@host:path`,
