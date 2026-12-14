@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `modernize --diff` prints a unified diff of exactly the rewrites `--write`
+  would make and touches no files, so teams can review the change first and CI
+  can post it on a pull request. It reuses the same rewrite engine, is mutually
+  exclusive with `--write`, and uses the `--check` exit-code rules (#74).
 - Published JSON Schema for the modernize report v1
   (`schemas/report/modernize-v1.schema.json`), validated against real output in
   tests (#126).
