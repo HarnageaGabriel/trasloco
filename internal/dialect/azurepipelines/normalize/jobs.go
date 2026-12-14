@@ -8,6 +8,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/ast"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/hosted"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/vars"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 	"github.com/HarnageaGabriel/trasloco/internal/redact"
 )
@@ -17,6 +18,9 @@ import (
 const maxParallelLegs = 256
 
 func (c *conv) job(source *ast.JobDef, inherited *ast.Pool) ir.Job {
+	previousScope := c.varScope
+	c.varScope = vars.Scope{Level: "job", Stage: previousScope.Stage, Job: scalarOr(source.Job, "job"), Step: -1}
+	defer func() { c.varScope = previousScope }()
 	id := scalarOr(source.Job, "job")
 	a := c.newAcc(source.Source).in(source.Chain)
 	job := ir.NewJob(id, scalarOr(source.DisplayName, id))
@@ -42,6 +46,9 @@ func (c *conv) job(source *ast.JobDef, inherited *ast.Pool) ir.Job {
 }
 
 func (c *conv) jobFromRoot(root *ast.Pipeline) ir.Job {
+	previousScope := c.varScope
+	c.varScope = vars.Scope{Level: "job", Job: implicitID, Step: -1}
+	defer func() { c.varScope = previousScope }()
 	a := c.newAcc(root.Source).in(root.Chain)
 	job := ir.NewJob(implicitID, "Default")
 	job.Runner = c.runner(root.Pool, root.Pool != nil, a)
@@ -63,6 +70,9 @@ func (c *conv) jobFromRoot(root *ast.Pipeline) ir.Job {
 }
 
 func (c *conv) deployment(source *ast.Deployment, inherited *ast.Pool) ir.Job {
+	previousScope := c.varScope
+	c.varScope = vars.Scope{Level: "job", Stage: previousScope.Stage, Job: scalarOr(source.Deployment, "deployment"), Step: -1}
+	defer func() { c.varScope = previousScope }()
 	id := scalarOr(source.Deployment, "deployment")
 	a := c.newAcc(source.Source).in(source.Chain)
 	job := ir.NewJob(id, scalarOr(source.DisplayName, id))

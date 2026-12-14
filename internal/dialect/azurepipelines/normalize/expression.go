@@ -24,7 +24,14 @@ func (c *conv) condition(value *ast.Expression, a *acc) *ir.Cond {
 		return ir.SuccessCondition(ir.PhaseRuntime)
 	}
 	const detail = "a literal compared with a secret-classified variable was replaced by the redaction placeholder"
-	if converted, ok := c.expression(value.Expr); ok {
+	node := value.Expr
+	text := c.compileText(value.Value)
+	if text != value.Value {
+		if parsed, err := adoexpr.Parse(text); err == nil {
+			node = parsed
+		}
+	}
+	if converted, ok := c.expression(node); ok {
 		if redactSecretComparisons(&converted) {
 			a.lose(codeExt, "condition", "secretMaterial", value.Source, detail)
 			a.needsManual()
@@ -53,6 +60,16 @@ func (c *conv) condition(value *ast.Expression, a *acc) *ir.Cond {
 	a.lose(codeExt, "condition", "expression", value.Source, "condition is outside the portable expression AST and is retained as opaque Azure text")
 	raw := &ir.Raw{Provider: Platform, Kind: "condition", Format: "text", Text: retained, Origin: c.origin(value.Source, value.Chain)}
 	return &ir.Cond{Phase: ir.PhaseRuntime, Opaque: raw}
+}
+
+func (c *conv) compileText(text string) string {
+	if c.varGraph == nil {
+		return text
+	}
+	if table, ok := c.varGraph.Table(c.varScope); ok {
+		return table.CompileEvaluator().Substitute(text)
+	}
+	return text
 }
 
 func (c *conv) expression(node adoexpr.Expr) (ir.Expr, bool) {
