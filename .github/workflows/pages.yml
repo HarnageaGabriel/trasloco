@@ -43,7 +43,7 @@ jobs:
           go run ./tools/sitegen -out _site -date "$(git log -1 --format=%cs HEAD)" -tool-available="${TRASLOCO_TOOL_AVAILABLE}" -rewrite-available="${TRASLOCO_REWRITE_AVAILABLE}" -google-site-verification="${GOOGLE_SITE_VERIFICATION}" -bing-site-verification="${BING_SITE_VERIFICATION}"
           # upload-pages-artifact preserves modes; Pages needs every generated path readable/traversable.
           chmod -R a+rX _site
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
