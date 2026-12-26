@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-27
+
 ### Added
 
 - `modernize --diff` prints a unified diff of exactly the rewrites `--write`
@@ -33,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `trasloco convert` emits the verified subset of Azure Pipelines conditions as
   GitHub Actions `if` expressions, and turns a condition outside that subset
   into an explicit placeholder with a diagnostic (#105).
+
+### Changed
+
+- Compile-time `${{ variables... }}` references now resolve from variables declared
+  in the YAML with the correct stage, job and step scopes. Secrets, runtime-only
+  values, matrix and deployment legs, and predefined variables without a known
+  value keep their original text instead of becoming empty strings (#93).
 
 ## [0.2.2] - 2026-12-13
 
