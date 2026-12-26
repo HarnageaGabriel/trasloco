@@ -42,7 +42,7 @@ host.
 
 ## Homebrew and Scoop
 
-From the next release, trasloco is also published to a Homebrew tap and a Scoop
+From v0.2.3, trasloco is also published to a Homebrew tap and a Scoop
 bucket. Homebrew works on macOS and Linux:
 
 ```sh
@@ -266,7 +266,7 @@ repos:
       - id: trasloco-modernize
 ```
 
-The hook ships from trasloco v0.2.3 onwards, so point `rev` at
+The hook ships from trasloco v0.2.2 onwards, so point `rev` at
 a tag published after that, or set `rev` to the latest release and let
 `pre-commit autoupdate` keep it current.
 The hook runs `trasloco modernize --check --` on every committed YAML file
