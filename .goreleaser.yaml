@@ -50,12 +50,12 @@ brews:
     repository:
       owner: HarnageaGabriel
       name: homebrew-tap
-      token: '{{ envOrDefault "TAP_GITHUB_TOKEN" "" }}'
+      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
     directory: Formula
     homepage: https://github.com/HarnageaGabriel/trasloco
     description: Move CI/CD pipelines between Azure DevOps, GitHub and more
     license: Apache-2.0
-    skip_upload: '{{ if eq (envOrDefault "TAP_GITHUB_TOKEN" "") "" }}true{{ else }}false{{ end }}'
+    skip_upload: '{{ if eq .Env.TAP_GITHUB_TOKEN "" }}true{{ else }}false{{ end }}'
     install: |
       bin.install "trasloco"
     test: |
@@ -66,11 +66,11 @@ scoops:
     repository:
       owner: HarnageaGabriel
       name: scoop-bucket
-      token: '{{ envOrDefault "TAP_GITHUB_TOKEN" "" }}'
+      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
     homepage: https://github.com/HarnageaGabriel/trasloco
     description: Move CI/CD pipelines between Azure DevOps, GitHub and more
     license: Apache-2.0
-    skip_upload: '{{ if eq (envOrDefault "TAP_GITHUB_TOKEN" "") "" }}true{{ else }}false{{ end }}'
+    skip_upload: '{{ if eq .Env.TAP_GITHUB_TOKEN "" }}true{{ else }}false{{ end }}'
 
 sboms:
   - id: archives
