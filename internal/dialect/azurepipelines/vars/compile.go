@@ -112,6 +112,16 @@ func (c *CompileEvaluator) Condition(text string) (bool, error) {
 // Substitute replaces every ${{ }} occurrence in text with its rendered value.
 // An occurrence that cannot be evaluated or rendered stays as written.
 func (c *CompileEvaluator) Substitute(text string) string {
+	return c.substitute(text, false)
+}
+
+// SubstitutePreservingUnknown replaces known occurrences while retaining
+// occurrences whose compile-time value is Null.
+func (c *CompileEvaluator) SubstitutePreservingUnknown(text string) string {
+	return c.substitute(text, true)
+}
+
+func (c *CompileEvaluator) substitute(text string, preserveNull bool) string {
 	var b strings.Builder
 	for {
 		start := strings.Index(text, "${{")
@@ -128,7 +138,7 @@ func (c *CompileEvaluator) Substitute(text string) string {
 		end += start + 2
 		literal := text[start:end]
 		b.WriteString(text[:start])
-		b.WriteString(c.render(literal))
+		b.WriteString(c.renderWithNull(literal, preserveNull))
 		text = text[end:]
 	}
 	b.WriteString(text)
@@ -150,13 +160,16 @@ func closingBraces(text string) int {
 	return -1
 }
 
-func (c *CompileEvaluator) render(literal string) string {
+func (c *CompileEvaluator) renderWithNull(literal string, preserveNull bool) string {
 	value, err := c.Eval(literal)
 	if err != nil {
 		return literal
 	}
 	result, err := render(value)
 	if err != nil {
+		return literal
+	}
+	if preserveNull && result.Null {
 		return literal
 	}
 	return result.Text

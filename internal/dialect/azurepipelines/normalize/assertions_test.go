@@ -579,6 +579,59 @@ jobs:
 	}
 }
 
+func TestUnknownCompileTimeValuesStayLiteralInConditions(t *testing.T) {
+	const branch = `${{ variables['Build.SourceBranch'] }}`
+	const branchName = `${{ variables['Build.SourceBranchName'] }}`
+	tests := []struct {
+		name        string
+		yaml        string
+		condition   string
+		variable    string
+		variableVal string
+	}{
+		{
+			name:      "source branch",
+			yaml:      "jobs:\n- job: build\n  condition: eq('" + branch + "', 'refs/heads/main')\n",
+			condition: "eq('" + branch + "', 'refs/heads/main')",
+		},
+		{
+			name:      "source branch name",
+			yaml:      "jobs:\n- job: build\n  condition: eq('" + branchName + "', 'main')\n",
+			condition: "eq('" + branchName + "', 'main')",
+		},
+		{
+			name:        "variable value",
+			yaml:        "variables:\n  branch: \"" + branch + "\"\njobs:\n- job: build\n  condition: eq('${{ variables.branch }}', 'refs/heads/main')\n",
+			condition:   "eq('" + branch + "', 'refs/heads/main')",
+			variable:    "branch",
+			variableVal: branch,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			collector := diag.NewCollector()
+			parsed := parse.Source("pipeline.yml", []byte(tt.yaml), collector)
+			resolved, err := resolve.Resolve(context.Background(), parsed, noTemplateSource{}, resolve.Options{Collector: collector})
+			if err != nil || resolved == nil {
+				t.Fatalf("resolve: %v diagnostics=%v", err, collector.List())
+			}
+			got, err := Pipeline(context.Background(), resolved, Options{Collector: collector})
+			if err != nil {
+				t.Fatal(err)
+			}
+			job := jobByID(t, got, "build")
+			if job.If == nil || job.If.Opaque == nil || job.If.Opaque.Text != tt.condition {
+				t.Fatalf("condition = %#v, want opaque %q", job.If, tt.condition)
+			}
+			if tt.variable != "" {
+				if len(got.Variables) != 1 || got.Variables[0].Value == nil || got.Variables[0].Value.Literal == nil || got.Variables[0].Value.Literal.String != tt.variableVal {
+					t.Fatalf("variable = %#v, want literal %q", got.Variables, tt.variableVal)
+				}
+			}
+		})
+	}
+}
+
 func TestSecretsNeverReachIR(t *testing.T) {
 	got := normalizeText(t, `variables:
   dbPassword: hunter2

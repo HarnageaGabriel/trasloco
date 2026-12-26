@@ -73,7 +73,7 @@ func (c *conv) compileText(text string) string {
 		return text
 	}
 	if table, ok := c.varGraph.Table(c.varScope); ok {
-		return table.CompileEvaluator().Substitute(text)
+		return table.CompileEvaluator().SubstitutePreservingUnknown(text)
 	}
 	return text
 }
