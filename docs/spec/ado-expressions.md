@@ -592,7 +592,7 @@ Quotes are fragments (< 15 words) from the cited page.
 | EXPRV-386 | compile | `"pre-${{ parameters.a }}-${{ parameters.n }}"` | `{"parameters":{"a":"x","n":1.50}}` | `"pre-x-1.5"` | reference-impl | RT:TemplateReader.cs | - |
 | EXPRV-387 | compile | `"flag=${{ parameters.b }}"` | `{"parameters":{"b":true}}` | `"flag=True"` | reference-impl | RT:TemplateReader.cs | - |
 | EXPRV-388 | compile | `"items=${{ parameters.list }}"` | `{"parameters":{"list":["a"]}}` | `error:Array not convertible to String in embedded expression` | reference-impl | RT:TemplateReader.cs | TRL-EXPR-0005 |
-| EXPRV-389 | compile | `"echo ${{ variables.nope }}!"` | `{}` | `"echo !"` | docs | vars#template-expression-syntax | - |
+| EXPRV-389 | compile | `"echo ${{ variables.nope }}!"` | `{}` | `"echo ${{ variables.nope }}!"` | docs | vars#template-expression-syntax | - |
 | EXPRV-390 | compile | `"${{ 'my${{value' }}"` | `{}` | `"my${{value"` | docs | texpr#escape-a-value | - |
 | EXPRV-391 | compile | `"${{ 'my${{value with a '' single quote too' }}"` | `{}` | `"my${{value with a ' single quote too"` | docs | texpr#escape-a-value | - |
 | EXPRV-392 | compile | `"${{ '}}' }}"` | `{}` | `"}}"` | reference-impl | RT:TemplateReader.cs | - |

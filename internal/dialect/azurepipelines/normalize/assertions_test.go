@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
-	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/ast"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/resolve"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
@@ -528,39 +526,10 @@ jobs:
 	}
 }
 
-func clearTemplateDirectives(root *ast.Pipeline) {
-	directives := reflect.TypeFor[[]*ast.Directive]()
-	var walk func(reflect.Value)
-	walk = func(value reflect.Value) {
-		if !value.IsValid() {
-			return
-		}
-		switch value.Kind() {
-		case reflect.Interface, reflect.Pointer:
-			if !value.IsNil() {
-				walk(value.Elem())
-			}
-		case reflect.Struct:
-			for i := 0; i < value.NumField(); i++ {
-				field := value.Field(i)
-				if field.CanSet() && field.Type() == directives {
-					field.Set(reflect.Zero(field.Type()))
-					continue
-				}
-				walk(field)
-			}
-		case reflect.Slice:
-			for i := 0; i < value.Len(); i++ {
-				walk(value.Index(i))
-			}
-		}
-	}
-	walk(reflect.ValueOf(root))
-}
-
 func TestPredefinedVariablesWithoutKnownValuesStayUnresolved(t *testing.T) {
 	branch := `${{ variables['Build.SourceBranch'] }}`
 	branchName := `${{ variables['Build.SourceBranchName'] }}`
+	collector := diag.NewCollector()
 	parsed := parse.Source("pipeline.yml", []byte(`variables:
   branch: "`+branch+`"
   shortBranch: "`+branchName+`"
@@ -570,9 +539,12 @@ jobs:
   steps:
   - script: echo build
     condition: eq('`+branchName+`', 'main')
-`), diag.NewCollector())
-	clearTemplateDirectives(parsed)
-	got, err := Pipeline(context.Background(), parsed, Options{})
+`), collector)
+	resolved, err := resolve.Resolve(context.Background(), parsed, noTemplateSource{}, resolve.Options{Collector: collector})
+	if err != nil || resolved == nil {
+		t.Fatalf("resolve: %v diagnostics=%v", err, collector.List())
+	}
+	got, err := Pipeline(context.Background(), resolved, Options{Collector: collector})
 	if err != nil {
 		t.Fatal(err)
 	}
