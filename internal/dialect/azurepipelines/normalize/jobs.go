@@ -8,6 +8,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/ast"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/hosted"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/vars"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 	"github.com/HarnageaGabriel/trasloco/internal/redact"
 )
@@ -17,6 +18,9 @@ import (
 const maxParallelLegs = 256
 
 func (c *conv) job(source *ast.JobDef, inherited *ast.Pool) ir.Job {
+	previousScope := c.varScope
+	c.varScope = vars.Scope{Level: "job", Stage: previousScope.Stage, Job: scalarOr(source.Job, "job"), Step: -1}
+	defer func() { c.varScope = previousScope }()
 	id := scalarOr(source.Job, "job")
 	a := c.newAcc(source.Source).in(source.Chain)
 	job := ir.NewJob(id, scalarOr(source.DisplayName, id))
@@ -32,6 +36,9 @@ func (c *conv) job(source *ast.JobDef, inherited *ast.Pool) ir.Job {
 	job.Container = c.container(source.Container, a)
 	job.Services = c.services(source.Services, source.ServiceSpecs, a)
 	job.Matrix = c.matrix(source.Strategy, a)
+	if source.Strategy != nil && source.Strategy.Matrix != nil {
+		c.varScope.Leg = "matrix"
+	}
 	defer c.useRunner(job.Runner)()
 	job.Steps = c.steps(source.Steps, false, "")
 	dedupeStepIDs(job.Steps, &c.work)
@@ -42,6 +49,11 @@ func (c *conv) job(source *ast.JobDef, inherited *ast.Pool) ir.Job {
 }
 
 func (c *conv) jobFromRoot(root *ast.Pipeline) ir.Job {
+	previousScope := c.varScope
+	// The variable evaluator has no job table for a steps-shaped root; its
+	// step tables use the empty job name.
+	c.varScope = vars.Scope{Level: "job", Step: -1}
+	defer func() { c.varScope = previousScope }()
 	a := c.newAcc(root.Source).in(root.Chain)
 	job := ir.NewJob(implicitID, "Default")
 	job.Runner = c.runner(root.Pool, root.Pool != nil, a)
@@ -49,6 +61,9 @@ func (c *conv) jobFromRoot(root *ast.Pipeline) ir.Job {
 	job.Container = c.container(root.Container, a)
 	job.Services = c.services(root.Services, root.ServiceSpecs, a)
 	job.Matrix = c.matrix(root.Strategy, a)
+	if root.Strategy != nil && root.Strategy.Matrix != nil {
+		c.varScope.Leg = "matrix"
+	}
 	job.AllowFailure = c.flag(a, root.ContinueOnError, "job", "continueOnError")
 	defer c.useRunner(job.Runner)()
 	job.Steps = c.steps(root.Steps, false, "")
@@ -63,6 +78,9 @@ func (c *conv) jobFromRoot(root *ast.Pipeline) ir.Job {
 }
 
 func (c *conv) deployment(source *ast.Deployment, inherited *ast.Pool) ir.Job {
+	previousScope := c.varScope
+	c.varScope = vars.Scope{Level: "job", Stage: previousScope.Stage, Job: scalarOr(source.Deployment, "deployment"), Step: -1}
+	defer func() { c.varScope = previousScope }()
 	id := scalarOr(source.Deployment, "deployment")
 	a := c.newAcc(source.Source).in(source.Chain)
 	job := ir.NewJob(id, scalarOr(source.DisplayName, id))
@@ -84,6 +102,7 @@ func (c *conv) deployment(source *ast.Deployment, inherited *ast.Pool) ir.Job {
 	}
 	strategy, lifecycle := c.deploymentLifecycle(source.Strategy, a)
 	job.Deployment = &ir.DeploymentIntent{Environment: environment, Strategy: strategy}
+	c.varScope.Leg = "deployment"
 	if lifecycle != nil {
 		job.Steps = c.lifecycleSteps(lifecycle, a)
 	}

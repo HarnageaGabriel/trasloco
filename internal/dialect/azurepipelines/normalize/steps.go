@@ -57,7 +57,7 @@ func (c *conv) steps(list *ast.List[ast.Step], deployment bool, gate ir.Function
 	if list == nil {
 		return out
 	}
-	for _, item := range list.Items {
+	for index, item := range list.Items {
 		if c.cancelled() {
 			return out
 		}
@@ -70,6 +70,8 @@ func (c *conv) steps(list *ast.List[ast.Step], deployment bool, gate ir.Function
 		if download, ok := item.Value.(*ast.DownloadStep); ok && download.Download != nil && strings.EqualFold(download.Download.Value, "none") {
 			continue
 		}
+		c.varScope.Level = "step"
+		c.varScope.Step = index
 		step := c.step(item.Value, len(out)+1, gate)
 		if step.ID != "" {
 			out = append(out, step)

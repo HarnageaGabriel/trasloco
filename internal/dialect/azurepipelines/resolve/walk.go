@@ -353,6 +353,24 @@ func hasExpandable(s *ast.Scalar) bool {
 	return false
 }
 
+func isVariableExpression(node expr.Expr) bool {
+	switch node := node.(type) {
+	case *expr.Identifier:
+		return strings.EqualFold(node.Name, "variables")
+	case *expr.Member:
+		return isVariableExpression(node.Receiver)
+	case *expr.Index:
+		return isVariableExpression(node.Receiver)
+	case *expr.Call:
+		for _, arg := range node.Args {
+			if isVariableExpression(arg) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // interpolate renders the embedded ${{ }} occurrences of a scalar.
 func (r *resolver) interpolate(ctx context.Context, s *ast.Scalar, env *expr.Object) (string, bool, error) {
 	var out strings.Builder
@@ -368,11 +386,17 @@ func (r *resolver) interpolate(ctx context.Context, s *ast.Scalar, env *expr.Obj
 			return "", false, err
 		}
 		if ok {
-			if text, scalar := scalarText(value); scalar {
-				out.WriteString(text)
+			if _, unknown := value.(expr.Null); unknown && isVariableExpression(directive.Expr) {
+				out.WriteString(directive.Raw)
 			} else {
-				r.addAt("TRL-EXPR-0005", directive.Pos, "Array or Object is not convertible to String in an embedded expression", nil)
+				if text, scalar := scalarText(value); scalar {
+					out.WriteString(text)
+				} else {
+					r.addAt("TRL-EXPR-0005", directive.Pos, "Array or Object is not convertible to String in an embedded expression", nil)
+				}
 			}
+		} else if isVariableExpression(directive.Expr) {
+			out.WriteString(directive.Raw)
 		}
 		previous = directive.End
 		// Charge only what this directive added, not the running total.
@@ -404,6 +428,9 @@ func (r *resolver) expandScalar(ctx context.Context, s *ast.Scalar, env *expr.Ob
 		}
 		s.Directives = nil
 		if !ok {
+			return nil
+		}
+		if _, unknown := value.(expr.Null); unknown && isVariableExpression(whole.Expr) {
 			return nil
 		}
 		text, scalar := scalarText(value)
@@ -492,6 +519,9 @@ func (r *resolver) expandExpression(ctx context.Context, e *ast.Expression, env 
 	}
 	e.Expr, e.ExprSources = nil, nil
 	if strings.TrimSpace(e.Value) == "" {
+		return nil
+	}
+	if strings.Contains(e.Value, "${{") {
 		return nil
 	}
 	parsed, err := expr.Parse(e.Value)

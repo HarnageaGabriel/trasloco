@@ -553,6 +553,7 @@ func (c *conv) variables(values *ast.Variables, scope ir.VariableScope, scopeID 
 	defer c.popMacroScope()
 	var out []ir.Variable
 	add := func(name, value string, source diag.Source, chain []diag.Source, readonly bool) {
+		value = c.compileText(value)
 		a := c.newAcc(source).in(chain)
 		if readonly {
 			a.keep("readonly", true)

@@ -61,6 +61,36 @@ steps:
 	assertNoErrors(t, collector)
 }
 
+func TestResolveKeepsUnknownCompileVariables(t *testing.T) {
+	collector := diag.NewCollector()
+	root := parse.Source("root.yml", []byte(`variables:
+  branchName: ${{ variables.Build.SourceBranchName }}
+steps:
+- script: echo build
+  condition: eq('${{ variables['Build.SourceBranch'] }}', 'refs/heads/main')
+`), collector)
+	got, err := Resolve(context.Background(), root, nil, Options{Collector: collector})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil {
+		t.Fatalf("resolved pipeline is nil: diagnostics=%v", collector.List())
+	}
+	printed, err := printer.Print(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(printed)
+	for _, want := range []string{
+		"branchName: ${{ variables.Build.SourceBranchName }}",
+		"condition: eq('${{ variables['Build.SourceBranch'] }}', 'refs/heads/main')",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("resolved pipeline missing %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestResolveTemplateAndProvenance(t *testing.T) {
 	collector := diag.NewCollector()
 	root := parse.Source("root.yml", []byte("steps:\n- template: parts/step.yml\n  parameters:\n    word: hi\n"), collector)
