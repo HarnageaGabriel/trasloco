@@ -580,6 +580,7 @@ jobs:
 	for _, v := range got.Variables {
 		byName[v.Name] = v
 	}
+	//trasloco:unordered-ok test assertions only, order does not affect the outcome
 	for name, want := range map[string]string{"branch": branch, "shortBranch": branchName} {
 		if v := byName[name]; v.Value == nil || v.Value.Literal == nil || v.Value.Literal.String != want {
 			gotText := ""

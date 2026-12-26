@@ -115,7 +115,7 @@ func (c *conv) run(ctx context.Context, root *ast.Pipeline, opts Options) (*ir.P
 	graph, evalErr := vars.Evaluate(root, evaluationContext(root), varFindings) //nolint:contextcheck // evaluator owns its expression context
 	if evalErr != nil {
 		for _, finding := range varFindings.List() {
-			if finding.Code == "TRL-VAR-0009" {
+			if finding.Code != "TRL-VAR-0009" {
 				continue
 			}
 			c.own.Add(finding)
