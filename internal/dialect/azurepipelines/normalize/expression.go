@@ -23,6 +23,12 @@ func (c *conv) condition(value *ast.Expression, a *acc) *ir.Cond {
 	if !hasCondition(value) {
 		return ir.SuccessCondition(ir.PhaseRuntime)
 	}
+	if c.varScope.Leg != "" && strings.Contains(value.Value, "${{") {
+		retained := a.scrubRetained("condition", value.Source, value.Value).(string)
+		a.keep("condition", retained)
+		a.lose(codeExt, "condition", "expression", value.Source, "compile-time condition on a matrix or deployment leg is evaluated by the agent")
+		return &ir.Cond{Phase: ir.PhaseRuntime, Opaque: &ir.Raw{Provider: Platform, Kind: "condition", Format: "text", Text: retained, Origin: c.origin(value.Source, value.Chain)}}
+	}
 	const detail = "a literal compared with a secret-classified variable was replaced by the redaction placeholder"
 	node := value.Expr
 	text := c.compileText(value.Value)

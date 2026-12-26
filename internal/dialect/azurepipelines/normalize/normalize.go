@@ -111,7 +111,22 @@ func (c *conv) run(ctx context.Context, root *ast.Pipeline, opts Options) (*ir.P
 		}
 		return nil, fmt.Errorf("%w: %d construct(s)", ErrNeedsResolver, n)
 	}
-	graph, _ := vars.Evaluate(root, vars.Context{}, diag.NewCollector()) //nolint:contextcheck // evaluator owns its expression context
+	varFindings := diag.NewCollector()
+	graph, evalErr := vars.Evaluate(root, evaluationContext(root), varFindings) //nolint:contextcheck // evaluator owns its expression context
+	if evalErr != nil {
+		for _, finding := range varFindings.List() {
+			if finding.Code != "TRL-VAR-0009" {
+				continue
+			}
+			c.own.Add(finding)
+			if opts.Collector != nil {
+				opts.Collector.Add(finding)
+			}
+		}
+		// Keep normalization going so the rest of the pipeline remains inspectable;
+		// the evaluator diagnostic explains why compile-time substitution was skipped.
+		graph = nil
+	}
 	c.varGraph = graph
 	out := c.pipeline(root)
 	if c.err != nil {
@@ -131,6 +146,20 @@ func (c *conv) run(ctx context.Context, root *ast.Pipeline, opts Options) (*ir.P
 		}
 	}
 	return out, nil
+}
+
+func evaluationContext(root *ast.Pipeline) vars.Context {
+	ctx := vars.Context{}
+	if root.Pool != nil && root.Pool.VMImage != nil {
+		ctx.AgentOS = vars.AgentOSForVMImage(root.Pool.VMImage.Value)
+	}
+	for _, name := range []string{
+		"Build.BuildId", "Build.BuildNumber", "Build.SourceBranch", "Build.SourceBranchName", "Build.SourceVersion",
+		"Agent.OS", "System.TeamProject", "Pipeline.Workspace", "Date", "Rev",
+	} {
+		ctx.Predefined = append(ctx.Predefined, vars.PlainVariable{Name: name, CompileVisible: vars.CompileVisibleSystem(name)})
+	}
+	return ctx
 }
 
 // conv carries the state of one normalization run.

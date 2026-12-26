@@ -3,13 +3,36 @@ package normalize
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/resolve"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 )
+
+type noTemplateSource struct{}
+
+func (noTemplateSource) Open(context.Context, string, string) ([]byte, diag.Source, error) {
+	return nil, diag.Source{}, errors.New("unexpected template read")
+}
+
+func resolvedVariablePipeline(t *testing.T, text string) *ir.Pipeline {
+	t.Helper()
+	collector := diag.NewCollector()
+	parsed := parse.Source("pipeline.yml", []byte(text), collector)
+	resolved, err := resolve.Resolve(context.Background(), parsed, noTemplateSource{}, resolve.Options{Collector: collector})
+	if err != nil || resolved == nil {
+		t.Fatalf("resolve: %v diagnostics=%v", err, collector.List())
+	}
+	got, err := Pipeline(context.Background(), resolved, Options{Collector: collector})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
 
 func normalizeText(t testing.TB, text string) *ir.Pipeline {
 	t.Helper()
@@ -481,6 +504,25 @@ func TestStepIDDedupe(t *testing.T) {
 	dedupeStepIDs(steps)
 	if steps[0].ID != "a" || steps[1].ID != "a-3" || steps[2].ID != "a-2" {
 		t.Fatalf("ids = %s %s %s", steps[0].ID, steps[1].ID, steps[2].ID)
+	}
+}
+
+func TestCompileTimeVariablesUseJobAndStepScopes(t *testing.T) {
+	got := resolvedVariablePipeline(t, `variables:
+  x: yes
+jobs:
+- job: build
+  condition: eq('${{ variables.x }}', 'yes')
+  steps:
+  - script: echo build
+    condition: eq('${{ variables.x }}', 'yes')
+`)
+	job := jobByID(t, got, "build")
+	if job.If.Expr == nil || job.If.Expr.Call == nil || len(job.If.Expr.Call.Args) == 0 || job.If.Expr.Call.Args[0].Literal == nil || job.If.Expr.Call.Args[0].Literal.String != "yes" {
+		t.Fatalf("job condition = %#v, want substituted yes literal", job.If)
+	}
+	if got := job.Steps[1].If.Expr; got == nil || got.Call == nil || len(got.Call.Args) == 0 || got.Call.Args[0].Literal == nil || got.Call.Args[0].Literal.String != "yes" {
+		t.Fatalf("step condition = %#v, want substituted yes literal", job.Steps[1].If)
 	}
 }
 

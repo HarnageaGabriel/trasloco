@@ -70,6 +70,7 @@ func (c *conv) steps(list *ast.List[ast.Step], deployment bool, gate ir.Function
 		if download, ok := item.Value.(*ast.DownloadStep); ok && download.Download != nil && strings.EqualFold(download.Download.Value, "none") {
 			continue
 		}
+		c.varScope.Level = "step"
 		c.varScope.Step = index
 		step := c.step(item.Value, len(out)+1, gate)
 		if step.ID != "" {
