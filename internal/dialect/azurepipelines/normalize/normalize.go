@@ -115,7 +115,7 @@ func (c *conv) run(ctx context.Context, root *ast.Pipeline, opts Options) (*ir.P
 	graph, evalErr := vars.Evaluate(root, evaluationContext(root), varFindings) //nolint:contextcheck // evaluator owns its expression context
 	if evalErr != nil {
 		for _, finding := range varFindings.List() {
-			if finding.Code != "TRL-VAR-0009" {
+			if finding.Code == "TRL-VAR-0009" {
 				continue
 			}
 			c.own.Add(finding)
@@ -157,7 +157,12 @@ func evaluationContext(root *ast.Pipeline) vars.Context {
 		"Build.BuildId", "Build.BuildNumber", "Build.SourceBranch", "Build.SourceBranchName", "Build.SourceVersion",
 		"Agent.OS", "System.TeamProject", "Pipeline.Workspace", "Date", "Rev",
 	} {
-		ctx.Predefined = append(ctx.Predefined, vars.PlainVariable{Name: name, CompileVisible: vars.CompileVisibleSystem(name)})
+		if vars.CompileVisibleSystem(name) {
+			// No known value: seeding a compile-visible variable empty would
+			// substitute its ${{ }} occurrences with "", hiding the real value.
+			continue
+		}
+		ctx.Predefined = append(ctx.Predefined, vars.PlainVariable{Name: name})
 	}
 	return ctx
 }

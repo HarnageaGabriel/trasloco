@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/ast"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/resolve"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
@@ -523,6 +525,102 @@ jobs:
 	}
 	if got := job.Steps[1].If.Expr; got == nil || got.Call == nil || len(got.Call.Args) == 0 || got.Call.Args[0].Literal == nil || got.Call.Args[0].Literal.String != "yes" {
 		t.Fatalf("step condition = %#v, want substituted yes literal", job.Steps[1].If)
+	}
+}
+
+func clearTemplateDirectives(root *ast.Pipeline) {
+	directives := reflect.TypeFor[[]*ast.Directive]()
+	var walk func(reflect.Value)
+	walk = func(value reflect.Value) {
+		if !value.IsValid() {
+			return
+		}
+		switch value.Kind() {
+		case reflect.Interface, reflect.Pointer:
+			if !value.IsNil() {
+				walk(value.Elem())
+			}
+		case reflect.Struct:
+			for i := 0; i < value.NumField(); i++ {
+				field := value.Field(i)
+				if field.CanSet() && field.Type() == directives {
+					field.Set(reflect.Zero(field.Type()))
+					continue
+				}
+				walk(field)
+			}
+		case reflect.Slice:
+			for i := 0; i < value.Len(); i++ {
+				walk(value.Index(i))
+			}
+		}
+	}
+	walk(reflect.ValueOf(root))
+}
+
+func TestPredefinedVariablesWithoutKnownValuesStayUnresolved(t *testing.T) {
+	branch := `${{ variables['Build.SourceBranch'] }}`
+	branchName := `${{ variables['Build.SourceBranchName'] }}`
+	parsed := parse.Source("pipeline.yml", []byte(`variables:
+  branch: "`+branch+`"
+  shortBranch: "`+branchName+`"
+jobs:
+- job: build
+  condition: eq('`+branch+`', 'refs/heads/main')
+  steps:
+  - script: echo build
+    condition: eq('`+branchName+`', 'main')
+`), diag.NewCollector())
+	clearTemplateDirectives(parsed)
+	got, err := Pipeline(context.Background(), parsed, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]ir.Variable{}
+	for _, v := range got.Variables {
+		byName[v.Name] = v
+	}
+	for name, want := range map[string]string{"branch": branch, "shortBranch": branchName} {
+		if v := byName[name]; v.Value == nil || v.Value.Literal == nil || v.Value.Literal.String != want {
+			gotText := ""
+			if v.Value != nil && v.Value.Literal != nil {
+				gotText = v.Value.Literal.String
+			}
+			t.Fatalf("variable %s = %q, want literal %q", name, gotText, want)
+		}
+	}
+	job := jobByID(t, got, "build")
+	wantJob := `eq('` + branch + `', 'refs/heads/main')`
+	if job.If == nil || job.If.Opaque == nil || job.If.Opaque.Text != wantJob {
+		t.Fatalf("job condition = %#v, want opaque %q", job.If, wantJob)
+	}
+	wantStep := `eq('` + branchName + `', 'main')`
+	var step *ir.Cond
+	for i := range job.Steps {
+		if job.Steps[i].Kind == ir.StepRun {
+			step = job.Steps[i].If
+		}
+	}
+	if step == nil || step.Opaque == nil || step.Opaque.Text != wantStep {
+		t.Fatalf("step condition = %#v, want opaque %q", step, wantStep)
+	}
+}
+
+func TestEvaluateErrorKeepsOtherFindings(t *testing.T) {
+	got := normalizeText(t, `variables:
+  my-var: value
+  bad name: value
+steps:
+- script: echo hi
+`)
+	found := false
+	for _, finding := range got.Diagnostics {
+		if finding.Code == "TRL-VAR-0018" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("TRL-VAR-0018 dropped when Evaluate failed: %+v", got.Diagnostics)
 	}
 }
 
