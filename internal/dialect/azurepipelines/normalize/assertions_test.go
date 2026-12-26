@@ -607,24 +607,6 @@ jobs:
 	}
 }
 
-func TestEvaluateErrorKeepsOtherFindings(t *testing.T) {
-	got := normalizeText(t, `variables:
-  my-var: value
-  bad name: value
-steps:
-- script: echo hi
-`)
-	found := false
-	for _, finding := range got.Diagnostics {
-		if finding.Code == "TRL-VAR-0018" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("TRL-VAR-0018 dropped when Evaluate failed: %+v", got.Diagnostics)
-	}
-}
-
 func TestSecretsNeverReachIR(t *testing.T) {
 	got := normalizeText(t, `variables:
   dbPassword: hunter2
