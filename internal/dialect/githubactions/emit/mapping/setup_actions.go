@@ -160,20 +160,7 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 		return ir.Expr{}, false
 	}
 	literal := func(keys ...string) (string, bool) {
-		var text string
-		present := false
-		for _, key := range keys {
-			v, ok := action.With.Get(key)
-			if !ok {
-				continue
-			}
-			value, valid := setupLiteral(v)
-			if !valid || present && value != text {
-				return "", false
-			}
-			text, present = value, true
-		}
-		return text, present
+		return setupLiteralAliases(action.With, keys...)
 	}
 	if strings.Contains(step.Name, "${{") {
 		finding(expressionDelimiterCode, map[string]any{"field": "name"})
@@ -298,6 +285,23 @@ func setupLiteral(expr ir.Expr) (string, bool) {
 	}
 	text := expr.Literal.String
 	return text, !strings.Contains(text, "${{") && !strings.Contains(text, "$(") && !strings.Contains(text, "$[")
+}
+
+func setupLiteralAliases(inputs ir.OrderedMap[ir.Expr], keys ...string) (string, bool) {
+	var text string
+	present := false
+	for _, key := range keys {
+		value, ok := inputs.Get(key)
+		if !ok {
+			continue
+		}
+		literal, valid := setupLiteral(value)
+		if !valid || present && literal != text {
+			return "", false
+		}
+		text, present = literal, true
+	}
+	return text, present
 }
 
 func setupVersion(expr ir.Expr) bool {

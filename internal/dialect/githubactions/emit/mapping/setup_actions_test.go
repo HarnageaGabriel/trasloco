@@ -157,26 +157,40 @@ func TestArtifactActionFallbacks(t *testing.T) {
 
 func TestDuplicateArtifactUploadsArePlaceholders(t *testing.T) {
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{Name: uploadArtifactAction, Version: "v4", SHA: strings.Repeat("a", 40), RunsUsing: "node24"}}}
-	for _, names := range [][]string{{"same", "same"}, {"one", "two"}} {
-		pipeline := newPipeline("ci").withJob("build").withJob("test").build()
-		for i, name := range names {
-			var inputs ir.OrderedMapBuilder[ir.Expr]
-			inputs.Set("artifact", ir.StringLiteral(name))
-			inputs.Set("targetPath", ir.StringLiteral("dist"))
-			pipeline.Jobs[i].Steps = []ir.Step{{ID: "upload", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "PublishPipelineArtifact", Version: "1", With: inputs.Build()}}}
-		}
-		out, err := Run(pipeline, stepsMapper{lock: lock})
-		if err != nil {
-			t.Fatal(err)
-		}
-		got := out.Outcomes[1].Disposition.Kind
-		want := "emitted"
-		if names[0] == names[1] {
-			want = "placeholder"
-		}
-		if got != want {
-			t.Fatalf("names=%v got %s", names, got)
-		}
+	for _, tc := range []struct {
+		name         string
+		action       string
+		firstInputs  [][2]string
+		secondInputs [][2]string
+		want         string
+	}{
+		{"artifactName spelling", "PublishPipelineArtifact", [][2]string{{"artifactName", "same"}}, [][2]string{{"artifactName", "same"}}, "placeholder"},
+		{"mixed spellings", "PublishPipelineArtifact", [][2]string{{"artifact", "same"}}, [][2]string{{"artifactName", "same"}}, "placeholder"},
+		{"conflicting aliases", "PublishPipelineArtifact", [][2]string{{"artifact", "release"}, {"artifactName", "other"}}, [][2]string{{"artifact", "release"}}, "emitted"},
+		{"PublishBuildArtifacts ArtifactName", "PublishBuildArtifacts", [][2]string{{"ArtifactName", "same"}}, [][2]string{{"ArtifactName", "same"}}, "placeholder"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").withJob("test").build()
+			for i, jobInputs := range [2][][2]string{tc.firstInputs, tc.secondInputs} {
+				var inputs ir.OrderedMapBuilder[ir.Expr]
+				for _, input := range jobInputs {
+					inputs.Set(input[0], ir.StringLiteral(input[1]))
+				}
+				pathKey := "targetPath"
+				if tc.action == "PublishBuildArtifacts" {
+					pathKey = "PathtoPublish"
+				}
+				inputs.Set(pathKey, ir.StringLiteral("dist"))
+				pipeline.Jobs[i].Steps = []ir.Step{{ID: "upload", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.action, Version: "1", With: inputs.Build()}}}
+			}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.Outcomes[1].Disposition.Kind; got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
 	}
 }
 

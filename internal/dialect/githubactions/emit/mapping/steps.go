@@ -89,15 +89,15 @@ func isArtifactUpload(step ir.Step) bool {
 }
 
 func artifactUploadName(step ir.Step) (string, bool) {
-	key := "artifact"
+	keys := []string{"artifact", "artifactName"}
 	if strings.EqualFold(step.Action.Name, "PublishBuildArtifacts") {
-		key = "ArtifactName"
+		keys = []string{"ArtifactName"}
 	}
-	value, ok := step.Action.With.Get(key)
-	if !ok && key == "ArtifactName" {
+	value, ok := setupLiteralAliases(step.Action.With, keys...)
+	if !ok && len(keys) == 1 {
 		return "drop", true
 	}
-	return setupLiteral(value)
+	return value, ok
 }
 
 func duplicateArtifactPlaceholder(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
