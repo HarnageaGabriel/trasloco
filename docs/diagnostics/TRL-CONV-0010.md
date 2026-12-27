@@ -11,33 +11,3 @@
 ## Remediation
 
 When an unresolved template reaches normalization, run the template resolver and convert the fully expanded pipeline instead.
-
-## Example
-
-Azure Pipelines input:
-
-```yaml
-parameters:
-- name: image
-  type: string
-jobs:
-- job: build
-  pool:
-    vmImage: ${{ parameters.image }}
-```
-
-GitHub Actions output:
-
-```yaml
-jobs:
-  build:
-    runs-on: ${{ inputs.image }}
-    steps:
-    - run: echo build
-```
-
-Diagnostic output:
-
-```json
-{"code":"TRL-CONV-0010","severity":"error","params":{"construct":"pool.vmImage"}} (normalize test corpus; not reachable from the single-file CLI)
-```

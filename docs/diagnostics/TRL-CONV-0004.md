@@ -12,36 +12,3 @@
 ## Remediation
 
 No action is required; this code records that an Azure default, such as checkout or a success gate, was made explicit in the generated workflow.
-
-## Example
-
-Azure Pipelines input:
-
-```yaml
-trigger: [main]
-pool:
-  vmImage: ubuntu-latest
-steps:
-- script: mkdir -p out && echo built > out/app.txt
-- publish: out
-  artifact: drop
-```
-
-GitHub Actions output:
-
-```yaml
-on:
-  push:
-    branches: [main]
-  pull_request:
-jobs:
-  _default:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-```
-
-Diagnostic output:
-
-```json
-Actual `go run ./cmd/trasloco convert testdata/azurepipelines/corpus/artifacts/publish-shorthand.yml`: two diagnostics with code `TRL-CONV-0004`, params `{"construct":"trigger","property":"pr"}` and `{"construct":"job","property":"timeoutInMinutes"}`; both severity info and fidelity exact.
-```
