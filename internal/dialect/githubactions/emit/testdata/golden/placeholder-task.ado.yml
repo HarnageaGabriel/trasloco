@@ -2,7 +2,7 @@ trigger: none
 pool:
   vmImage: ubuntu-22.04
 steps:
-  - task: NodeTool@0
-    displayName: Install Node
+  - task: TerraformTaskV4@4
+    displayName: Install Terraform
     inputs:
-      versionSpec: 18.x
+      command: version

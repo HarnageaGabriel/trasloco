@@ -1,0 +1,9 @@
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: NodeTool@0
+    displayName: Setup Node
+    inputs:
+      versionSpec: 20.x
+      checkLatest: true

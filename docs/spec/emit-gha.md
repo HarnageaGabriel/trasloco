@@ -61,6 +61,10 @@ Every semantic vector and mapping row cites these pages. "Read" means read on 20
 | AZ-BASH | https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/steps-bash |
 | AZ-CHK | https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/steps-checkout |
 | AZ-SEC | https://learn.microsoft.com/en-us/azure/devops/pipelines/process/set-secret-variables |
+| AZ-NODE | https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/node-tool-v0 |
+| AZ-PY | https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/use-python-version-v0 |
+| GH-NODE | https://github.com/actions/setup-node |
+| GH-PY | https://github.com/actions/setup-python |
 
 ## 2. Contract
 
@@ -202,7 +206,9 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Step` `run` | `run:` + `shell:` | exact | AZ-SCR, AZ-BASH, GH-WS | Section 5.7. |
 | `Step` `checkout` (self) | `uses: actions/checkout@<sha> # <version>` + `with:` | exact | AZ-CHK, GH-CHK | Section 5.8. |
 | `Step` `checkout` other repository, `path` | step placeholder | needs-manual | AZ-CHK | `TRL-CONV-0003`. |
-| `Step` `action` | step placeholder | needs-manual | n/a | `TRL-CAT-0001`; the catalog is M2-C. |
+| `Step` `action` `NodeTool@0` | `uses: actions/setup-node@<sha>` with `node-version`, `check-latest` | exact | AZ-NODE, GH-NODE | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
+| `Step` `action` `UsePythonVersion@0` | `uses: actions/setup-python@<sha>` with `python-version`, `allow-prereleases`, `architecture` | exact | AZ-PY, GH-PY | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
+| `Step` `action` (other) | step placeholder | needs-manual | n/a | `TRL-CAT-0001`; the catalog is M2-C. |
 | `Step` `artifactPublish`, `artifactRestore`, `cache`, `raw`, protocol operations | step placeholder | needs-manual | n/a | `TRL-CONV-0003`. |
 | `Step.if` | `if:` | exact or approximated | GH-EX, AZ-COND | Section 5.10. |
 | `Step.env` | `env:` | exact | GH-WS, AZ-SCR | Secret and macro rules in 5.9. |
@@ -1388,6 +1394,8 @@ jobs:
 | EMITV-048 | script emitting a `##vso` logging command | step placeholder | `TRL-CONV-0003` | n/a |
 | EMITV-049 | Azure macros in a script and a working directory; shell `$(date)` | all three macro steps are placeholders | `TRL-CONV-0003` x3 | AZ-EXPR |
 | EMITV-050 | `enabled: false` | `if: ${{ false }}` | none | GH-EX |
+| EMITV-083 | `NodeTool@0`: literal version with `checkLatest`; unsupported mirror | pinned setup-node with input; second step placeholder | `TRL-CONV-0003` | AZ-NODE, GH-NODE |
+| EMITV-084 | `UsePythonVersion@0`: literal version with supported options; macro version | pinned setup-python with inputs; second step placeholder | `TRL-CONV-0003` | AZ-PY, GH-PY |
 
 #### EMITV-036
 
@@ -1804,6 +1812,65 @@ jobs:
       - if: '${{ false }}'
         shell: 'bash --noprofile --norc {0}'
         run: echo off
+```
+
+#### EMITV-083
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: 20.x
+      checkLatest: true
+  - task: NodeTool@0
+    inputs:
+      versionSpec: 20.x
+      nodejsMirror: https://mirror.example.test
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 20.x
+          check-latest: true
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-084
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+      allowUnstable: false
+      architecture: x64
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: $(MY_SECRET)
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+          allow-prereleases: false
+          architecture: x64
+      - placeholder: TRL-CONV-0003
 ```
 
 ### 7.5 Variables, environment and secrets
@@ -2750,4 +2817,3 @@ Historical pre-T1 findings. O-1/2/3/5/6/7 are resolved at the specification leve
 | O-8 | normalize-ado.md steps and jobs | Step `name` defaults to the step ID (`step-N`), and a stage job has ID `<stage>.<job>` but name `<job>`, so "name differs from ID" is an imperfect test for "the author wrote a display name". | Emit `name` iff it differs from the ID (section 4.1 rule 5). | Add an explicit "has display name" marker, or omit the default name. |
 | O-9 | normalize-ado.md variable groups | A group import is an ordinary `Variable` named after the group with scope `group` and the group name as its value, which looks like a variable. | Discriminate by scope (section 5.9 rule 4). | A dedicated IR node (already a VERIFY there). |
 | O-10 | normalize-ado.md `condition`; ir.md `RefExpr` | `variables['Build.SourceBranch']` yields the one-segment path `["Build.SourceBranch"]` while `variables.Build.SourceBranch` yields `["Build","SourceBranch"]`: one variable, two spellings. | Only one-segment paths of declared literals are translated; both spellings of a predefined variable are placeholders. | Normalize paths in the reader (join on `.`). |
-

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco convert` maps Azure Pipelines `NodeTool@0` and `UsePythonVersion@0`
+  to the pinned `actions/setup-node` and `actions/setup-python` actions when
+  their supported inputs are literal; unsupported inputs remain explicit
+  placeholders (#E13).
+
 - A build-only Azure DevOps VSIX task wrapping `trasloco modernize`; it is not
   published to the Visual Studio Marketplace (#131).
 - `modernize --github-org <org>` and `modernize --ado-org <org> --ado-project
