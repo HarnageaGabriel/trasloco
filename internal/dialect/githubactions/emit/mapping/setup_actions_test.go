@@ -68,6 +68,53 @@ func TestSetupActionFallbackDoesNotLeakSecretLikeInputs(t *testing.T) {
 	}
 }
 
+func TestCacheAction(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{Name: cacheAction, Version: "v6.1.0", SHA: strings.Repeat("c", 40), RunsUsing: "node24"}}}
+	cases := []struct {
+		name, key, restore, path, wantKey, wantRestore string
+	}{
+		{"literal-os-hash", `npm | "package-lock.json" | $(Agent.OS) | src/*.lock, src/*.json`, "npm | $(Agent.OS) |", "node_modules", "npm-package-lock.json-${{ runner.os }}-${{ hashFiles('src/*.lock', 'src/*.json') }}", "npm-${{ runner.os }}-"},
+		{"literal", "cache-v1", "cache-", "dist/cache", "cache-v1", "cache-"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set("key", ir.StringLiteral(tc.key))
+			inputs.Set("path", ir.StringLiteral(tc.path))
+			inputs.Set("restoreKeys", ir.StringLiteral(tc.restore))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "cache", Name: "cache", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Cache", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if out.Outcomes[0].Disposition.Kind != "emitted" || out.Outcomes[0].Disposition.Fidelity != diag.FidelityApproximated || step.Step.Uses != "actions/cache@"+strings.Repeat("c", 40) || step.With[0].Value.Value != tc.wantKey || step.With[2].Value.Value != tc.wantRestore {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+		})
+	}
+}
+
+func TestCacheActionRejectsInjection(t *testing.T) {
+	for _, value := range []string{"${{ secrets.X }}", `"bad"quote`, "safe\nnewline"} {
+		t.Run(value, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set("key", ir.StringLiteral(value))
+			inputs.Set("path", ir.StringLiteral("dist"))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "cache", Name: "cache", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Cache", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Outcomes[0].Disposition.Kind != "placeholder" || len(out.Fragments[0].Steps[0].With) != 0 {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], out.Fragments[0].Steps[0])
+			}
+		})
+	}
+}
+
 func TestDotnetActions(t *testing.T) {
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{Name: setupDotnetAction, Version: "v6", SHA: strings.Repeat("d", 40), RunsUsing: "node24"}}}
 	cases := []struct {
@@ -241,8 +288,9 @@ func TestSetupActionSpecVectors(t *testing.T) {
 		{Name: setupPythonAction, Version: "v7.0.0", SHA: "5fda3b95a4ea91299a34e894583c3862153e4b97", RunsUsing: "node24"},
 		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9", RunsUsing: "node24"},
 		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: "9000827ccba6bdab643e8b6fd33ac0654aef8333", RunsUsing: "node24"},
+		{Name: cacheAction, Version: "v6.1.0", SHA: "55cc8345863c7cc4c66a329aec7e433d2d1c52a9", RunsUsing: "node24"},
 	}}
-	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089"} {
+	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089", "EMITV-090"} {
 		t.Run(id, func(t *testing.T) {
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {

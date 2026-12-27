@@ -2024,6 +2024,39 @@ jobs:
       - placeholder: TRL-CONV-0003
 ```
 
+#### EMITV-090
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: Cache@2
+    inputs:
+      key: npm | "package-lock.json" | $(Agent.OS) | src/*.lock, src/*.json
+      restoreKeys: |
+        npm | $(Agent.OS) |
+      path: node_modules
+  - task: Cache@2
+    inputs:
+      key: $(CACHE_KEY)
+      path: $(Pipeline.Workspace)/cache
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: "npm-package-lock.json-${{ runner.os }}-${{ hashFiles('src/*.lock', 'src/*.json') }}"
+          path: node_modules
+          restore-keys: |-
+            npm-${{ runner.os }}-
+      - placeholder: TRL-CONV-0003
+```
+
 ### 7.5 Variables, environment and secrets
 
 | ID | Input | Expected | Diagnostics | Source |
