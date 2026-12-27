@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
@@ -38,14 +39,42 @@ const (
 
 	modernizeAPITimeout       = 30 * time.Second
 	modernizeAPIResponseLimit = 8 << 20
+	modernizeMaxOrgPages      = 1000
+	modernizeOrgSafetyMargin  = 100
 )
 
 // API bases are variables so tests can point them at httptest servers.
 var (
 	modernizeGitHubAPIBase      = "https://api.github.com"
 	modernizeAzureDevOpsAPIBase = "https://dev.azure.com"
-	modernizeHTTPClient         = &http.Client{Timeout: modernizeAPITimeout}
+	modernizeHTTPClient         = &http.Client{Timeout: modernizeAPITimeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 )
+
+func validateModernizeOrgValue(value string) error {
+	if value == "." || value == ".." || strings.TrimSpace(value) != value || strings.HasPrefix(value, ".") || strings.HasSuffix(value, ".") {
+		return errors.New("must not be empty, whitespace-padded, or start/end with a dot")
+	}
+	for _, r := range value {
+		if unicode.IsControl(r) || unicode.IsSpace(r) || strings.ContainsRune(`/\\?#%`, r) {
+			return errors.New("contains an invalid character")
+		}
+	}
+	return nil
+}
+
+func validateModernizeAPIText(value, field string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("%s is empty", field)
+	}
+	for _, r := range value {
+		if unicode.IsControl(r) {
+			return fmt.Errorf("%s contains control characters", field)
+		}
+	}
+	return nil
+}
 
 type modernizeRepo struct {
 	label string
@@ -175,11 +204,13 @@ func scanModernizeRepos(ctx context.Context, a *app, options modernizeOptions, r
 
 // modernizeRepoAuth carries an enumeration credential for a single run.
 type modernizeRepoAuth struct {
-	scheme  string
-	host    string
-	header  string
-	secret  string
-	encoded string
+	scheme    string
+	host      string
+	apiScheme string
+	apiHost   string
+	header    string
+	secret    string
+	encoded   string
 }
 
 type modernizeAPIError struct {
@@ -202,7 +233,11 @@ func modernizeEnvToken(a *app, names ...string) string {
 }
 
 func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options modernizeOptions) ([]modernizeRepo, *modernizeRepoAuth, error) {
-	auth := &modernizeRepoAuth{scheme: "https", host: "github.com"}
+	baseURL, err := url.Parse(strings.TrimRight(modernizeGitHubAPIBase, "/"))
+	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
+		return nil, nil, errors.New("GitHub API base URL is invalid")
+	}
+	auth := &modernizeRepoAuth{scheme: "https", host: "github.com", apiScheme: baseURL.Scheme, apiHost: baseURL.Host}
 	if token := modernizeEnvToken(a, "GH_TOKEN", "GITHUB_TOKEN"); token != "" {
 		a.io.Redactor.Add(token)
 		auth.secret = token
@@ -212,7 +247,12 @@ func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options moderniz
 	endpoint := base + "/orgs/" + url.PathEscape(options.githubOrg) + "/repos?per_page=100"
 	seen := make(map[string]bool)
 	var repos []modernizeRepo
+	pages := 0
 	for endpoint != "" {
+		pages++
+		if pages > modernizeMaxOrgPages {
+			return nil, nil, fmt.Errorf("GitHub organization %q: pagination exceeded %d pages", options.githubOrg, modernizeMaxOrgPages)
+		}
 		if seen[endpoint] {
 			return nil, nil, fmt.Errorf("GitHub organization %q: API pagination loop", options.githubOrg)
 		}
@@ -224,7 +264,7 @@ func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options moderniz
 			Fork     bool   `json:"fork"`
 			CloneURL string `json:"clone_url"`
 		}
-		headers, err := modernizeGetJSON(ctx, "GitHub", endpoint, auth.header, &page)
+		headers, err := modernizeGetJSON(ctx, "GitHub", endpoint, auth.header, auth.apiScheme, auth.apiHost, &page)
 		if err != nil {
 			return nil, nil, fmt.Errorf("GitHub organization %q: %w", options.githubOrg, err)
 		}
@@ -242,6 +282,9 @@ func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options moderniz
 			if label == "" {
 				return nil, nil, errors.New("GitHub API returned a repository without a name")
 			}
+			if err := validateModernizeAPIText(label, "repository name"); err != nil {
+				return nil, nil, fmt.Errorf("GitHub API returned an invalid repository name: %w", err)
+			}
 			clone := item.CloneURL
 			if clone == "" {
 				clone = "https://github.com/" + label + ".git"
@@ -251,6 +294,9 @@ func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options moderniz
 				return nil, nil, fmt.Errorf("GitHub repository %q: %w", modernizeRepoLabel(label), err)
 			}
 			repos = append(repos, modernizeRepo{label: modernizeRepoLabel(label), url: cloneURL})
+		}
+		if len(repos) >= options.maxRepos+modernizeOrgSafetyMargin {
+			break
 		}
 		if endpoint, err = modernizeNextLink(headers, endpoint); err != nil {
 			return nil, nil, fmt.Errorf("GitHub organization %q: %w", options.githubOrg, err)
@@ -264,7 +310,7 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
 		return nil, nil, errors.New("azure DevOps API base URL is invalid")
 	}
-	auth := &modernizeRepoAuth{scheme: baseURL.Scheme, host: baseURL.Host}
+	auth := &modernizeRepoAuth{scheme: baseURL.Scheme, host: baseURL.Host, apiScheme: baseURL.Scheme, apiHost: baseURL.Host}
 	if token := modernizeEnvToken(a, "AZURE_DEVOPS_EXT_PAT"); token != "" {
 		a.io.Redactor.Add(token)
 		auth.secret = token
@@ -275,7 +321,12 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 		"/_apis/git/repositories?api-version=7.1"
 	seen := make(map[string]bool)
 	var repos []modernizeRepo
+	pages := 0
 	for endpoint != "" {
+		pages++
+		if pages > modernizeMaxOrgPages {
+			return nil, nil, fmt.Errorf("azure DevOps organization %q: pagination exceeded %d pages", options.adoOrg, modernizeMaxOrgPages)
+		}
 		if seen[endpoint] {
 			return nil, nil, fmt.Errorf("azure DevOps organization %q: API pagination loop", options.adoOrg)
 		}
@@ -286,11 +337,14 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 				RemoteURL string `json:"remoteUrl"`
 			} `json:"value"`
 		}
-		headers, err := modernizeGetJSON(ctx, "Azure DevOps", endpoint, auth.header, &page)
+		headers, err := modernizeGetJSON(ctx, "Azure DevOps", endpoint, auth.header, auth.apiScheme, auth.apiHost, &page)
 		if err != nil {
 			return nil, nil, fmt.Errorf("azure DevOps project %q in organization %q: %w", options.adoProject, options.adoOrg, err)
 		}
 		for _, item := range page.Value {
+			if err := validateModernizeAPIText(item.Name, "repository name"); err != nil {
+				return nil, nil, fmt.Errorf("azure DevOps API returned an invalid repository name: %w", err)
+			}
 			name := strings.TrimSpace(item.Name)
 			if name == "" {
 				return nil, nil, errors.New("azure DevOps API returned a repository without a name")
@@ -306,6 +360,9 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 				return nil, nil, fmt.Errorf("azure DevOps repository %q: %w", modernizeRepoLabel(label), err)
 			}
 			repos = append(repos, modernizeRepo{label: modernizeRepoLabel(label), url: cloneURL})
+		}
+		if len(repos) >= options.maxRepos+modernizeOrgSafetyMargin {
+			break
 		}
 		token := headers.Get("x-ms-continuationtoken")
 		if token == "" {
@@ -365,17 +422,25 @@ func modernizeNextLink(headers http.Header, current string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return base.ResolveReference(ref).String(), nil
+		next := base.ResolveReference(ref)
+		if next.Scheme != base.Scheme || next.Host != base.Host {
+			return "", errors.New("API pagination link targets an unexpected host")
+		}
+		return next.String(), nil
 	}
 	return "", nil
 }
 
-func modernizeGetJSON(ctx context.Context, provider, endpoint, authorization string, out any) (http.Header, error) {
+func modernizeGetJSON(ctx context.Context, provider, endpoint, authorization, expectedScheme, expectedHost string, out any) (http.Header, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, modernizeAPITimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s API request could not be created", provider)
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Scheme != expectedScheme || parsed.Host != expectedHost {
+		return nil, fmt.Errorf("%s API request targets an unexpected host", provider)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "trasloco")

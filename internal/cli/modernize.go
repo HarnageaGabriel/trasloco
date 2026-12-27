@@ -87,6 +87,11 @@ directory, makes the scan incomplete and exits 1. The report still lists every
 finding produced.`,
 		Args: usageArgs(cobra.ArbitraryArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			for _, flag := range []string{"github-org", "ado-org", "ado-project"} {
+				if cmd.Flags().Changed(flag) && cmd.Flag(flag).Value.String() == "" {
+					return usageError(fmt.Errorf("--%s must not be empty", flag))
+				}
+			}
 			switch {
 			case options.enumeratesOrg():
 				if len(args) != 0 {
@@ -162,6 +167,13 @@ func runModernize(ctx context.Context, a *app, options modernizeOptions, paths [
 	}
 	if options.maxRepos <= 0 {
 		return usageError(errors.New("--max-repos must be positive"))
+	}
+	for flag, value := range map[string]string{"--github-org": options.githubOrg, "--ado-org": options.adoOrg, "--ado-project": options.adoProject} {
+		if value != "" {
+			if err := validateModernizeOrgValue(value); err != nil {
+				return usageError(fmt.Errorf("%s: %w", flag, err))
+			}
+		}
 	}
 	if options.githubOrg != "" && options.adoOrg != "" {
 		return usageError(errors.New("--github-org cannot be combined with --ado-org"))

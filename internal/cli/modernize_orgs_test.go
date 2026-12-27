@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -248,5 +249,121 @@ func TestModernizeOrgFlagValidation(t *testing.T) {
 		if code != ExitUsage {
 			t.Fatalf("%v: exit = %d, want %d; stderr = %s", args, code, ExitUsage, stderr)
 		}
+	}
+}
+
+func TestModernizeOrgRejectsUnsafeNames(t *testing.T) {
+	for _, value := range []string{"", ".", "..", " acme", "acme ", ".acme", "acme.", "ac/me", `ac\me`, "ac?me", "ac#me", "ac%me", "ac\nme"} {
+		for _, flag := range []string{"--github-org", "--ado-org", "--ado-project"} {
+			args := []string{"modernize", flag, value}
+			if flag == "--ado-project" {
+				args = []string{"modernize", "--ado-org", "org", flag, value}
+			}
+			if flag == "--ado-org" {
+				args = append(args, "--ado-project", "proj")
+			}
+			code, _, _ := executeModernizeWithEnv(t, map[string]string{}, args...)
+			if code != ExitUsage {
+				t.Fatalf("%v: exit = %d, want %d", args, code, ExitUsage)
+			}
+		}
+	}
+}
+
+func TestModernizePaginationCannotLeaveAPIHostOrForwardAuth(t *testing.T) {
+	const canary = "pagination-canary-token"
+	var otherRequests int
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		otherRequests++
+		if got := r.Header.Get("Authorization"); got != "" {
+			t.Errorf("unexpected Authorization on other host: %q", got)
+		}
+	}))
+	defer other.Close()
+	server := httptest.NewServer(nil)
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Link", fmt.Sprintf("<%s/next>; rel=\"next\"", other.URL))
+		_, _ = fmt.Fprint(w, "[]")
+	})
+	defer server.Close()
+	previous := modernizeGitHubAPIBase
+	modernizeGitHubAPIBase = server.URL
+	t.Cleanup(func() { modernizeGitHubAPIBase = previous })
+	code, output, stderr := executeModernizeWithEnv(t, map[string]string{"GH_TOKEN": canary}, "modernize", "--github-org", "acme")
+	if code == ExitOK || otherRequests != 0 || strings.Contains(output+stderr, canary) {
+		t.Fatalf("unsafe pagination: exit=%d otherRequests=%d output=%q stderr=%q", code, otherRequests, output, stderr)
+	}
+}
+
+func TestModernizeRedirectDoesNotForwardAuth(t *testing.T) {
+	const canary = "redirect-canary-token"
+	var otherRequests int
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		otherRequests++
+		if got := r.Header.Get("Authorization"); got != "" {
+			t.Errorf("unexpected Authorization on redirect target: %q", got)
+		}
+	}))
+	defer other.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	defer server.Close()
+	parsed, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = modernizeGetJSON(context.Background(), "GitHub", server.URL, "Bearer "+canary, parsed.Scheme, parsed.Host, &struct{}{})
+	if err == nil || otherRequests != 0 || strings.Contains(err.Error(), canary) {
+		t.Fatalf("redirect handling: err=%v otherRequests=%d", err, otherRequests)
+	}
+}
+
+func TestModernizeEnumerationCapsUniquePagination(t *testing.T) {
+	var requests int
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		page := r.URL.Query().Get("page")
+		if page == "" {
+			page = "1"
+		}
+		w.Header().Set("Link", fmt.Sprintf("<%s/orgs/acme/repos?page=%s>; rel=\"next\"", server.URL, page+"x"))
+		_, _ = fmt.Fprint(w, "[]")
+	}))
+	defer server.Close()
+	previous := modernizeGitHubAPIBase
+	modernizeGitHubAPIBase = server.URL
+	t.Cleanup(func() { modernizeGitHubAPIBase = previous })
+	code, _, stderr := executeModernizeWithEnv(t, map[string]string{}, "modernize", "--github-org", "acme", "--max-repos", "1")
+	if code != ExitError || requests != modernizeMaxOrgPages || !strings.Contains(stderr, "pagination exceeded") {
+		t.Fatalf("pagination cap: exit=%d requests=%d stderr=%q", code, requests, stderr)
+	}
+}
+
+func TestModernizeRejectsControlCharactersFromAPIRepositoryNames(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		body string
+	}{
+		{name: "github", args: []string{"modernize", "--github-org", "acme"}, body: `[{"full_name":"acme/bad\nname"}]`},
+		{name: "ado", args: []string{"modernize", "--ado-org", "acme", "--ado-project", "proj"}, body: `{"value":[{"name":"bad\nname"}]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = fmt.Fprint(w, tc.body)
+			}))
+			defer server.Close()
+			previousGitHub, previousAzure := modernizeGitHubAPIBase, modernizeAzureDevOpsAPIBase
+			modernizeGitHubAPIBase, modernizeAzureDevOpsAPIBase = server.URL, server.URL
+			t.Cleanup(func() { modernizeGitHubAPIBase, modernizeAzureDevOpsAPIBase = previousGitHub, previousAzure })
+			code, _, stderr := executeModernizeWithEnv(t, map[string]string{}, tc.args...)
+			if code != ExitError || !strings.Contains(stderr, "invalid repository name") || strings.Contains(stderr, "bad\nname") {
+				t.Fatalf("exit=%d stderr=%q", code, stderr)
+			}
+		})
 	}
 }
