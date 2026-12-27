@@ -22,10 +22,19 @@ func stubCommands() []stub {
 		{"cutover", "Switch traffic and ownership to the target platform", true},
 		{"secrets", "Manage secret migration", true},
 		{"report", "Produce migration reports", true},
-		{"catalog", "Inspect the task and action mapping catalog", true},
 		{"init", "Create a starter configuration file", false},
 		{"auth", "Manage platform credentials", false},
 	}
+}
+
+func newCatalogCmd(a *app) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "catalog",
+		Short: "Inspect the task and action mapping catalog",
+		Args:  usageArgs(cobra.NoArgs),
+	}
+	cmd.AddCommand(newCatalogLintCmd(a))
+	return cmd
 }
 
 func newStubCmd(s stub) *cobra.Command {

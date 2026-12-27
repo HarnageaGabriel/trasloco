@@ -32,6 +32,7 @@ func TestExitCodes(t *testing.T) {
 		{"success", []string{"version"}, ExitOK},
 		{"unknown flag", []string{"--unknown"}, ExitUsage},
 		{"stub", []string{"init"}, ExitError},
+		{"catalog lint", []string{"catalog", "lint"}, ExitOK},
 		{"invalid config", []string{"--config", "testdata/script/invalid.yaml", "audit"}, ExitError},
 	}
 	for _, tt := range tests {
