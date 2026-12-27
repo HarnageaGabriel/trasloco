@@ -1015,11 +1015,11 @@
                       "title":  "Trigger/event has no target equivalent",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "When an Azure trigger has no GitHub equivalent, add the intended GitHub event manually and verify it before relying on the workflow.",
+                      "remediation":  "When an Azure upstream, webhook, or other trigger has no GitHub equivalent, add the intended GitHub event manually and verify it before relying on the workflow; schedule and manual triggers use TRL-CONV-0003.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "unsupported",
-                      "example": {"ado": "schedules:\n- cron: '0 0 * * *'\n  always: true", "github": "on:\n  workflow_dispatch:\n  # schedule must be added manually", "output": "{\"code\":\"TRL-CONV-0005\",\"severity\":\"warning\",\"params\":{\"construct\":\"schedule\"}} (emit specification/test corpus; not reachable from the single-file CLI)"}
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0006",
@@ -1027,11 +1027,11 @@
                       "title":  "Schedule time zone converted",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "When a scheduled Azure pipeline uses a local time zone, convert the cron to UTC and review daylight-saving changes before scheduling it in GitHub.",
+                      "remediation":  "Reserved diagnostic: no current producer emits TRL-CONV-0006. Schedule normalization currently stores the Azure cron with timezone `Etc/UTC`; review and adjust the cron manually if the source schedule used a local time zone.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
-                      ,"example": {"ado": "schedules:\n- cron: '30 2 * * *'\n  timezone: Europe/Rome", "github": "on:\n  schedule:\n  - cron: '30 1 * * *'", "output": "{\"code\":\"TRL-CONV-0006\",\"severity\":\"warning\",\"params\":{\"construct\":\"schedule\",\"property\":\"timezone\"}} (normalize test corpus; not reachable from the single-file CLI)"}
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0007",
@@ -1039,11 +1039,11 @@
                       "title":  "Runner/image mapped to a pinned label",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "When an Azure image maps to a dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` aliases can diverge.",
+                      "remediation":  "When the runner mapper substitutes an Azure image for a different dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` alias pinning is reported separately.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
-                      ,"example": {"ado": "pool:\n  vmImage: ubuntu-latest\njobs:\n- job: build\n  steps:\n  - script: echo build", "github": "jobs:\n  build:\n    runs-on: ubuntu-22.04\n    steps:\n    - run: echo build", "output": "{\"code\":\"TRL-CONV-0007\",\"severity\":\"warning\",\"params\":{\"construct\":\"runner\",\"property\":\"vmImage\"}} (runner mapping test corpus; not reachable from the single-file CLI)"}
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0008",
@@ -1054,8 +1054,8 @@
                       "remediation":  "When `params.construct` has no IR field, review its value under `x-azure-pipelines` and reproduce it manually because other emitters ignore that extension.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
-                      ,"example": {"ado": "steps:\n- script: echo hi\n  displayName: Hello", "github": "steps:\n- name: Hello\n  run: echo hi", "output": "{\"code\":\"TRL-CONV-0008\",\"severity\":\"warning\",\"params\":{\"construct\":\"displayName\",\"property\":\"source\"}} (normalize test corpus; not reachable from the single-file CLI)"}
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0009",

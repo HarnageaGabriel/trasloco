@@ -11,33 +11,4 @@
 
 ## Remediation
 
-When an Azure image maps to a dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` aliases can diverge.
-
-## Example
-
-Azure Pipelines input:
-
-```yaml
-pool:
-  vmImage: ubuntu-latest
-jobs:
-- job: build
-  steps:
-  - script: echo build
-```
-
-GitHub Actions output:
-
-```yaml
-jobs:
-  build:
-    runs-on: ubuntu-22.04
-    steps:
-    - run: echo build
-```
-
-Diagnostic output:
-
-```json
-{"code":"TRL-CONV-0007","severity":"warning","params":{"construct":"runner","property":"vmImage"}} (runner mapping test corpus; not reachable from the single-file CLI)
-```
+When the runner mapper substitutes an Azure image for a different dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` alias pinning is reported separately.

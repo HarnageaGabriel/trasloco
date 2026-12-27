@@ -119,6 +119,7 @@ type Entry struct {
 	Status      string         `json:"status" yaml:"status"`
 	ReplacedBy  *string        `json:"replacedBy,omitempty" yaml:"replacedBy,omitempty"`
 	Params      []string       `json:"params,omitempty" yaml:"params,omitempty"`
+	OmitExample bool           `json:"omitExample,omitempty" yaml:"omitExample,omitempty"`
 	Example     *Example       `json:"example,omitempty" yaml:"example,omitempty"`
 	History     []HistoryEntry `json:"history,omitempty" yaml:"history,omitempty"`
 }
