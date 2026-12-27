@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `modernize` now preserves legacy .NET restore arguments, rejects unsupported
+  legacy commands, and retains Gradle's old Sonar plugin default (#76).
+
 - `modernize` reports Unicode code point columns, matching `diag.Source`, for
   findings in files the YAML parser rejects instead of byte offsets (#87).
 

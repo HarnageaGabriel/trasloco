@@ -300,7 +300,7 @@ tasks:
       - DotNetCoreCLI@2
     action: "Replace DotNetCoreCLI@0 with DotNetCoreCLI@2 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "literal command; pin publishTestResults = false if command = \"test\"; pin modifyOutputPath = false if command = \"publish\"; pin selectOrConfig = \"config\" if command = \"restore\""
+    program: "allow command { \"build\", \"push\", \"pack\", \"publish\", \"restore\", \"run\", \"test\", \"custom\" }; rename arguments -> restoreArguments if command = \"restore\"; pin publishTestResults = false if command = \"test\"; pin modifyOutputPath = false if command = \"publish\"; pin selectOrConfig = \"config\" if command = \"restore\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/bb868e8322c1b33dae72cb6850af023bb1e0f405/Tasks/DotNetCoreCLI/task.json
@@ -314,7 +314,7 @@ tasks:
       - DotNetCoreCLI@2
     action: "Replace DotNetCoreCLI@1 with DotNetCoreCLI@2 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "literal command; pin publishTestResults = false if command = \"test\"; pin modifyOutputPath = false if command = \"publish\"; pin selectOrConfig = \"config\" if command = \"restore\""
+    program: "allow command { \"build\", \"push\", \"pack\", \"publish\", \"restore\", \"run\", \"test\", \"custom\" }; rename arguments -> restoreArguments if command = \"restore\"; pin publishTestResults = false if command = \"test\"; pin modifyOutputPath = false if command = \"publish\"; pin selectOrConfig = \"config\" if command = \"restore\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/8f51d167932725e1b5ee4052e9a6247aaf0d3624/Tasks/DotNetCoreCLI/task.json
@@ -409,7 +409,7 @@ tasks:
       - Gradle@4
     action: "Replace Gradle@1 with Gradle@4 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "drop codeCoverageTool if codeCoverageTool = \"None\"; pin testResultsFiles = \"**/build/test-results/TEST-*.xml\" unless publishJUnitResults = \"false\""
+    program: "drop codeCoverageTool if codeCoverageTool = \"None\"; pin testResultsFiles = \"**/build/test-results/TEST-*.xml\" unless publishJUnitResults = \"false\"; pin sqGradlePluginVersion = \"2.0.1\" if sqAnalysisEnabled = \"true\"; review sqGradlePluginVersionChoice default = \"specify\"; review spotBugsAnalysisEnabled default = false"
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/ff18c120fda4929ded0c5c7d8517d432ac7876dc/Tasks/Gradle/task.json
@@ -479,7 +479,7 @@ tasks:
       - Maven@4
     action: "Replace Maven@1 with Maven@4 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "pin testResultsFiles = \"**/TEST-*.xml\" unless publishJUnitResults = \"false\"; pin mavenFeedAuthenticate = true; review allowBrokenSymbolicLinks default = true; review restoreOriginalPomXml default = false; review skipEffectivePom default = false; review isJacocoCoverageReportXML default = false"
+    program: "pin testResultsFiles = \"**/TEST-*.xml\" unless publishJUnitResults = \"false\"; pin mavenFeedAuthenticate = true; review allowBrokenSymbolicLinks default = true; review restoreOriginalPomXml default = false; review skipEffectivePom default = false; review isJacocoCoverageReportXML default = false; review spotBugsAnalysisEnabled default = false; review ConnectedServiceName default = \"\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/ff18c120fda4929ded0c5c7d8517d432ac7876dc/Tasks/Maven/task.json
@@ -490,7 +490,7 @@ tasks:
       - Maven@4
     action: "Replace Maven@2 with Maven@4 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "pin testResultsFiles = \"**/TEST-*.xml\" unless publishJUnitResults = \"false\"; pin mavenFeedAuthenticate = true; review skipEffectivePom default = false; review spotBugsAnalysisEnabled default = false; review ConnectedServiceName default = null"
+    program: "pin testResultsFiles = \"**/TEST-*.xml\" unless publishJUnitResults = \"false\"; pin mavenFeedAuthenticate = true; review skipEffectivePom default = false; review spotBugsAnalysisEnabled default = false; review ConnectedServiceName default = \"\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/MavenV2/task.json
