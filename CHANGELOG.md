@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-27
+
+### Fixed
+
+- The release workflow no longer fails while publishing the Homebrew formula
+  and the Scoop manifest, so `brew install HarnageaGabriel/tap/trasloco` and
+  `scoop install trasloco` work from this release. v0.2.3 shipped the same
+  binaries without those two package files.
+
 ## [0.2.3] - 2026-12-27
 
 ### Added
