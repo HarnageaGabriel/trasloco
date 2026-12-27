@@ -1,0 +1,148 @@
+package mapping
+
+import (
+	"strings"
+
+	"github.com/HarnageaGabriel/trasloco/internal/catalog"
+	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
+	"github.com/HarnageaGabriel/trasloco/internal/ir"
+)
+
+const (
+	setupNodeAction   = "actions/setup-node"
+	setupPythonAction = "actions/setup-python"
+)
+
+// mapSetupAction recognizes the two Azure version setup tasks whose supported
+// inputs have directly equivalent setup-action fields. Every other task input
+// deliberately remains a placeholder: dropping it could change downloads or
+// the selected runtime.
+func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
+	action := step.Action
+	target, versionKey, supported := "", "", map[string]string(nil)
+	switch {
+	case strings.EqualFold(action.Provider, "azure-pipelines") && strings.EqualFold(action.Name, "NodeTool") && action.Version == "0":
+		target, versionKey = setupNodeAction, "node-version"
+		supported = map[string]string{"versionSpec": versionKey, "checkLatest": "check-latest"}
+	case strings.EqualFold(action.Provider, "azure-pipelines") && strings.EqualFold(action.Name, "UsePythonVersion") && action.Version == "0":
+		target, versionKey = setupPythonAction, "python-version"
+		supported = map[string]string{"versionSpec": versionKey, "allowUnstable": "allow-prereleases", "architecture": "architecture"}
+	default:
+		return Outcome{}, nil
+	}
+
+	var findings []diag.Diagnostic
+	finding := func(code string, params map[string]any) {
+		opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id})}
+		if step.Origin != nil {
+			opts = append(opts, diag.WithSource(step.Origin.Source))
+		}
+		if params != nil {
+			opts = append(opts, diag.WithParams(params))
+		}
+		findings = append(findings, diag.MustNew(code, opts...))
+	}
+	placeholder := func() (Outcome, *StepFragment) {
+		if len(findings) == 0 {
+			finding(manualConversionCode, nil)
+		}
+		return placeholderOutcome(id, findings), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step)}
+	}
+
+	version, ok := action.With.Get("versionSpec")
+	if !ok || !setupVersion(version) {
+		finding(manualConversionCode, nil)
+		return placeholder()
+	}
+	for input := range action.With.All() {
+		if _, ok := supported[input]; !ok {
+			finding(manualConversionCode, map[string]any{"input": input})
+		}
+	}
+	if strings.Contains(step.Name, "${{") {
+		finding(expressionDelimiterCode, map[string]any{"field": "name"})
+	}
+	if len(findings) > 0 {
+		return placeholder()
+	}
+	entry, ok := lockedAction(m.lock, target)
+	if !ok {
+		finding(actionMissingCode, map[string]any{"action": target})
+		return placeholder()
+	}
+	if !catalog.RuntimeAllowed(entry.RunsUsing) {
+		finding(actionRuntimeCode, map[string]any{"action": entry.Name, "runtime": entry.RunsUsing})
+		return placeholder()
+	}
+
+	with := []Entry{{Node: id, Key: versionKey, Value: model.String(version.Literal.String)}}
+	for _, input := range []string{"checkLatest", "allowUnstable", "architecture"} {
+		value, present := action.With.Get(input)
+		if !present {
+			continue
+		}
+		text, valid := setupLiteral(value)
+		if !valid {
+			finding(manualConversionCode, nil)
+			return placeholder()
+		}
+		key := supported[input]
+		if input != "architecture" && text != "true" && text != "false" {
+			finding(manualConversionCode, map[string]any{"input": input})
+			return placeholder()
+		}
+		if input == "architecture" {
+			with = append(with, Entry{Node: id, Key: key, Value: model.String(text)})
+			continue
+		}
+		with = append(with, Entry{Node: id, Key: key, Value: model.Bool(text == "true")})
+	}
+	fidelity := step.Fidelity
+	if !validFidelity(fidelity) {
+		fidelity = diag.FidelityExact
+	}
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Uses: entry.Name + "@" + entry.SHA}, UsesComment: entry.Version, With: with}
+	if step.Name != step.ID {
+		fragment.Step.Name = step.Name
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}}, fragment
+}
+
+func setupLiteral(expr ir.Expr) (string, bool) {
+	if expr.Kind != ir.ExprLiteral || expr.Literal == nil || expr.Literal.Type != ir.LiteralString {
+		return "", false
+	}
+	text := expr.Literal.String
+	return text, !strings.Contains(text, "${{") && !strings.Contains(text, "$(") && !strings.Contains(text, "$[")
+}
+
+func setupVersion(expr ir.Expr) bool {
+	text, ok := setupLiteral(expr)
+	if !ok || text == "" {
+		return false
+	}
+	text = strings.TrimPrefix(text, ">=")
+	parts := strings.Split(text, ".")
+	if len(parts) > 3 {
+		return false
+	}
+	for i, part := range parts {
+		if part == "x" && i == len(parts)-1 {
+			continue
+		}
+		if part == "" || strings.Trim(part, "0123456789") != "" {
+			return false
+		}
+	}
+	return true
+}
+
+func lockedAction(lock catalog.ActionsLock, name string) (catalog.LockedAction, bool) {
+	for _, action := range lock.Actions {
+		if strings.EqualFold(action.Name, name) {
+			return action, true
+		}
+	}
+	return catalog.LockedAction{}, false
+}

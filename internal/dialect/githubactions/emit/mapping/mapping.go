@@ -252,6 +252,7 @@ func Register(m Mapper) {
 func Dispatch(pipeline *ir.Pipeline, lock catalog.ActionsLock) (Output, error) {
 	mappers := registry
 	mappers[Checkout] = NewCheckoutMapper(lock)
+	mappers[Steps] = NewStepsMapper(lock)
 	return Run(pipeline, mappers[:]...)
 }
 

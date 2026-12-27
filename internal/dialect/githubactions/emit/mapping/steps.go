@@ -3,6 +3,7 @@ package mapping
 import (
 	"strings"
 
+	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
@@ -24,11 +25,15 @@ const (
 // other step kinds keep the emitter's placeholder outcome. The mapper consumes
 // the reader's macro classification (macroRefs) and never re-scans script or
 // workingDirectory text: unclassified command substitution stays shell text.
-type stepsMapper struct{}
+type stepsMapper struct{ lock catalog.ActionsLock }
+
+// NewStepsMapper returns the step mapper pinned to lock. Task actions share
+// the same concern as run steps because both own complete step nodes.
+func NewStepsMapper(lock catalog.ActionsLock) Mapper { return stepsMapper{lock: lock} }
 
 func (stepsMapper) Concern() Concern { return Steps }
 
-func (stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Result {
+func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Result {
 	// The naming service resolves the same inventory the Secrets concern uses,
 	// so a step reference and its declaration share one normalized name.
 	namer, namerErr := naming.New(pipeline, naming.DefaultPolicy())
@@ -41,16 +46,24 @@ func (stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Result 
 	var result Result
 	for _, job := range pipeline.Jobs {
 		for _, step := range job.Steps {
-			// A run step without a payload is invalid IR; it keeps the
-			// emitter's not-yet-mapped placeholder outcome.
-			if step.Kind != ir.StepRun || step.Run == nil {
-				continue
-			}
 			id := QualifyID("step", job.ID, step.ID)
 			if claimed(id) {
 				continue
 			}
-			outcome, fragment, required := mapRunStep(inventory, job, step, id)
+			var outcome Outcome
+			var fragment *StepFragment
+			var required []string
+			switch {
+			case step.Kind == ir.StepRun && step.Run != nil:
+				outcome, fragment, required = mapRunStep(inventory, job, step, id)
+			case step.Kind == ir.StepAction && step.Action != nil:
+				outcome, fragment = m.mapSetupAction(job, step, id)
+				if outcome.Disposition.ID == "" {
+					continue
+				}
+			default:
+				continue
+			}
 			result.Outcomes = append(result.Outcomes, outcome)
 			if fragment != nil {
 				result.Fragment.Steps = append(result.Fragment.Steps, *fragment)
