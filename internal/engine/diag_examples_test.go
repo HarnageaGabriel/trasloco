@@ -1,0 +1,98 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/HarnageaGabriel/trasloco/internal/diag"
+)
+
+var updateDiagExamples = flag.Bool("update", false, "rewrite registry examples from generated converter output")
+
+func TestDiagnosticRegistryExamples(t *testing.T) {
+	updates := map[string]string{}
+	for _, entry := range diag.List() {
+		if entry.Example == nil {
+			continue
+		}
+		t.Run(entry.Code, func(t *testing.T) {
+			result, err := Convert(context.Background(), "azure-pipelines.yml", []byte(entry.Example.ADO), ConvertOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var finding diag.Diagnostic
+			for _, file := range result.Report.Files {
+				for _, candidate := range file.Diagnostics {
+					if candidate.Code == entry.Code {
+						finding = candidate
+						break
+					}
+				}
+			}
+			if finding.Code == "" {
+				t.Fatalf("conversion did not produce %s", entry.Code)
+			}
+			output, err := json.MarshalIndent(finding, "", "  ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			output = append(output, '\n')
+			github := []byte(nil)
+			if result.File != nil {
+				github = result.File.Data
+			}
+			if len(strings.Split(strings.TrimSuffix(string(github), "\n"), "\n")) > 30 {
+				t.Fatalf("generated workflow has %d lines; short examples must be at most 30", len(strings.Split(strings.TrimSuffix(string(github), "\n"), "\n")))
+			}
+			if *updateDiagExamples {
+				block, err := json.Marshal(map[string]string{"ado": entry.Example.ADO, "github": string(github), "output": string(output)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				updates[entry.Code] = string(block)
+				return
+			}
+			if !strings.HasSuffix(entry.Example.GitHub, "\n") {
+				t.Errorf("example.github must end with LF")
+			}
+			if string(github) != entry.Example.GitHub {
+				t.Errorf("example.github differs from generated workflow")
+			}
+			if string(output) != entry.Example.Output {
+				t.Errorf("example.output differs from generated diagnostic")
+			}
+		})
+	}
+	if *updateDiagExamples {
+		if err := rewriteRegistryExamples(updates); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func rewriteRegistryExamples(updates map[string]string) error {
+	path := "../diag/registry.yaml"
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	lines := strings.SplitAfter(string(data), "\n")
+	for code, example := range updates {
+		for i, line := range lines {
+			if strings.Contains(line, `"code":  "`+code+`"`) {
+				for j := i + 1; j < len(lines) && !strings.Contains(lines[j], `"code":`); j++ {
+					if strings.Contains(lines[j], `"example":`) {
+						lines[j] = `                      "example":  ` + example + "\n"
+						break
+					}
+				}
+				break
+			}
+		}
+	}
+	return os.WriteFile(path, []byte(strings.Join(lines, "")), 0o600)
+}
