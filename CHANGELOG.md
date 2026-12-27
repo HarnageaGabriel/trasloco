@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco convert` maps literal-path Azure Pipelines artifact tasks to pinned
+  `actions/upload-artifact` and `actions/download-artifact`; cross-run,
+  file-share and dynamic-path forms remain explicit placeholders (#E14).
+
 - `trasloco convert` maps Azure Pipelines `NodeTool@0` and `UsePythonVersion@0`
   to the pinned `actions/setup-node` and `actions/setup-python` actions when
   their supported inputs are literal; unsupported inputs remain explicit

@@ -68,6 +68,132 @@ func TestSetupActionFallbackDoesNotLeakSecretLikeInputs(t *testing.T) {
 	}
 }
 
+func TestArtifactActions(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
+		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: strings.Repeat("a", 40), RunsUsing: "node24"},
+		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: strings.Repeat("b", 40), RunsUsing: "node24"},
+	}}
+	cases := []struct{ name, version, pathKey, nameKey, action, want string }{
+		{"pipeline", "1", "targetPath", "artifact", "PublishPipelineArtifact", uploadArtifactAction},
+		{"build", "1", "PathtoPublish", "ArtifactName", "PublishBuildArtifacts", uploadArtifactAction},
+		{"download", "2", "path", "artifact", "DownloadPipelineArtifact", downloadArtifactAction},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set(tc.pathKey, ir.StringLiteral("dist"))
+			inputs.Set(tc.nameKey, ir.StringLiteral("release"))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "artifact", Name: "artifact", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.action, Version: tc.version, With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if out.Outcomes[0].Disposition.Kind != "emitted" || !strings.HasPrefix(step.Step.Uses, tc.want+"@") || step.With[0].Value.Value != "release" || step.With[1].Value.Value != "dist" {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+		})
+	}
+}
+
+func TestArtifactActionAliasesAndConflicts(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
+		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: strings.Repeat("a", 40), RunsUsing: "node24"},
+		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: strings.Repeat("b", 40), RunsUsing: "node24"},
+	}}
+	cases := []struct {
+		name, task, version string
+		inputs              [][2]string
+		want                string
+	}{
+		{"download v1 name", "DownloadPipelineArtifact", "1", [][2]string{{"artifactName", "release"}, {"targetPath", "dist"}}, "emitted"},
+		{"download v2 name", "DownloadPipelineArtifact", "2", [][2]string{{"artifactName", "release"}, {"path", "dist"}}, "emitted"},
+		{"pipeline upload aliases", "PublishPipelineArtifact", "1", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"artifactType", "pipeline"}, {"publishLocation", "pipeline"}}, "emitted"},
+		{"build upload control aliases", "PublishBuildArtifacts", "1", [][2]string{{"ArtifactName", "release"}, {"PathtoPublish", "dist"}, {"ArtifactType", "Container"}, {"publishLocation", "Container"}}, "emitted"},
+		{"conflicting names", "DownloadPipelineArtifact", "2", [][2]string{{"artifact", "release"}, {"artifactName", "other"}, {"path", "dist"}}, "placeholder"},
+		{"conflicting paths", "DownloadPipelineArtifact", "2", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"targetPath", "other"}}, "placeholder"},
+		{"dynamic control alias", "DownloadPipelineArtifact", "2", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"source", "current"}, {"buildType", "$(source)"}}, "placeholder"},
+		{"conflicting upload control aliases", "PublishPipelineArtifact", "1", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"artifactType", "pipeline"}, {"publishLocation", "filepath"}}, "placeholder"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			for _, input := range tc.inputs {
+				inputs.Set(input[0], ir.StringLiteral(input[1]))
+			}
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "artifact", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.task, Version: tc.version, With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.Outcomes[0].Disposition.Kind; got != tc.want {
+				t.Fatalf("outcome=%+v", out.Outcomes[0])
+			}
+		})
+	}
+}
+
+func TestArtifactActionFallbacks(t *testing.T) {
+	for _, input := range []struct{ key, value string }{{"targetPath", "$(Build.ArtifactStagingDirectory)"}, {"artifact", "bad/name"}, {"source", "specific"}, {"source", "$(source)"}, {"patterns", "**/*.zip"}, {"targetPath", "../outside"}, {"targetPath", "dist/../../outside"}, {"targetPath", "C:/outside"}, {"targetPath", "//server/share"}, {"targetPath", "~/x"}} {
+		t.Run(input.key, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set("artifact", ir.StringLiteral("release"))
+			inputs.Set("targetPath", ir.StringLiteral("dist"))
+			inputs.Set(input.key, ir.StringLiteral(input.value))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "artifact", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "DownloadPipelineArtifact", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Outcomes[0].Disposition.Kind != "placeholder" || len(out.Fragments[0].Steps[0].With) != 0 {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], out.Fragments[0].Steps[0])
+			}
+		})
+	}
+}
+
+func TestDuplicateArtifactUploadsArePlaceholders(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{Name: uploadArtifactAction, Version: "v4", SHA: strings.Repeat("a", 40), RunsUsing: "node24"}}}
+	for _, tc := range []struct {
+		name         string
+		action       string
+		firstInputs  [][2]string
+		secondInputs [][2]string
+		want         string
+	}{
+		{"artifactName spelling", "PublishPipelineArtifact", [][2]string{{"artifactName", "same"}}, [][2]string{{"artifactName", "same"}}, "placeholder"},
+		{"mixed spellings", "PublishPipelineArtifact", [][2]string{{"artifact", "same"}}, [][2]string{{"artifactName", "same"}}, "placeholder"},
+		{"conflicting aliases", "PublishPipelineArtifact", [][2]string{{"artifact", "release"}, {"artifactName", "other"}}, [][2]string{{"artifact", "release"}}, "emitted"},
+		{"PublishBuildArtifacts ArtifactName", "PublishBuildArtifacts", [][2]string{{"ArtifactName", "same"}}, [][2]string{{"ArtifactName", "same"}}, "placeholder"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").withJob("test").build()
+			for i, jobInputs := range [2][][2]string{tc.firstInputs, tc.secondInputs} {
+				var inputs ir.OrderedMapBuilder[ir.Expr]
+				for _, input := range jobInputs {
+					inputs.Set(input[0], ir.StringLiteral(input[1]))
+				}
+				pathKey := "targetPath"
+				if tc.action == "PublishBuildArtifacts" {
+					pathKey = "PathtoPublish"
+				}
+				inputs.Set(pathKey, ir.StringLiteral("dist"))
+				pipeline.Jobs[i].Steps = []ir.Step{{ID: "upload", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.action, Version: "1", With: inputs.Build()}}}
+			}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.Outcomes[1].Disposition.Kind; got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSetupActionSpecVectors(t *testing.T) {
 	data, err := os.ReadFile(emitSpecPath)
 	if err != nil {
@@ -76,8 +202,10 @@ func TestSetupActionSpecVectors(t *testing.T) {
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
 		{Name: setupNodeAction, Version: "v7.1.0", SHA: "949feb2413d6458794dcd2491c4babbbce0c15c1", RunsUsing: "node24"},
 		{Name: setupPythonAction, Version: "v7.0.0", SHA: "5fda3b95a4ea91299a34e894583c3862153e4b97", RunsUsing: "node24"},
+		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9", RunsUsing: "node24"},
+		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: "9000827ccba6bdab643e8b6fd33ac0654aef8333", RunsUsing: "node24"},
 	}}
-	for _, id := range []string{"EMITV-083", "EMITV-084"} {
+	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087"} {
 		t.Run(id, func(t *testing.T) {
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {

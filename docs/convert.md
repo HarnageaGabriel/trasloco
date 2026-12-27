@@ -20,12 +20,12 @@ covered by the GitHub Actions emitter specification
 | Workflow | `name`, `on`, top-level `permissions`, workflow `env`, `jobs` |
 | Triggers | `push` and `pull_request`, including branch, tag and path include/exclude |
 | Jobs | `needs`, `name`, `runs-on` from hosted-image requirements, `timeout-minutes`, `continue-on-error`, job `env` |
-| Steps | `run`/`script` with `bash`, `pwsh`, `powershell`, `cmd`; checkout of `self`; `NodeTool@0` and `UsePythonVersion@0` with their supported literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
+| Steps | `run`/`script` with `bash`, `pwsh`, `powershell`, `cmd`; checkout of `self`; `NodeTool@0`, `UsePythonVersion@0`, current-run `DownloadPipelineArtifact@1/@2`, `PublishPipelineArtifact@1` and container `PublishBuildArtifacts@1` with supported literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
 | Variables | literal non-secret variables to `env`; secret references as `${{ secrets.NAME }}` in step `env` |
 | Conditions | `success()`, `failure()`, `always()`, `cancelled()`, `and`/`or`/`not`, `eq`/`ne`, `contains`/`startsWith`/`endsWith` over literal variables |
 
-Everything else (task/action and catalog steps other than `NodeTool@0` and
-`UsePythonVersion@0`, artifacts, cache, matrix and
+Everything else (task/action and catalog steps other than the supported setup
+and artifact tasks, cache, matrix and
 parallel strategies, containers, services, deployment jobs and environments,
 job outputs, reusable workflows, `concurrency`, variable groups, opaque
 conditions and the remaining out-of-scope features in section 1.2 of

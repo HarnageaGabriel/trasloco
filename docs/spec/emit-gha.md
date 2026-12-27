@@ -17,13 +17,13 @@ M2-A is a deliberately thin end-to-end subset. Anything outside it MUST become a
 | Workflow | `name`, `on`, explicit top-level `permissions`, workflow `env`, `jobs` |
 | Triggers | `push` and `pr` triggers: branch include/exclude, tag include/exclude, path include/exclude |
 | Jobs | explicit `needs` graph (including the stage-derived edges of section 5.4), `name`, `runs-on` from hosted-image requirements, `timeout-minutes`, `continue-on-error`, job `env` |
-| Steps | `run` with shells `bash`, `pwsh`, `powershell`, `cmd`; `checkout` of `self`; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
+| Steps | `run` with shells `bash`, `pwsh`, `powershell`, `cmd`; `checkout` of `self`; supported setup actions and same-run artifact upload/download actions with safe literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
 | Variables | literal non-secret variables to `env`; secret references as `${{ secrets.NAME }}` in step `env` only |
 | Conditions | `success()`, `failure()`, `always()`, `cancelled()`, `and`/`or`/`not`, `eq`/`ne`, `contains`/`startsWith`/`endsWith` over step-visible literal variables |
 
 ### 1.2 Out of scope (explicit disposition required)
 
-Scheduled, manual, upstream, webhook and other triggers; `pull_request_target`/`workflow_run` (never emitted, INV-09); task (`action`) steps and the catalog; artifact, cache, raw and protocol-operation steps; `run` steps carrying `operations`; checkout of another repository, checkout `path`, sparse checkout; matrix and parallel strategies; job containers and services; deployment jobs and environments; job outputs and `OutputRef`; reusable-workflow calls (`Job.uses`); `concurrency`; job-level `permissions` (except behind approval, section 5.12); variable groups; macro expansion; pipeline inputs; relational comparisons and `format`/`join`; opaque conditions. Section 5 states the disposition of each.
+Scheduled, manual, upstream, webhook and other triggers; `pull_request_target`/`workflow_run` (never emitted, INV-09); unsupported task (`action`) steps; artifact/cache/raw/protocol-operation step kinds; `run` steps carrying `operations`; checkout of another repository, checkout `path`, sparse checkout; matrix and parallel strategies; job containers and services; deployment jobs and environments; job outputs and `OutputRef`; reusable-workflow calls (`Job.uses`); `concurrency`; job-level `permissions` (except behind approval, section 5.12); variable groups; macro expansion; pipeline inputs; relational comparisons and `format`/`join`; opaque conditions. Section 5 states the disposition of each.
 
 ### 1.3 Relationship to other specifications
 
@@ -208,6 +208,7 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Step` `checkout` other repository, `path` | step placeholder | needs-manual | AZ-CHK | `TRL-CONV-0003`. |
 | `Step` `action` `NodeTool@0` | `uses: actions/setup-node@<sha>` with `node-version`, `check-latest` | exact | AZ-NODE, GH-NODE | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
 | `Step` `action` `UsePythonVersion@0` | `uses: actions/setup-python@<sha>` with `python-version`, `allow-prereleases`, `architecture` | exact | AZ-PY, GH-PY | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
+| `Step` `action` artifact tasks | `actions/upload-artifact` / `actions/download-artifact` | approximated | AZ-ART, GH-ART | Only safe literals: pipeline/container upload location, current download source, relative path, and no in-artifact filter. `PublishBuildArtifacts` defaults its name to `drop`; `PublishPipelineArtifact` needs `artifact`; duplicate upload names and unsupported/default paths are placeholders. |
 | `Step` `action` (other) | step placeholder | needs-manual | n/a | `TRL-CAT-0001`; the catalog is M2-C. |
 | `Step` `artifactPublish`, `artifactRestore`, `cache`, `raw`, protocol operations | step placeholder | needs-manual | n/a | `TRL-CONV-0003`. |
 | `Step.if` | `if:` | exact or approximated | GH-EX, AZ-COND | Section 5.10. |
@@ -1396,6 +1397,9 @@ jobs:
 | EMITV-050 | `enabled: false` | `if: ${{ false }}` | none | GH-EX |
 | EMITV-083 | `NodeTool@0`: literal version with `checkLatest`; unsupported mirror | pinned setup-node with input; second step placeholder | `TRL-CONV-0003` | AZ-NODE, GH-NODE |
 | EMITV-084 | `UsePythonVersion@0`: literal version with supported options; macro version | pinned setup-python with inputs; second step placeholder | `TRL-CONV-0003` | AZ-PY, GH-PY |
+| EMITV-085 | `PublishPipelineArtifact@1`: literal relative path; macro path | pinned upload-artifact with error-on-empty; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
+| EMITV-086 | `PublishBuildArtifacts@1`: Container; FilePath location | pinned upload-artifact with `drop` default; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
+| EMITV-087 | `DownloadPipelineArtifact@1/@2`: non-default pattern; specific source | both steps placeholders | `TRL-CONV-0003` | AZ-ART, GH-ART |
 
 #### EMITV-036
 
@@ -1858,6 +1862,94 @@ steps:
   - task: UsePythonVersion@0
     inputs:
       versionSpec: $(MY_SECRET)
+```
+
+#### EMITV-085
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: dist
+      artifact: release
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: $(Pipeline.Workspace)
+      artifact: release
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-086
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: PublishBuildArtifacts@1
+    inputs:
+      PathtoPublish: dist
+  - task: PublishBuildArtifacts@1
+    inputs:
+      PathtoPublish: dist
+      publishLocation: FilePath
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: drop
+          path: dist
+          if-no-files-found: error
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-087
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: DownloadPipelineArtifact@2
+    inputs:
+      source: current
+      artifact: release
+      path: downloaded
+      patterns: '**/*.zip'
+  - task: DownloadPipelineArtifact@1
+    inputs:
+      buildType: specific
+      artifactName: release
+      targetPath: downloaded
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - placeholder: TRL-CONV-0003
+      - placeholder: TRL-CONV-0003
 ```
 
 ```yaml gha fragment

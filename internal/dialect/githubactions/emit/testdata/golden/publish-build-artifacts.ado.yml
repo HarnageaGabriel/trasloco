@@ -1,0 +1,15 @@
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: PublishBuildArtifacts@1
+    displayName: Publish build artifact
+    inputs:
+      PathtoPublish: dist
+      ArtifactName: release
+  - task: PublishBuildArtifacts@1
+    displayName: Publish build artifact fallback
+    inputs:
+      PathtoPublish: dist
+      ArtifactName: release
+      publishLocation: FilePath

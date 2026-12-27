@@ -1,6 +1,7 @@
 package mapping
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
@@ -10,8 +11,10 @@ import (
 )
 
 const (
-	setupNodeAction   = "actions/setup-node"
-	setupPythonAction = "actions/setup-python"
+	setupNodeAction        = "actions/setup-node"
+	setupPythonAction      = "actions/setup-python"
+	uploadArtifactAction   = "actions/upload-artifact"
+	downloadArtifactAction = "actions/download-artifact"
 )
 
 // mapSetupAction recognizes the two Azure version setup tasks whose supported
@@ -19,6 +22,9 @@ const (
 // deliberately remains a placeholder: dropping it could change downloads or
 // the selected runtime.
 func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
+	if outcome, fragment, recognized := m.mapArtifactAction(job, step, id); recognized {
+		return outcome, fragment
+	}
 	action := step.Action
 	target, versionKey, supported := "", "", map[string]string(nil)
 	switch {
@@ -109,12 +115,193 @@ func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcom
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}}, fragment
 }
 
+// mapArtifactAction maps only the artifact shapes that GitHub can perform in
+// the same workflow run. Azure locations, cross-run downloads and dynamic
+// paths remain placeholders rather than changing where data is stored.
+func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment, bool) {
+	action := step.Action
+	if !strings.EqualFold(action.Provider, "azure-pipelines") {
+		return Outcome{}, nil, false
+	}
+	upload, download := false, false
+	switch {
+	case strings.EqualFold(action.Name, "PublishPipelineArtifact") && action.Version == "1":
+		upload = true
+	case strings.EqualFold(action.Name, "PublishBuildArtifacts") && action.Version == "1":
+		upload = true
+	case strings.EqualFold(action.Name, "DownloadPipelineArtifact") && (action.Version == "1" || action.Version == "2"):
+		download = true
+	default:
+		return Outcome{}, nil, false
+	}
+	var findings []diag.Diagnostic
+	finding := func(code string, params map[string]any) {
+		opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id})}
+		if step.Origin != nil {
+			opts = append(opts, diag.WithSource(step.Origin.Source))
+		}
+		if params != nil {
+			opts = append(opts, diag.WithParams(params))
+		}
+		findings = append(findings, diag.MustNew(code, opts...))
+	}
+	placeholder := func() (Outcome, *StepFragment, bool) {
+		if len(findings) == 0 {
+			finding(manualConversionCode, nil)
+		}
+		return placeholderOutcome(id, findings), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step)}, true
+	}
+	value := func(keys ...string) (ir.Expr, bool) {
+		for _, key := range keys {
+			if v, ok := action.With.Get(key); ok {
+				return v, true
+			}
+		}
+		return ir.Expr{}, false
+	}
+	literal := func(keys ...string) (string, bool) {
+		return setupLiteralAliases(action.With, keys...)
+	}
+	if strings.Contains(step.Name, "${{") {
+		finding(expressionDelimiterCode, map[string]any{"field": "name"})
+	}
+	allowed := map[string]bool{}
+	if upload {
+		if strings.EqualFold(action.Name, "PublishPipelineArtifact") {
+			allowed["path"], allowed["targetPath"] = true, true
+			allowed["artifact"], allowed["artifactName"] = true, true
+			allowed["publishLocation"], allowed["artifactType"] = true, true
+			if _, present := value("publishLocation", "artifactType", "ArtifactType"); present {
+				location, ok := literal("publishLocation", "artifactType", "ArtifactType")
+				if !ok || !strings.EqualFold(strings.TrimSpace(location), "pipeline") {
+					finding(manualConversionCode, map[string]any{"input": "publishLocation"})
+				}
+			}
+		} else {
+			allowed["PathtoPublish"], allowed["ArtifactName"] = true, true
+			allowed["publishLocation"], allowed["ArtifactType"] = true, true
+			if _, present := value("publishLocation", "ArtifactType"); present {
+				location, ok := literal("publishLocation", "ArtifactType")
+				if !ok || !strings.EqualFold(strings.TrimSpace(location), "Container") {
+					finding(manualConversionCode, map[string]any{"input": "publishLocation"})
+				}
+			}
+		}
+	} else {
+		for _, key := range []string{"source", "buildType", "artifact", "artifactName", "path", "targetPath", "downloadPath", "patterns", "itemPattern"} {
+			allowed[key] = true
+		}
+		if _, present := value("source", "buildType"); present {
+			source, ok := literal("source", "buildType")
+			if !ok || !strings.EqualFold(strings.TrimSpace(source), "current") {
+				finding(manualConversionCode, map[string]any{"input": "source"})
+			}
+		}
+	}
+	for input := range action.With.All() {
+		if !allowed[input] {
+			finding(manualConversionCode, map[string]any{"input": input})
+		}
+	}
+	nameAliases := []string{"artifact", "artifactName"}
+	if upload && strings.EqualFold(action.Name, "PublishBuildArtifacts") {
+		nameAliases = []string{"ArtifactName"}
+	}
+	artifactName, nameOK := literal(nameAliases...)
+	if !nameOK && strings.EqualFold(action.Name, "PublishBuildArtifacts") {
+		artifactName, nameOK = "drop", true
+	}
+	pathAliases := []string{"path", "targetPath", "downloadPath"}
+	if upload && strings.EqualFold(action.Name, "PublishBuildArtifacts") {
+		pathAliases = []string{"PathtoPublish"}
+	}
+	path, pathOK := literal(pathAliases...)
+	if !nameOK || !validArtifactName(artifactName) || !pathOK || !plainRelativePath(path) {
+		finding(manualConversionCode, nil)
+	}
+	if download {
+		if filter, present := value("patterns", "itemPattern"); present {
+			pattern, ok := setupLiteral(filter)
+			if !ok || pattern != "**" {
+				finding(manualConversionCode, map[string]any{"input": "patterns"})
+			}
+		}
+	}
+	if len(findings) > 0 {
+		return placeholder()
+	}
+	targetAction := uploadArtifactAction
+	if download {
+		targetAction = downloadArtifactAction
+	}
+	entry, ok := lockedAction(m.lock, targetAction)
+	if !ok {
+		finding(actionMissingCode, map[string]any{"action": targetAction})
+		return placeholder()
+	}
+	if !catalog.RuntimeAllowed(entry.RunsUsing) {
+		finding(actionRuntimeCode, map[string]any{"action": entry.Name, "runtime": entry.RunsUsing})
+		return placeholder()
+	}
+	with := []Entry{{Node: id, Key: "name", Value: model.String(artifactName)}, {Node: id, Key: "path", Value: model.String(path)}}
+	fidelity := step.Fidelity
+	if !validFidelity(fidelity) {
+		fidelity = diag.FidelityExact
+	}
+	if upload {
+		finding(approximationCode, map[string]any{"difference": "GitHub upload-artifact file-matching and retention behavior differs from Azure artifacts"})
+		fidelity = diag.FidelityApproximated
+		with = append(with, Entry{Node: id, Key: "if-no-files-found", Value: model.String("error")})
+	}
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Uses: entry.Name + "@" + entry.SHA}, UsesComment: entry.Version, With: with}
+	if step.Name != step.ID {
+		fragment.Step.Name = step.Name
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}, Diagnostics: findings}, fragment, true
+}
+
+func validArtifactName(name string) bool {
+	return name != "" && !strings.ContainsAny(name, ":<>|*?\r\n\\/")
+}
+
+func plainRelativePath(path string) bool {
+	if path == "" || strings.Contains(path, "$") || strings.HasPrefix(path, "~") || strings.HasPrefix(path, "/") || strings.HasPrefix(path, "\\") || strings.Contains(path, "\\") || filepath.IsAbs(path) {
+		return false
+	}
+	if len(path) >= 2 && path[1] == ':' {
+		return false
+	}
+	for _, segment := range strings.Split(path, "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
+}
+
 func setupLiteral(expr ir.Expr) (string, bool) {
 	if expr.Kind != ir.ExprLiteral || expr.Literal == nil || expr.Literal.Type != ir.LiteralString {
 		return "", false
 	}
 	text := expr.Literal.String
 	return text, !strings.Contains(text, "${{") && !strings.Contains(text, "$(") && !strings.Contains(text, "$[")
+}
+
+func setupLiteralAliases(inputs ir.OrderedMap[ir.Expr], keys ...string) (string, bool) {
+	var text string
+	present := false
+	for _, key := range keys {
+		value, ok := inputs.Get(key)
+		if !ok {
+			continue
+		}
+		literal, valid := setupLiteral(value)
+		if !valid || present && literal != text {
+			return "", false
+		}
+		text, present = literal, true
+	}
+	return text, present
 }
 
 func setupVersion(expr ir.Expr) bool {
