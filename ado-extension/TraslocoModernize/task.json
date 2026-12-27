@@ -9,10 +9,10 @@
   "runsOn": ["Agent"],
   "inputs": [
     {"name": "path", "label": "Path", "type": "string", "defaultValue": ".", "required": true},
-    {"name": "format", "label": "Format", "type": "pickList", "options": {"text": "text", "json": "json", "sarif": "sarif"}, "defaultValue": "text", "required": true},
+    {"name": "format", "label": "Format", "type": "pickList", "options": {"text": "text", "sarif": "sarif"}, "defaultValue": "text", "required": true},
     {"name": "fail-on-findings", "label": "Fail on findings", "type": "boolean", "defaultValue": "true", "required": true},
     {"name": "strict", "label": "Strict parsing", "type": "boolean", "defaultValue": "true", "required": true},
-    {"name": "version", "label": "trasloco version", "type": "string", "defaultValue": "", "required": false}
+    {"name": "version", "label": "trasloco version", "type": "string", "required": true, "helpMarkDown": "Required exact release tag: vMAJOR.MINOR.PATCH."}
   ],
   "execution": {"Node20": {"target": "index.js"}}
 }
