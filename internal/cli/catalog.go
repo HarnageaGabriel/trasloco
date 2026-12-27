@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 
 	"github.com/spf13/cobra"
 
@@ -25,18 +26,33 @@ func newCatalogLintCmd(a *app) *cobra.Command {
 }
 
 func runCatalogLint(ctx context.Context, a *app) error {
+	return runCatalogLintFS(ctx, a, catalogdata.FS)
+}
+
+func runCatalogLintFS(ctx context.Context, a *app, fsys fs.FS) error {
 	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
-	_, err := catalog.Load(ctx, catalogdata.FS, collector)
+	_, err := catalog.LoadRequired(ctx, fsys, collector)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
-		for _, finding := range collector.List() {
-			file := "catalog"
-			if finding.Source != nil && finding.Source.File != "" {
-				file = finding.Source.File
+		if a.output == OutputJSON || a.output == OutputJSONL {
+			data, marshalErr := json.Marshal(struct {
+				Valid       bool              `json:"valid"`
+				Diagnostics []diag.Diagnostic `json:"diagnostics"`
+			}{Diagnostics: collector.List()})
+			if marshalErr != nil {
+				return marshalErr
 			}
-			_, _ = fmt.Fprintf(a.io.Err, "%s: %s: %s: %s\n", finding.Severity, file, finding.Code, finding.Message)
+			_, _ = fmt.Fprintf(a.io.Out, "%s\n", data)
+		} else {
+			for _, finding := range collector.List() {
+				file := "catalog"
+				if finding.Source != nil && finding.Source.File != "" {
+					file = finding.Source.File
+				}
+				_, _ = fmt.Fprintf(a.io.Err, "%s: %s: %s: %s\n", finding.Severity, file, finding.Code, finding.Message)
+			}
 		}
 		return WithExitCode(ExitError, errors.New("catalog validation failed"))
 	}

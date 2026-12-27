@@ -1,0 +1,95 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io/fs"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
+	"github.com/HarnageaGabriel/trasloco/internal/diag"
+)
+
+func TestCatalogLintInvalidFixtures(t *testing.T) {
+	tests := map[string]func(fstest.MapFS){
+		"missing file": func(fsys fstest.MapFS) { delete(fsys, "azure-pipelines/tasks.generated.yaml") },
+		"duplicate entry": func(fsys fstest.MapFS) {
+			data := string(fsys["azure-pipelines/modernize.yaml"].Data)
+			start := strings.Index(data, "  - task:")
+			if start < 0 {
+				t.Fatal("modernization fixture has no two entries")
+			}
+			rest := data[start+len("  - task:"):]
+			end := strings.Index(rest, "\n  - task:")
+			if end < 0 {
+				t.Fatal("modernization fixture has no second entry")
+			}
+			end += start + len("  - task:")
+			entry := data[start:end]
+			fsys["azure-pipelines/modernize.yaml"] = &fstest.MapFile{Data: []byte(data + entry)}
+		},
+		"invalid program": func(fsys fstest.MapFS) {
+			data := string(fsys["azure-pipelines/modernize.yaml"].Data)
+			data = strings.Replace(data, "program: ", "program: \"rename kind mode\" # ", 1)
+			fsys["azure-pipelines/modernize.yaml"] = &fstest.MapFile{Data: []byte(data)}
+		},
+	}
+	for name, mutate := range tests {
+		for _, format := range []string{OutputText, OutputJSON} {
+			t.Run(name+"/"+format, func(t *testing.T) {
+				fsys := catalogLintFixture(t)
+				mutate(fsys)
+				var out, errOut bytes.Buffer
+				a := &app{io: IO{Out: &out, Err: &errOut}, output: format}
+				err := runCatalogLintFS(context.Background(), a, fsys)
+				if got := CodeFor(err); got != ExitError {
+					t.Fatalf("exit code = %d, want %d", got, ExitError)
+				}
+				if format == OutputJSON {
+					var report struct {
+						Valid       bool              `json:"valid"`
+						Diagnostics []diag.Diagnostic `json:"diagnostics"`
+					}
+					if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+						t.Fatalf("invalid JSON output: %v\n%s", err, out.String())
+					}
+					if report.Valid || !hasCatalogDiagnostic(report.Diagnostics) {
+						t.Fatalf("unexpected JSON report: %s", out.String())
+					}
+				} else if !strings.Contains(errOut.String(), "TRL-CAT-0005") {
+					t.Fatalf("text output lacks TRL-CAT-0005: %s", errOut.String())
+				}
+			})
+		}
+	}
+}
+
+func catalogLintFixture(t *testing.T) fstest.MapFS {
+	t.Helper()
+	fsys := fstest.MapFS{}
+	for _, name := range []string{
+		"azure-pipelines/tasks.generated.yaml",
+		"azure-pipelines/tasks.retirement.yaml",
+		"azure-pipelines/modernize.yaml",
+		"github-actions/actions.lock.yaml",
+	} {
+		data, err := fs.ReadFile(catalogdata.FS, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fsys[name] = &fstest.MapFile{Data: data}
+	}
+	return fsys
+}
+
+func hasCatalogDiagnostic(diagnostics []diag.Diagnostic) bool {
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Code == "TRL-CAT-0005" {
+			return true
+		}
+	}
+	return false
+}
