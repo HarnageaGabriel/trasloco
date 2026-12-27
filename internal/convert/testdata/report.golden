@@ -44,7 +44,7 @@
           "message": "Implicit source semantics made explicit",
           "source": null,
           "resource": null,
-          "remediation": "None (e.g. implicit success gate, implicit checkout).",
+          "remediation": "No action is required; this code records that an Azure default, such as checkout or a success gate, was made explicit in the generated workflow.",
           "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0004.md"
         },
         {
@@ -55,7 +55,7 @@
           "message": "Construct converted with approximation",
           "source": null,
           "resource": null,
-          "remediation": "Review the semantic difference described in `params.difference`.",
+          "remediation": "When Azure and GitHub execute a construct differently, compare `params.difference` and adjust the workflow before enabling it.",
           "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0001.md"
         },
         {
@@ -66,7 +66,7 @@
           "message": "Construct requires manual conversion",
           "source": null,
           "resource": null,
-          "remediation": "Complete the manual task listed in the report.",
+          "remediation": "When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.",
           "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0003.md"
         },
         {
@@ -77,7 +77,7 @@
           "message": "Construct requires manual conversion",
           "source": null,
           "resource": null,
-          "remediation": "Complete the manual task listed in the report.",
+          "remediation": "When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.",
           "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0003.md"
         },
         {
@@ -92,7 +92,7 @@
             "key": "concurrency",
             "name": "concurrency"
           },
-          "remediation": "Emitted as an explicitly failing step; implement manually.",
+          "remediation": "When the target has no equivalent for the construct, replace the failing placeholder with the required GitHub Actions steps before enabling the workflow.",
           "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0002.md"
         }
       ]
@@ -126,7 +126,7 @@
           "message": "Construct requires manual conversion",
           "source": null,
           "resource": null,
-          "remediation": "Complete the manual task listed in the report.",
+          "remediation": "When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.",
           "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0003.md"
         }
       ]

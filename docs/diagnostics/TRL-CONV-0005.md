@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Add the trigger manually or accept loss.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0005", "severity": "warning", "params": {}}
-```
+When an Azure upstream, webhook, or other trigger has no GitHub equivalent, add the intended GitHub event manually and verify it before relying on the workflow; schedule and manual triggers use TRL-CONV-0003.

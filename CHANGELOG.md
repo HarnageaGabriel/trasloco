@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Diagnostic pages for the CONV codes now include actionable remediation and concrete conversion examples (#75).
+
 ### Added
 
 - A build-only Azure DevOps VSIX task wrapping `trasloco modernize`; it is not

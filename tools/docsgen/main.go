@@ -67,7 +67,15 @@ func page(entry diag.Entry) string {
 	if entry.ReplacedBy != nil && *entry.ReplacedBy != "" {
 		fmt.Fprintf(&b, "- Replaced by: [%s](%s.md)\n", *entry.ReplacedBy, *entry.ReplacedBy)
 	}
-	fmt.Fprintf(&b, "\n## Remediation\n\n%s\n\n## Example\n\n```json\n%s\n```\n", entry.Remediation, example(entry))
+	b.WriteString("\n## Remediation\n\n")
+	b.WriteString(entry.Remediation)
+	if entry.Example != nil {
+		b.WriteString("\n\n## Example\n\n")
+		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\nGitHub Actions output:\n\n```yaml\n%s\n```\n\nDiagnostic output:\n\n```json\n%s\n```\n", entry.Example.ADO, entry.Example.GitHub, entry.Example.Output)
+	} else if !entry.OmitExample {
+		b.WriteString("\n\n## Example\n\n")
+		fmt.Fprintf(&b, "```json\n%s\n```\n", example(entry))
+	}
 	if len(entry.History) > 0 {
 		b.WriteString("\n## History\n\n")
 		for _, h := range entry.History {

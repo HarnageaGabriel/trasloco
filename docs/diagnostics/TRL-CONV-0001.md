@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Review the semantic difference described in `params.difference`.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0001", "severity": "warning", "params": {}}
-```
+When Azure and GitHub execute a construct differently, compare `params.difference` and adjust the workflow before enabling it.
