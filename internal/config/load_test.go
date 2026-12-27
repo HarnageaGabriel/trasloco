@@ -2,12 +2,15 @@ package config
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/spf13/pflag"
+
+	"github.com/HarnageaGabriel/trasloco/internal/yamlx"
 )
 
 func TestLoadPrecedence(t *testing.T) {
@@ -91,5 +94,19 @@ func TestExplicitMissingFile(t *testing.T) {
 	_, err := Load(Options{Path: filepath.Join(t.TempDir(), "missing.yaml"), Environ: func() []string { return nil }})
 	if err == nil {
 		t.Fatal("Load() unexpectedly succeeded")
+	}
+}
+
+func TestLoadRejectsOversizedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "oversized.yaml")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, yamlx.DefaultSizeLimit+1); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Load(Options{Path: path, Environ: func() []string { return nil }})
+	if err == nil || !strings.Contains(err.Error(), "size limit") {
+		t.Fatalf("Load() error = %v, want size limit error", err)
 	}
 }
