@@ -304,7 +304,7 @@ func styleScalar(node *goyaml.Node, parentKey string) {
 	if node.Tag != "!!str" {
 		return
 	}
-	if parentKey == "run" && strings.Contains(node.Value, "\n") {
+	if (parentKey == "run" || parentKey == "restore-keys") && strings.Contains(node.Value, "\n") {
 		node.Style = runBlockStyle(node.Value)
 		return
 	}

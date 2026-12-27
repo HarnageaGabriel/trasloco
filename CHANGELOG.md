@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco convert` maps a conservative literal and file-pattern subset of
+  Azure Pipelines `Cache@2` to pinned `actions/cache`; unsupported inputs and
+  unsafe key/path values remain explicit placeholders.
+
 - `trasloco convert` maps literal SDK `UseDotNet@2` tasks to pinned
   `actions/setup-dotnet` and a conservative literal subset of `DotNetCoreCLI@2`
   to `dotnet` run steps; unsupported task defaults and inputs remain explicit

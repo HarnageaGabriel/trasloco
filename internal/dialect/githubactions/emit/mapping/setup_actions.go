@@ -14,6 +14,7 @@ const (
 	setupNodeAction        = "actions/setup-node"
 	setupPythonAction      = "actions/setup-python"
 	setupDotnetAction      = "actions/setup-dotnet"
+	cacheAction            = "actions/cache"
 	uploadArtifactAction   = "actions/upload-artifact"
 	downloadArtifactAction = "actions/download-artifact"
 )
@@ -23,6 +24,9 @@ const (
 // deliberately remains a placeholder: dropping it could change downloads or
 // the selected runtime.
 func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
+	if outcome, fragment, recognized := m.mapCacheAction(job, step, id); recognized {
+		return outcome, fragment
+	}
 	if outcome, fragment, recognized := m.mapArtifactAction(job, step, id); recognized {
 		return outcome, fragment
 	}
@@ -117,6 +121,182 @@ func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcom
 		fragment.Step.Name = step.Name
 	}
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}}, fragment
+}
+
+func (m stepsMapper) mapCacheAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment, bool) {
+	action := step.Action
+	if !strings.EqualFold(action.Provider, "azure-pipelines") || !strings.EqualFold(action.Name, "Cache") || action.Version != "2" {
+		return Outcome{}, nil, false
+	}
+	var findings []diag.Diagnostic
+	finding := func(code string, params map[string]any) {
+		opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id})}
+		if step.Origin != nil {
+			opts = append(opts, diag.WithSource(step.Origin.Source))
+		}
+		if params != nil {
+			opts = append(opts, diag.WithParams(params))
+		}
+		findings = append(findings, diag.MustNew(code, opts...))
+	}
+	placeholder := func() (Outcome, *StepFragment, bool) {
+		if len(findings) == 0 {
+			finding(manualConversionCode, nil)
+		}
+		return placeholderOutcome(id, findings), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step)}, true
+	}
+	for input := range action.With.All() {
+		if input != "key" && input != "path" && input != "restoreKeys" {
+			finding(manualConversionCode, map[string]any{"input": input})
+		}
+	}
+	key, keyOK := cacheInput(action.With, "key")
+	path, pathOK := cacheInput(action.With, "path")
+	if !keyOK || !pathOK {
+		finding(manualConversionCode, nil)
+	}
+	keyText, keyValid := cacheKey(key, true)
+	if !keyValid {
+		finding(manualConversionCode, map[string]any{"input": "key"})
+	}
+	if !cachePath(path) {
+		finding(manualConversionCode, map[string]any{"input": "path"})
+	}
+	restoreText := ""
+	if restore, present := action.With.Get("restoreKeys"); present {
+		text, ok := cacheLiteral(restore)
+		if !ok {
+			finding(manualConversionCode, map[string]any{"input": "restoreKeys"})
+		} else {
+			lines := strings.Split(text, "\n")
+			if len(lines) > 1 && lines[len(lines)-1] == "" {
+				lines = lines[:len(lines)-1]
+			}
+			converted := make([]string, len(lines))
+			for i, line := range lines {
+				converted[i], ok = cacheKey(line, false)
+				if !ok {
+					finding(manualConversionCode, map[string]any{"input": "restoreKeys"})
+					break
+				}
+			}
+			if len(findings) == 0 {
+				restoreText = strings.Join(converted, "\n")
+			}
+		}
+	}
+	if len(findings) > 0 {
+		return placeholder()
+	}
+	entry, ok := lockedAction(m.lock, cacheAction)
+	if !ok {
+		finding(actionMissingCode, map[string]any{"action": cacheAction})
+		return placeholder()
+	}
+	if !catalog.RuntimeAllowed(entry.RunsUsing) {
+		finding(actionRuntimeCode, map[string]any{"action": entry.Name, "runtime": entry.RunsUsing})
+		return placeholder()
+	}
+	with := []Entry{{Node: id, Key: "key", Value: model.String(keyText)}, {Node: id, Key: "path", Value: model.String(path)}}
+	if restoreText != "" {
+		with = append(with, Entry{Node: id, Key: "restore-keys", Value: model.String(restoreText)})
+	}
+	finding(approximationCode, map[string]any{"difference": "GitHub cache scope and restore behavior differ from Azure Pipelines"})
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Uses: entry.Name + "@" + entry.SHA}, UsesComment: entry.Version, With: with}
+	if step.Name != step.ID {
+		fragment.Step.Name = step.Name
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityApproximated}, Diagnostics: findings}, fragment, true
+}
+
+func cacheInput(inputs ir.OrderedMap[ir.Expr], key string) (string, bool) {
+	expr, ok := inputs.Get(key)
+	if !ok {
+		return "", false
+	}
+	return cacheLiteral(expr)
+}
+
+func cacheLiteral(expr ir.Expr) (string, bool) {
+	if expr.Kind != ir.ExprLiteral || expr.Literal == nil || expr.Literal.Type != ir.LiteralString {
+		return "", false
+	}
+	return expr.Literal.String, true
+}
+
+func cacheSafe(value string, pattern bool) bool {
+	if value == "" || strings.HasPrefix(value, "..") || strings.HasPrefix(value, "!") || strings.ContainsAny(value, "$'\"{}\r\n") {
+		return false
+	}
+	safe := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-."
+	if pattern {
+		safe += "/*"
+	}
+	return strings.Trim(value, safe) == ""
+}
+
+func cacheKey(value string, patterns bool) (string, bool) {
+	parts := strings.Split(value, "|")
+	out := make([]string, 0, len(parts))
+	for _, raw := range parts {
+		segment := strings.TrimSpace(raw)
+		if segment == "" {
+			if !patterns && len(out) > 0 && strings.TrimSpace(raw) == "" {
+				return strings.Join(out, "-") + "-", true
+			}
+			return "", false
+		}
+		quoted := strings.HasPrefix(segment, "\"") || strings.HasSuffix(segment, "\"")
+		if quoted {
+			if len(segment) < 2 || !strings.HasPrefix(segment, "\"") || !strings.HasSuffix(segment, "\"") {
+				return "", false
+			}
+			segment = segment[1 : len(segment)-1]
+			if segment == "" {
+				return "", false
+			}
+		}
+		if segment == "$(Agent.OS)" {
+			out = append(out, "${{ runner.os }}")
+			continue
+		}
+		if quoted {
+			if !cacheSafe(segment, false) {
+				return "", false
+			}
+			out = append(out, segment)
+			continue
+		}
+		if !quoted && !strings.ContainsAny(segment, "/.*") {
+			if !cacheSafe(segment, false) {
+				return "", false
+			}
+			out = append(out, segment)
+			continue
+		}
+		if !patterns {
+			return "", false
+		}
+		patternsList := strings.Split(segment, ",")
+		for i := range patternsList {
+			patternsList[i] = strings.TrimSpace(patternsList[i])
+			// A leading "!" excludes files, in Azure and in hashFiles alike; the
+			// first pattern must include something.
+			glob := patternsList[i]
+			if i > 0 {
+				glob = strings.TrimPrefix(glob, "!")
+			}
+			if !cacheSafe(glob, true) {
+				return "", false
+			}
+		}
+		out = append(out, "${{ hashFiles('"+strings.Join(patternsList, "', '")+"') }}")
+	}
+	return strings.Join(out, "-"), len(out) > 0
+}
+
+func cachePath(value string) bool {
+	return value != "" && !strings.HasPrefix(value, "$(Pipeline.Workspace)/") && plainRelativePath(value) && cacheSafe(value, true)
 }
 
 // mapDotnetAction maps the small subset whose Azure task defaults and command
