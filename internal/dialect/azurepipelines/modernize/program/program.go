@@ -218,6 +218,9 @@ func (p *parser) operation() Operation {
 		} else {
 			op.If = p.condition()
 		}
+		if p.take(" unless ") {
+			op.Unless = p.condition()
+		}
 		return op
 	}
 	op.Input = p.ident()

@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `modernize` now fails closed for legacy Xcode destinations and temporary
+  Apple-certificate passwords, preserves optional PublishSymbols defaults, and
+  reports Packer string defaults correctly (#76).
 - `modernize` now preserves legacy .NET restore arguments, rejects unsupported
   legacy commands, and retains Gradle's old Sonar plugin default (#76).
 
