@@ -10,7 +10,7 @@
 
 ## Remediation
 
-Pass a value for `params.parameter` that matches its declared type and, when the template defines allowed values, is one of those values, then rerun the conversion.
+Change the value passed for `params.parameter`, or its declared default, so that it matches the declared type and, when the template defines allowed values, is one of those values, then rerun the conversion.
 
 ## Example
 
@@ -47,7 +47,7 @@ Diagnostic output:
     "endOffset": 52
   },
   "resource": null,
-  "remediation": "Pass a value for `params.parameter` that matches its declared type and, when the template defines allowed values, is one of those values, then rerun the conversion.",
+  "remediation": "Change the value passed for `params.parameter`, or its declared default, so that it matches the declared type and, when the template defines allowed values, is one of those values, then rerun the conversion.",
   "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-TPL-0005.md",
   "params": {
     "parameter": "n",
