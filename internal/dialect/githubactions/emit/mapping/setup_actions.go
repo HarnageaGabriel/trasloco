@@ -33,6 +33,9 @@ func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcom
 	if outcome, fragment, recognized := m.mapDotnetAction(job, step, id); recognized {
 		return outcome, fragment
 	}
+	if outcome, fragment, recognized := m.mapNuGetAction(job, step, id); recognized {
+		return outcome, fragment
+	}
 	action := step.Action
 	target, versionKey, supported := "", "", map[string]string(nil)
 	switch {
@@ -466,6 +469,187 @@ func safeDotnetArguments(arguments string) bool {
 
 func safeDotnetArgumentValue(value string) bool {
 	return shellSafePath(value)
+}
+
+// mapNuGetAction maps the restore command of NuGetCommand@2 to a nuget restore
+// run step on GitHub-hosted Windows runners, whose images preinstall NuGet.exe.
+// Only literal, shell-safe paths and the default or literal nuget.config feed
+// selection are supported; other runners, pack, push, custom, internal and
+// external feeds, service connections and dynamic values stay placeholders.
+func (m stepsMapper) mapNuGetAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment, bool) {
+	action := step.Action
+	if !strings.EqualFold(action.Provider, "azure-pipelines") || !strings.EqualFold(action.Name, "NuGetCommand") || action.Version != "2" {
+		return Outcome{}, nil, false
+	}
+	var findings []diag.Diagnostic
+	finding := func(code string, params map[string]any) {
+		opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id})}
+		if step.Origin != nil {
+			opts = append(opts, diag.WithSource(step.Origin.Source))
+		}
+		if params != nil {
+			opts = append(opts, diag.WithParams(params))
+		}
+		findings = append(findings, diag.MustNew(code, opts...))
+	}
+	placeholder := func() (Outcome, *StepFragment, bool) {
+		if len(findings) == 0 {
+			finding(manualConversionCode, nil)
+		}
+		return placeholderOutcome(id, findings), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step)}, true
+	}
+	present := func(keys ...string) bool {
+		for _, key := range keys {
+			if _, ok := action.With.Get(key); ok {
+				return true
+			}
+		}
+		return false
+	}
+	if !hostedWindowsRunner(job.Runner) {
+		finding(manualConversionCode, nil)
+		return placeholder()
+	}
+	if strings.Contains(step.Name, "${{") {
+		finding(expressionDelimiterCode, map[string]any{"field": "name"})
+	}
+	allowed := map[string]bool{
+		"command": true, "solution": true, "restoreSolution": true,
+		"selectOrConfig": true, "feedsToUse": true, "includeNuGetOrg": true,
+		"nugetConfigPath": true, "noCache": true, "disableParallelProcessing": true,
+		"packagesDirectory": true, "restoreDirectory": true, "verbosityRestore": true,
+	}
+	for input := range action.With.All() {
+		if !allowed[input] {
+			finding(manualConversionCode, map[string]any{"input": input})
+		}
+	}
+	if command, ok := action.With.Get("command"); ok {
+		text, valid := setupLiteral(command)
+		if !valid || !strings.EqualFold(text, "restore") {
+			finding(manualConversionCode, map[string]any{"input": "command"})
+		}
+	}
+	feedMode := "select"
+	if present("selectOrConfig", "feedsToUse") {
+		text, ok := setupLiteralAliases(action.With, "selectOrConfig", "feedsToUse")
+		switch {
+		case !ok:
+			finding(manualConversionCode, map[string]any{"input": "selectOrConfig"})
+		case strings.EqualFold(text, "select"):
+			feedMode = "select"
+		case strings.EqualFold(text, "config"):
+			feedMode = "config"
+		default:
+			finding(manualConversionCode, map[string]any{"input": "selectOrConfig"})
+		}
+	}
+	solution, solutionOK := setupLiteralAliases(action.With, "solution", "restoreSolution")
+	if !solutionOK || !shellSafePath(solution) {
+		finding(manualConversionCode, map[string]any{"input": "solution"})
+	}
+	configPath := ""
+	if feedMode == "config" {
+		var configOK bool
+		configPath, configOK = setupLiteralAliases(action.With, "nugetConfigPath")
+		if !configOK || !shellSafePath(configPath) {
+			finding(manualConversionCode, map[string]any{"input": "nugetConfigPath"})
+		}
+		if present("includeNuGetOrg") {
+			finding(manualConversionCode, map[string]any{"input": "includeNuGetOrg"})
+		}
+	} else {
+		if present("nugetConfigPath") {
+			finding(manualConversionCode, map[string]any{"input": "nugetConfigPath"})
+		}
+		if value, ok := action.With.Get("includeNuGetOrg"); ok {
+			text, valid := setupLiteral(value)
+			if !valid || text != "true" {
+				finding(manualConversionCode, map[string]any{"input": "includeNuGetOrg"})
+			}
+		}
+	}
+	boolean := func(key string) bool {
+		value, ok := action.With.Get(key)
+		if !ok {
+			return false
+		}
+		text, valid := setupLiteral(value)
+		if !valid || (text != "true" && text != "false") {
+			finding(manualConversionCode, map[string]any{"input": key})
+			return false
+		}
+		return text == "true"
+	}
+	noCache := boolean("noCache")
+	disableParallel := boolean("disableParallelProcessing")
+	packages := ""
+	if present("packagesDirectory", "restoreDirectory") {
+		text, ok := setupLiteralAliases(action.With, "packagesDirectory", "restoreDirectory")
+		if !ok || !shellSafePath(text) {
+			finding(manualConversionCode, map[string]any{"input": "packagesDirectory"})
+		} else {
+			packages = text
+		}
+	}
+	verbosity := "detailed"
+	if value, ok := action.With.Get("verbosityRestore"); ok {
+		text, valid := setupLiteral(value)
+		switch {
+		case !valid:
+			finding(manualConversionCode, map[string]any{"input": "verbosityRestore"})
+		case strings.EqualFold(text, "detailed"):
+			verbosity = "detailed"
+		case strings.EqualFold(text, "normal"):
+			verbosity = "normal"
+		case strings.EqualFold(text, "quiet"):
+			verbosity = "quiet"
+		default:
+			finding(manualConversionCode, map[string]any{"input": "verbosityRestore"})
+		}
+	}
+	if len(findings) > 0 {
+		return placeholder()
+	}
+	parts := []string{"nuget", "restore", solution}
+	if noCache {
+		parts = append(parts, "-NoCache")
+	}
+	if packages != "" {
+		parts = append(parts, "-PackagesDirectory", packages)
+	}
+	if verbosity != "" {
+		parts = append(parts, "-Verbosity", verbosity)
+	}
+	if feedMode == "config" {
+		parts = append(parts, "-ConfigFile", configPath)
+	} else {
+		parts = append(parts, "-Source", "https://api.nuget.org/v3/index.json")
+	}
+	if disableParallel {
+		parts = append(parts, "-DisableParallelProcessing")
+	}
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Shell: "bash", Run: strings.Join(parts, " ")}}
+	if step.Name != step.ID {
+		fragment.Step.Name = step.Name
+	}
+	// shortcut: select-feed NuGet.config generation and NuGet.exe version differ, revisit when a pinned NuGet is emitted
+	finding(approximationCode, map[string]any{"difference": "NuGetCommand feed selection and NuGet.exe version differ from nuget restore"})
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityApproximated}, Diagnostics: findings}, fragment, true
+}
+
+func hostedWindowsRunner(req ir.RunnerReq) bool {
+	if req.Pool != "" && !strings.EqualFold(req.Pool, "Azure Pipelines") {
+		return false
+	}
+	if len(req.Labels) > 0 || len(req.Demands) > 0 || (req.Arch != "" && req.Arch != "x64") {
+		return false
+	}
+	rule, ok := runnerTable[strings.ToLower(req.Image)]
+	if !ok || rule.os != "windows" {
+		return false
+	}
+	return req.OS == "" || strings.EqualFold(req.OS, rule.os)
 }
 
 // mapArtifactAction maps only the artifact shapes that GitHub can perform in

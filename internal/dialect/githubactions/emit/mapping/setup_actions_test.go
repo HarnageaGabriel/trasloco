@@ -278,6 +278,132 @@ func TestDuplicateArtifactUploadsArePlaceholders(t *testing.T) {
 	}
 }
 
+func TestNuGetActions(t *testing.T) {
+	cases := []struct {
+		name   string
+		inputs [][2]string
+		want   string
+	}{
+		{"default command", [][2]string{{"solution", "src/App.sln"}}, "nuget restore src/App.sln -Verbosity detailed -Source https://api.nuget.org/v3/index.json"},
+		{"flags and aliases", [][2]string{{"command", "restore"}, {"restoreSolution", "src/App.sln"}, {"restoreDirectory", "packages"}, {"noCache", "true"}, {"disableParallelProcessing", "true"}, {"verbosityRestore", "Quiet"}}, "nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity quiet -Source https://api.nuget.org/v3/index.json -DisableParallelProcessing"},
+		{"config feed alias", [][2]string{{"command", "restore"}, {"restoreSolution", "src/App.sln"}, {"feedsToUse", "config"}, {"nugetConfigPath", "nuget.config"}}, "nuget restore src/App.sln -Verbosity detailed -ConfigFile nuget.config"},
+		{"select nuget org", [][2]string{{"command", "restore"}, {"solution", "src/App.sln"}, {"feedsToUse", "select"}, {"includeNuGetOrg", "true"}}, "nuget restore src/App.sln -Verbosity detailed -Source https://api.nuget.org/v3/index.json"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "windows-2022", OS: "windows"}
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			for _, input := range tc.inputs {
+				inputs.Set(input[0], ir.StringLiteral(input[1]))
+			}
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "nuget", Name: "nuget", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "NuGetCommand", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if out.Outcomes[0].Disposition.Kind != "emitted" || out.Outcomes[0].Disposition.Fidelity != diag.FidelityApproximated || step.Step.Shell != "bash" || step.Step.Run != tc.want {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+		})
+	}
+}
+
+func TestNuGetActionRejectsUnsafeOrUnsupported(t *testing.T) {
+	cases := []struct {
+		name   string
+		inputs [][2]string
+	}{
+		{"pack", [][2]string{{"command", "pack"}, {"solution", "src/App.sln"}}},
+		{"custom", [][2]string{{"command", "custom"}, {"solution", "src/App.sln"}}},
+		{"dynamic command", [][2]string{{"command", "$(CMD)"}, {"solution", "src/App.sln"}}},
+		{"missing solution", nil},
+		{"glob solution", [][2]string{{"solution", "**/*.sln"}}},
+		{"injected solution", [][2]string{{"solution", "src/a.sln;id"}}},
+		{"macro solution", [][2]string{{"solution", "$(Build.SourcesDirectory)/App.sln"}}},
+		{"conflicting solutions", [][2]string{{"solution", "src/a.sln"}, {"restoreSolution", "src/b.sln"}}},
+		{"internal feed", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "select"}, {"vstsFeed", "Contoso/Feed"}}},
+		{"external feed", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "select"}, {"externalFeedCredentials", "conn"}}},
+		{"config missing path", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "config"}}},
+		{"config external endpoints", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "config"}, {"nugetConfigPath", "nuget.config"}, {"externalEndpoints", "conn"}}},
+		{"config include nuget org", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "config"}, {"nugetConfigPath", "nuget.config"}, {"includeNuGetOrg", "true"}}},
+		{"config absolute path", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "config"}, {"nugetConfigPath", "/etc/nuget.config"}}},
+		{"select with config path", [][2]string{{"solution", "src/App.sln"}, {"feedsToUse", "select"}, {"nugetConfigPath", "nuget.config"}}},
+		{"include nuget org off", [][2]string{{"solution", "src/App.sln"}, {"includeNuGetOrg", "false"}}},
+		{"dynamic include nuget org", [][2]string{{"solution", "src/App.sln"}, {"includeNuGetOrg", "$(FLAG)"}}},
+		{"invalid no cache", [][2]string{{"solution", "src/App.sln"}, {"noCache", "yes"}}},
+		{"dynamic parallel", [][2]string{{"solution", "src/App.sln"}, {"disableParallelProcessing", "$(P)"}}},
+		{"unknown verbosity", [][2]string{{"solution", "src/App.sln"}, {"verbosityRestore", "Diagnostic"}}},
+		{"absolute packages dir", [][2]string{{"solution", "src/App.sln"}, {"packagesDirectory", "/tmp/packages"}}},
+		{"injected packages dir", [][2]string{{"solution", "src/App.sln"}, {"restoreDirectory", "packages;id"}}},
+		{"unsupported pack input", [][2]string{{"solution", "src/App.sln"}, {"packagesToPack", "**/*.nuspec"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "windows-2022", OS: "windows"}
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			for _, input := range tc.inputs {
+				inputs.Set(input[0], ir.StringLiteral(input[1]))
+			}
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "nuget", Name: "nuget", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "NuGetCommand", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if out.Outcomes[0].Disposition.Kind != "placeholder" || step.Step.Run != "" || len(step.With) != 0 {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+			for _, d := range out.Outcomes[0].Diagnostics {
+				if strings.Contains(d.Message, "$(") {
+					t.Fatalf("diagnostic leaked macro: %+v", d)
+				}
+			}
+		})
+	}
+}
+
+func TestNuGetActionRequiresHostedWindowsRunner(t *testing.T) {
+	cases := []struct {
+		name   string
+		runner ir.RunnerReq
+		emit   bool
+	}{
+		{"windows 2022", ir.RunnerReq{Image: "windows-2022", OS: "windows"}, true},
+		{"windows latest", ir.RunnerReq{Image: "windows-latest"}, true},
+		{"linux", ir.RunnerReq{Image: "ubuntu-22.04", OS: "linux"}, false},
+		{"unknown", ir.RunnerReq{}, false},
+		{"self hosted", ir.RunnerReq{Image: "windows-2022", Pool: "Default"}, false},
+		{"labels", ir.RunnerReq{Image: "windows-2022", Labels: []string{"self-hosted"}}, false},
+		{"os mismatch", ir.RunnerReq{Image: "windows-2022", OS: "linux"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			pipeline.Jobs[0].Runner = tc.runner
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set("solution", ir.StringLiteral("src/App.sln"))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "nuget", Name: "nuget", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "NuGetCommand", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if tc.emit {
+				if out.Outcomes[0].Disposition.Kind != "emitted" || step.Step.Run != "nuget restore src/App.sln -Verbosity detailed -Source https://api.nuget.org/v3/index.json" {
+					t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+				}
+				return
+			}
+			if out.Outcomes[0].Disposition.Kind != "placeholder" || step.Step.Run != "" {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+		})
+	}
+}
+
 func TestSetupActionSpecVectors(t *testing.T) {
 	data, err := os.ReadFile(emitSpecPath)
 	if err != nil {
@@ -291,7 +417,7 @@ func TestSetupActionSpecVectors(t *testing.T) {
 		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: "9000827ccba6bdab643e8b6fd33ac0654aef8333", RunsUsing: "node24"},
 		{Name: cacheAction, Version: "v6.1.0", SHA: "55cc8345863c7cc4c66a329aec7e433d2d1c52a9", RunsUsing: "node24"},
 	}}
-	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089", "EMITV-090"} {
+	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089", "EMITV-090", "EMITV-091"} {
 		t.Run(id, func(t *testing.T) {
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {
