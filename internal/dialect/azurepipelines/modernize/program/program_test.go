@@ -61,9 +61,10 @@ func TestProgramVectors(t *testing.T) {
 }
 
 func TestProgramAST(t *testing.T) {
-	source := `rename old -> new; map mode { "a; b" -> "c, d", "\u0065" -> "f\n" }; pin enabled = false if mode != "x" unless other = "y"; review auth default = null; guard multiline(key); review path type "filePath" -> "string"`
+	source := `rename old -> new if mode = "x"; allow mode { "x", "y" }; map mode { "a; b" -> "c, d", "\u0065" -> "f\n" }; pin enabled = false if mode != "x" unless other = "y"; review auth default = null; guard multiline(key); review path type "filePath" -> "string"`
 	want := Program{Kind: "operations", Operations: []Operation{
-		{Kind: "rename", Input: "old", Target: "new"},
+		{Kind: "rename", Input: "old", Target: "new", If: &Condition{Input: "mode", Op: "=", Value: "x"}},
+		{Kind: "allow", Input: "mode", Options: []string{"x", "y"}},
 		{Kind: "map", Input: "mode", Pairs: []Pair{{From: "a; b", To: "c, d"}, {From: "e", To: "f\n"}}},
 		{Kind: "pin", Input: "enabled", Value: Value{Kind: "boolean", Text: "false"}, If: &Condition{Input: "mode", Op: "!=", Value: "x"}, Unless: &Condition{Input: "other", Op: "=", Value: "y"}},
 		{Kind: "review", Input: "auth", Mode: "default", Value: Value{Kind: "null", Text: "null"}},

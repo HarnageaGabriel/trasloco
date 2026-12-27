@@ -19,16 +19,17 @@ type Program struct {
 // Operation represents one mapping instruction. Only fields belonging to Kind
 // are populated. Review uses Mode to distinguish default and type instructions.
 type Operation struct {
-	Kind   string
-	Input  string
-	Target string
-	Value  Value
-	Pairs  []Pair
-	If     *Condition
-	Unless *Condition
-	Mode   string
-	From   string
-	To     string
+	Kind    string
+	Input   string
+	Target  string
+	Value   Value
+	Pairs   []Pair
+	Options []string
+	If      *Condition
+	Unless  *Condition
+	Mode    string
+	From    string
+	To      string
 }
 
 // Pair maps one decoded string value to another.
@@ -224,6 +225,18 @@ func (p *parser) operation() Operation {
 	case "rename", "invert":
 		p.need(" -> ")
 		op.Target = p.ident()
+		if op.Kind == "rename" && p.take(" if ") {
+			op.If = p.condition()
+		}
+	case "allow":
+		p.need(" { ")
+		for {
+			op.Options = append(op.Options, p.qstring())
+			if !p.take(", ") {
+				break
+			}
+		}
+		p.need(" }")
 	case "map":
 		p.need(" { ")
 		for p.err == nil {
