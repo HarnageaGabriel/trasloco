@@ -69,6 +69,8 @@ func TestLineIndexPosition(t *testing.T) {
 		{"blank line", "a\n\nb", 2, 2, 1},
 		{"trailing newline", "a\n", 2, 2, 1},
 		{"rune column after a multibyte rune", "aé\nb", 3, 1, 3},
+		{"rune column before CRLF", "aé😀\r\nbé", 7, 1, 4},
+		{"rune column after CRLF with multibyte", "aé😀\r\nbé", 12, 2, 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -139,6 +141,40 @@ func TestScanFallbackRuneColumns(t *testing.T) {
 	}
 }
 
+// Issue #87: yamlx strips a UTF-8 BOM before computing positions, so the
+// fallback must not count it as a column on the first line (ADR 0003).
+func TestScanFallbackBOMPositionMatchesParsed(t *testing.T) {
+	catalog := testCatalog(t)
+	bom := []byte{0xef, 0xbb, 0xbf}
+	body := "steps: {é😀: x, task: CopyFiles@1"
+	parsed, _ := Scan("p.yml", append(append([]byte{}, bom...), []byte(body+"}\r\n")...), catalog)
+	broken, _ := Scan("p.yml", append(append([]byte{}, bom...), []byte(body+", inputs: [unclosed\r\n")...), catalog)
+	if len(parsed) != 1 || len(broken) != 1 {
+		t.Fatalf("findings parsed=%#v broken=%#v", parsed, broken)
+	}
+	if parsed[0].Line != 1 || parsed[0].Column != 22 {
+		t.Fatalf("parsed finding at %d:%d, want 1:22", parsed[0].Line, parsed[0].Column)
+	}
+	if broken[0].Line != parsed[0].Line || broken[0].Column != parsed[0].Column {
+		t.Fatalf("fallback finding at %d:%d, want parsed %d:%d",
+			broken[0].Line, broken[0].Column, parsed[0].Line, parsed[0].Column)
+	}
+}
+
+// Issue #87: positions resolved out of order must still match a fresh scan,
+// including a BOM and CRLF line endings.
+func TestLineIndexPositionNonMonotone(t *testing.T) {
+	data := []byte("\xef\xbb\xbfsteps: {é😀: x, task: CopyFiles@1}, \r\n- task: CopyFiles@1\r\n")
+	positions := newLineIndex(data)
+	for _, offset := range []int{len(data) - 1, 30, 3, len(data), 0, len(data) - 3, 24, 35, 2, 45} {
+		line, column := positions.position(offset)
+		wantLine, wantColumn := newLineIndex(data).position(offset)
+		if line != wantLine || column != wantColumn {
+			t.Fatalf("position(%d) = %d:%d, want %d:%d", offset, line, column, wantLine, wantColumn)
+		}
+	}
+}
+
 // fallbackFile builds a file with the given number of task references.
 func fallbackFile(tasks int) []byte {
 	var builder strings.Builder
@@ -162,6 +198,50 @@ func TestFallbackPositionsAreLinear(t *testing.T) {
 		findings := positions.fallbackTaskStrings("p.yml", index)
 		if len(findings) != tasks {
 			t.Fatalf("tasks=%d: got %d findings", tasks, len(findings))
+		}
+		work := positions.work
+		if limit := 4 * len(data); work > limit {
+			t.Fatalf("tasks=%d len=%d: position work %d exceeds the linear budget %d", tasks, len(data), work, limit)
+		}
+		if previousLen != 0 {
+			workRatio := float64(work) / float64(previousWork)
+			lenRatio := float64(len(data)) / float64(previousLen)
+			if workRatio > 2*lenRatio {
+				t.Fatalf("tasks=%d: position work grew %.1fx for %.1fx input: not linear", tasks, workRatio, lenRatio)
+			}
+		}
+		previousWork, previousLen = work, len(data)
+	}
+}
+
+// Issue #87: many findings on one very long line must not rescan the line for
+// every finding.
+func TestFallbackPositionsOnLongLineAreLinear(t *testing.T) {
+	index := newIndex(testCatalog(t))
+	var previousWork, previousLen int
+	for _, tasks := range []int{500, 2000, 8000} {
+		var builder strings.Builder
+		builder.WriteString("steps: [")
+		for count := 0; count < tasks; count++ {
+			builder.WriteString("{é😀: x, task: CopyFiles@1}, ")
+		}
+		builder.WriteString("[unclosed\r\n")
+		data := []byte(builder.String())
+		positions := newLineIndex(data)
+		findings := positions.fallbackTaskStrings("p.yml", index)
+		if len(findings) != tasks {
+			t.Fatalf("tasks=%d: got %d findings", tasks, len(findings))
+		}
+		matches := fallbackTask.FindAllSubmatchIndex(data, -1)
+		if len(matches) != tasks {
+			t.Fatalf("tasks=%d: got %d matches", tasks, len(matches))
+		}
+		for _, last := range []int{0, tasks - 1} {
+			wantLine, wantColumn := naivePosition(data, matches[last][2])
+			if findings[last].Line != wantLine || findings[last].Column != wantColumn {
+				t.Fatalf("finding %d at %d:%d, want %d:%d",
+					last, findings[last].Line, findings[last].Column, wantLine, wantColumn)
+			}
 		}
 		work := positions.work
 		if limit := 4 * len(data); work > limit {

@@ -121,6 +121,12 @@ type lineIndex struct {
 	// resolving positions. It is a regression counter for tests; it has no
 	// effect on the result.
 	work int
+	// cursor caches the last resolved position so a monotone sequence of
+	// offsets on one line is resolved in a single forward pass.
+	cursorValid  bool
+	cursorLine   int
+	cursorOffset int
+	cursorColumn int
 }
 
 // newLineIndex returns the position index of a file.
@@ -149,9 +155,22 @@ func (positions *lineIndex) position(offset int) (int, int) {
 	}
 	line := low
 	start := positions.starts[line-1]
-	column := 1
-	for index := start; index < offset; {
-		_, size := utf8.DecodeRune(positions.data[index:])
+	// A UTF-8 BOM is stripped before yamlx computes positions, so its bytes
+	// take no column. Byte offsets still refer to the original file.
+	if line == 1 && len(positions.data) >= 3 &&
+		positions.data[0] == 0xef && positions.data[1] == 0xbb && positions.data[2] == 0xbf {
+		start = 3
+	}
+	if start > offset {
+		start = offset
+	}
+	index, column := start, 1
+	if positions.cursorValid && positions.cursorLine == line &&
+		positions.cursorOffset >= start && positions.cursorOffset <= offset {
+		index, column = positions.cursorOffset, positions.cursorColumn
+	}
+	for index < offset {
+		char, size := utf8.DecodeRune(positions.data[index:])
 		if size <= 0 {
 			size = 1
 		}
@@ -159,9 +178,13 @@ func (positions *lineIndex) position(offset int) (int, int) {
 			break
 		}
 		index += size
-		column++
+		if char != '\r' {
+			column++
+		}
 		positions.work++
 	}
+	positions.cursorValid, positions.cursorLine = true, line
+	positions.cursorOffset, positions.cursorColumn = index, column
 	return line, column
 }
 
