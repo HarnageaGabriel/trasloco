@@ -236,6 +236,7 @@ func TestSetupActionSpecVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
+		{Name: setupDotnetAction, Version: "v6.0.0", SHA: "a98b56852c35b8e3190ac28c8c2271da59106c68", RunsUsing: "node24"},
 		{Name: setupNodeAction, Version: "v7.1.0", SHA: "949feb2413d6458794dcd2491c4babbbce0c15c1", RunsUsing: "node24"},
 		{Name: setupPythonAction, Version: "v7.0.0", SHA: "5fda3b95a4ea91299a34e894583c3862153e4b97", RunsUsing: "node24"},
 		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9", RunsUsing: "node24"},

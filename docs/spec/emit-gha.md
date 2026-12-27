@@ -1868,6 +1868,19 @@ steps:
       versionSpec: $(MY_SECRET)
 ```
 
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+          allow-prereleases: false
+          architecture: x64
+      - placeholder: TRL-CONV-0003
+```
+
 #### EMITV-085
 
 ```yaml ado
@@ -2008,19 +2021,6 @@ jobs:
       - {}
       - shell: bash
         run: dotnet build src/app/app.csproj --configuration Release --no-restore
-      - placeholder: TRL-CONV-0003
-```
-
-```yaml gha fragment
-jobs:
-  __default:
-    steps:
-      - {}
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
-        with:
-          python-version: '3.12'
-          allow-prereleases: false
-          architecture: x64
       - placeholder: TRL-CONV-0003
 ```
 
