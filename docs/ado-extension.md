@@ -3,6 +3,9 @@
 The build-only Azure DevOps extension in `ado-extension/` provides a task that
 downloads a pinned `trasloco` release for the agent, verifies the exact
 SHA-256 entry in that release's `checksums.txt`, and runs `modernize --check`.
+Downloads are size-limited and archives must contain only the expected regular
+executable; child processes receive a minimal environment without pipeline
+inputs or secrets.
 SARIF reports are written to `$(Build.ArtifactStagingDirectory)` and
 uploaded as build artifacts.
 

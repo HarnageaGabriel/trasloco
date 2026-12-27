@@ -11,6 +11,8 @@ const REPOSITORY = 'HarnageaGabriel/trasloco';
 const SEMVER = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const DOWNLOAD_HOSTS = new Set(['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
 const MAX_REDIRECTS = 5;
+const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
+const MAX_CHECKSUM_BYTES = 1024 * 1024;
 
 function validateVersion(version) {
   if (!SEMVER.test(version)) throw new Error('version must be an exact vMAJOR.MINOR.PATCH tag');
@@ -25,22 +27,29 @@ function archiveFor(version, platform = process.platform, architecture = process
   return {filename, osName};
 }
 
-function verifyArchiveChecksum(archivePath, checksums, archiveName) {
+async function verifyArchiveChecksum(archivePath, checksums, archiveName, fsModule = fs) {
   const matches = checksums.split(/\r?\n/).filter((line) => {
     const match = /^([0-9a-fA-F]{64})\s+(\*?)(\S+)$/.exec(line.trim());
     return match && match[3] === archiveName;
   });
   if (matches.length !== 1) throw new Error(`checksums.txt has no unique SHA-256 entry for ${archiveName}`);
   const expected = /^([0-9a-fA-F]{64})/.exec(matches[0])[1].toLowerCase();
-  const actual = crypto.createHash('sha256').update(fs.readFileSync(archivePath)).digest('hex');
+  const hash = crypto.createHash('sha256');
+  await new Promise((resolve, reject) => {
+    const input = fsModule.createReadStream(archivePath);
+    input.on('data', (chunk) => hash.update(chunk));
+    input.on('end', resolve);
+    input.on('error', reject);
+  });
+  const actual = hash.digest('hex');
   if (actual !== expected) throw new Error(`SHA-256 verification failed for ${archiveName}`);
   return true;
 }
 
-function confinePath(root, requested) {
+function confinePath(root, requested, fsModule = fs) {
   if (!requested || requested.startsWith('-')) throw new Error('path must be a non-empty repository path');
-  const rootPath = fs.realpathSync(root);
-  const resolved = fs.realpathSync(path.resolve(rootPath, requested));
+  const rootPath = fsModule.realpathSync(root);
+  const resolved = fsModule.realpathSync(path.resolve(rootPath, requested));
   if (resolved !== rootPath && !resolved.startsWith(`${rootPath}${path.sep}`)) {
     throw new Error('path must be inside the repository or working directory');
   }
@@ -66,7 +75,7 @@ function validateDownloadUrl(value) {
   return parsed;
 }
 
-function download(url, destination, httpGet = https.get, redirects = 0) {
+function download(url, destination, httpGet = https.get, redirects = 0, maxBytes = MAX_ARCHIVE_BYTES, fsModule = fs) {
   let parsed;
   try { parsed = validateDownloadUrl(url); } catch (error) { return Promise.reject(error); }
   if (redirects > MAX_REDIRECTS) return Promise.reject(new Error('download exceeded the redirect limit'));
@@ -76,13 +85,27 @@ function download(url, destination, httpGet = https.get, redirects = 0) {
         response.resume();
         let next;
         try { next = new URL(response.headers.location, parsed).toString(); } catch (error) { return reject(error); }
-        return download(next, destination, httpGet, redirects + 1).then(resolve, reject);
+        return download(next, destination, httpGet, redirects + 1, maxBytes, fsModule).then(resolve, reject);
       }
       if (response.statusCode !== 200) { response.resume(); return reject(new Error(`download failed with HTTP ${response.statusCode}`)); }
-      const output = fs.createWriteStream(destination);
+      const output = fsModule.createWriteStream(destination);
+      let bytes = 0;
+      let settled = false;
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        response.destroy();
+        output.destroy();
+        output.once('close', () => { try { fsModule.rmSync(destination, {force: true}); } catch {} reject(error); });
+      };
+      response.on('data', (chunk) => {
+        bytes += chunk.length;
+        if (bytes > maxBytes) fail(new Error(`download exceeded ${maxBytes} bytes`));
+      });
       response.pipe(output);
-      output.on('finish', () => output.close(resolve));
-      output.on('error', reject);
+      output.on('finish', () => { if (!settled) { settled = true; output.close(resolve); } });
+      output.on('error', fail);
+      response.on('error', fail);
     });
     request.on('error', reject);
   });
@@ -93,7 +116,7 @@ function validateArchiveEntries(entries, expectedBinary) {
   for (const entry of entries) {
     const name = typeof entry === 'string' ? entry : entry.name;
     const type = typeof entry === 'string' ? '' : entry.type;
-    if (type && /^(?:symbolic link|hard link|symlink|hardlink|l|h)$/i.test(type)) throw new Error('archive contains a link');
+    if (type && !/^(?:regular|file|-)$/i.test(type)) throw new Error('archive contains a non-regular entry');
     if (!name || name.startsWith('/') || /^[A-Za-z]:[\\/]/.test(name) || name.split(/[\\/]/).includes('..') || !allowed.has(name)) {
       throw new Error(`archive contains an unsafe entry: ${name}`);
     }
@@ -102,6 +125,19 @@ function validateArchiveEntries(entries, expectedBinary) {
     throw new Error(`archive does not contain ${expectedBinary}`);
   }
   return true;
+}
+
+function validateTarVerboseListing(listing, expectedBinary) {
+  const lines = listing.split(/\r?\n/).filter(Boolean);
+  if (!lines.length || lines.some((line) => line[0] !== '-')) throw new Error('archive contains a non-regular entry');
+  if (!lines.some((line) => line.trim().split(/\s+/).pop() === expectedBinary)) throw new Error(`archive does not contain ${expectedBinary}`);
+  return true;
+}
+
+function minimalEnv(source = process.env, platform = process.platform) {
+  const allowed = new Set(['PATH', 'HOME', 'USERPROFILE', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES']);
+  if (platform === 'win32') { allowed.add('SystemRoot'); allowed.add('ComSpec'); }
+  return Object.fromEntries(Object.entries(source).filter(([key]) => allowed.has(key) || (key.startsWith('LC_') && key.length > 3)));
 }
 
 function loggingEscape(value) {
@@ -126,62 +162,72 @@ function resultForExit(code, failOnFindings) {
   return 'Failed';
 }
 
-function run(file, args) {
-  return new Promise((resolve) => execFile(file, args, {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024}, (error, stdout, stderr) => {
-    resolve({code: error && typeof error.code === 'number' ? error.code : 0, stdout, stderr});
+function run(file, args, execFileImpl = execFile, env = minimalEnv()) {
+  return new Promise((resolve) => execFileImpl(file, args, {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env}, (error, stdout = '', stderr = '') => {
+    resolve({code: error ? error.code : 0, stdout, stderr});
   }));
 }
 
-async function main() {
+async function main(deps = {}) {
+  const env = deps.env || process.env;
+  const fsModule = deps.fs || fs;
+  const osModule = deps.os || os;
+  const platform = deps.platform || process.platform;
+  const httpGet = deps.httpGet || https.get;
+  const execFileImpl = deps.execFile || execFile;
+  const childEnv = deps.childEnv || minimalEnv(env, platform);
   const input = {
-    path: process.env.INPUT_PATH || '.', format: process.env.INPUT_FORMAT || 'text',
-    failOnFindings: process.env['INPUT_FAIL-ON-FINDINGS'] || 'true', strict: process.env.INPUT_STRICT || 'true',
-    version: process.env.INPUT_VERSION || ''
+    path: env.INPUT_PATH || '.', format: env.INPUT_FORMAT || 'text',
+    failOnFindings: env['INPUT_FAIL-ON-FINDINGS'] || 'true', strict: env.INPUT_STRICT || 'true',
+    version: env.INPUT_VERSION || ''
   };
   const version = validateVersion(input.version);
-  const scanPath = confinePath(process.env.BUILD_SOURCESDIRECTORY || process.cwd(), input.path);
-  const {filename, osName} = archiveFor(version);
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'trasloco-'));
+  const scanPath = confinePath(env.BUILD_SOURCESDIRECTORY || process.cwd(), input.path, fsModule);
+  const {filename, osName} = archiveFor(version, platform);
+  const work = deps.work || fsModule.mkdtempSync(path.join(osModule.tmpdir(), 'trasloco-'));
   try {
     const base = `https://github.com/${REPOSITORY}/releases/download/${version}`;
     const archivePath = path.join(work, filename);
     const checksumsPath = path.join(work, 'checksums.txt');
-    await download(`${base}/${filename}`, archivePath);
-    await download(`${base}/checksums.txt`, checksumsPath);
-    verifyArchiveChecksum(archivePath, fs.readFileSync(checksumsPath, 'utf8'), filename);
+    await download(`${base}/${filename}`, archivePath, httpGet, 0, MAX_ARCHIVE_BYTES, fsModule);
+    await download(`${base}/checksums.txt`, checksumsPath, httpGet, 0, MAX_CHECKSUM_BYTES, fsModule);
+    await verifyArchiveChecksum(archivePath, fsModule.readFileSync(checksumsPath, 'utf8'), filename, fsModule);
     const bin = path.join(work, 'bin');
-    fs.mkdirSync(bin);
+    fsModule.mkdirSync(bin);
     if (osName === 'windows') {
-      const listed = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[IO.Compression.ZipFile]::OpenRead($args[0]).Entries | ForEach-Object { $_.FullName }', archivePath]);
+      const listed = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[IO.Compression.ZipFile]::OpenRead($args[0]).Entries | ForEach-Object { $_.FullName }', archivePath], execFileImpl, childEnv);
       if (listed.code !== 0) throw new Error('archive listing failed');
       validateArchiveEntries(listed.stdout.split(/\r?\n/).filter(Boolean), 'trasloco.exe');
-      const extracted = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$z=[IO.Compression.ZipFile]::OpenRead($args[0]); $e=$z.Entries | Where-Object FullName -eq $args[2]; if (-not $e) { throw "missing binary" }; $o=[IO.File]::Create((Join-Path $args[1] $args[2])); try { $e.Open().CopyTo($o) } finally { $o.Dispose(); $z.Dispose() }', archivePath, bin, 'trasloco.exe']);
+      const extracted = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$z=[IO.Compression.ZipFile]::OpenRead($args[0]); $e=$z.Entries | Where-Object FullName -eq $args[2]; if (-not $e) { throw "missing binary" }; $o=[IO.File]::Create((Join-Path $args[1] $args[2])); try { $e.Open().CopyTo($o) } finally { $o.Dispose(); $z.Dispose() }', archivePath, bin, 'trasloco.exe'], execFileImpl, childEnv);
       if (extracted.code !== 0) throw new Error(extracted.stderr || 'archive extraction failed');
     } else {
-      const listed = await run('tar', ['-tzf', archivePath]);
+      const listed = await run('tar', ['-tzf', archivePath], execFileImpl, childEnv);
       if (listed.code !== 0) throw new Error('archive listing failed');
       validateArchiveEntries(listed.stdout.split(/\r?\n/).filter(Boolean), 'trasloco');
-      const details = await run('tar', ['-tvzf', archivePath]);
-      if (details.code !== 0 || details.stdout.split(/\r?\n/).some((line) => /^[lh]/.test(line))) throw new Error('archive contains a link');
-      const extracted = await run('tar', ['-xzf', archivePath, '-C', bin, '--no-same-owner', '--', 'trasloco']);
+      const details = await run('tar', ['-tvzf', archivePath], execFileImpl, childEnv);
+      if (details.code !== 0) throw new Error('archive listing failed');
+      validateTarVerboseListing(details.stdout, 'trasloco');
+      const extracted = await run('tar', ['-xzf', archivePath, '-C', bin, '--no-same-owner', '--', 'trasloco'], execFileImpl, childEnv);
       if (extracted.code !== 0) throw new Error(extracted.stderr || 'archive extraction failed');
     }
     const executable = path.join(bin, osName === 'windows' ? 'trasloco.exe' : 'trasloco');
-    const result = await run(executable, buildArguments(input, scanPath));
+    const stat = fsModule.lstatSync(executable);
+    if (!stat.isFile() || (osName !== 'windows' && (stat.mode & 0o111) === 0)) throw new Error('downloaded binary is not an executable regular file');
+    const result = await run(executable, buildArguments(input, scanPath), execFileImpl, childEnv);
     if (input.format !== 'text') {
-      const staging = process.env.BUILD_ARTIFACTSTAGINGDIRECTORY;
+      const staging = env.BUILD_ARTIFACTSTAGINGDIRECTORY;
       validateArtifactStagingDirectory(staging);
-      fs.mkdirSync(staging, {recursive: true});
+      fsModule.mkdirSync(staging, {recursive: true});
       const report = path.join(staging, `trasloco-modernize.${input.format}`);
-      fs.writeFileSync(report, result.stdout);
+      fsModule.writeFileSync(report, result.stdout);
       console.log(`##vso[artifact.upload containerfolder=trasloco;artifactname=trasloco-modernize;]${loggingEscape(report)}`);
     } else if (result.stdout) process.stdout.write(loggingEscape(result.stdout));
     if (result.stderr) process.stderr.write(loggingEscape(result.stderr));
     const resultName = resultForExit(result.code, input.failOnFindings);
     console.log(`##vso[task.complete result=${loggingPropertyEscape(resultName)};]${loggingEscape(`trasloco modernize exited ${result.code}`)}`);
     if (resultName === 'Failed') process.exitCode = 1;
-  } finally { fs.rmSync(work, {recursive: true, force: true}); }
+  } finally { fsModule.rmSync(work, {recursive: true, force: true}); }
 }
 
-module.exports = {archiveFor, buildArguments, confinePath, download, loggingEscape, resultForExit, validateArchiveEntries, validateArtifactStagingDirectory, validateDownloadUrl, validateVersion, verifyArchiveChecksum};
+module.exports = {archiveFor, buildArguments, confinePath, download, loggingEscape, main, minimalEnv, resultForExit, run, validateArchiveEntries, validateArtifactStagingDirectory, validateDownloadUrl, validateTarVerboseListing, validateVersion, verifyArchiveChecksum};
 if (require.main === module && !process.env.NODE_TEST_CONTEXT) main().catch((error) => { console.error(loggingEscape(error.message)); console.log('##vso[task.complete result=Failed;]trasloco modernize failed'); process.exitCode = 1; });
