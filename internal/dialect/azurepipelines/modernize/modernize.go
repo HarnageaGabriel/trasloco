@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
@@ -109,7 +110,7 @@ func hasError(diagnostics []diag.Diagnostic) bool {
 // preferred to silently missing a retired task.
 var fallbackTask = regexp.MustCompile(`(?im)(?:^|[,{])\s*-?\s*["']?task["']?\s*:\s*["']?([^\s,}\]"']+)`)
 
-// lineIndex resolves byte offsets to one-based line and byte column numbers.
+// lineIndex resolves byte offsets to one-based line and rune column numbers.
 // The line-start table is built once per file, so resolving many offsets costs
 // a binary search each instead of a rescan of the file.
 type lineIndex struct {
@@ -120,6 +121,12 @@ type lineIndex struct {
 	// resolving positions. It is a regression counter for tests; it has no
 	// effect on the result.
 	work int
+	// cursor caches the last resolved position so a monotone sequence of
+	// offsets on one line is resolved in a single forward pass.
+	cursorValid  bool
+	cursorLine   int
+	cursorOffset int
+	cursorColumn int
 }
 
 // newLineIndex returns the position index of a file.
@@ -127,7 +134,7 @@ func newLineIndex(data []byte) *lineIndex {
 	return &lineIndex{data: data}
 }
 
-// position returns the one-based line and the one-based byte column of
+// position returns the one-based line and the one-based rune column of
 // offset. An offset before the start of the file is clamped to the start and
 // an offset past the end of the file to the end.
 func (positions *lineIndex) position(offset int) (int, int) {
@@ -147,7 +154,38 @@ func (positions *lineIndex) position(offset int) (int, int) {
 		}
 	}
 	line := low
-	return line, offset - positions.starts[line-1] + 1
+	start := positions.starts[line-1]
+	// A UTF-8 BOM is stripped before yamlx computes positions, so its bytes
+	// take no column. Byte offsets still refer to the original file.
+	if line == 1 && len(positions.data) >= 3 &&
+		positions.data[0] == 0xef && positions.data[1] == 0xbb && positions.data[2] == 0xbf {
+		start = 3
+	}
+	if start > offset {
+		start = offset
+	}
+	index, column := start, 1
+	if positions.cursorValid && positions.cursorLine == line &&
+		positions.cursorOffset >= start && positions.cursorOffset <= offset {
+		index, column = positions.cursorOffset, positions.cursorColumn
+	}
+	for index < offset {
+		char, size := utf8.DecodeRune(positions.data[index:])
+		if size <= 0 {
+			size = 1
+		}
+		if index+size > offset {
+			break
+		}
+		index += size
+		if char != '\r' {
+			column++
+		}
+		positions.work++
+	}
+	positions.cursorValid, positions.cursorLine = true, line
+	positions.cursorOffset, positions.cursorColumn = index, column
+	return line, column
 }
 
 // fallbackTaskStrings conservatively scans parser-rejected documents. These
