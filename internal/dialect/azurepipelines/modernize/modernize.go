@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
@@ -109,7 +110,7 @@ func hasError(diagnostics []diag.Diagnostic) bool {
 // preferred to silently missing a retired task.
 var fallbackTask = regexp.MustCompile(`(?im)(?:^|[,{])\s*-?\s*["']?task["']?\s*:\s*["']?([^\s,}\]"']+)`)
 
-// lineIndex resolves byte offsets to one-based line and byte column numbers.
+// lineIndex resolves byte offsets to one-based line and rune column numbers.
 // The line-start table is built once per file, so resolving many offsets costs
 // a binary search each instead of a rescan of the file.
 type lineIndex struct {
@@ -127,7 +128,7 @@ func newLineIndex(data []byte) *lineIndex {
 	return &lineIndex{data: data}
 }
 
-// position returns the one-based line and the one-based byte column of
+// position returns the one-based line and the one-based rune column of
 // offset. An offset before the start of the file is clamped to the start and
 // an offset past the end of the file to the end.
 func (positions *lineIndex) position(offset int) (int, int) {
@@ -147,7 +148,21 @@ func (positions *lineIndex) position(offset int) (int, int) {
 		}
 	}
 	line := low
-	return line, offset - positions.starts[line-1] + 1
+	start := positions.starts[line-1]
+	column := 1
+	for index := start; index < offset; {
+		_, size := utf8.DecodeRune(positions.data[index:])
+		if size <= 0 {
+			size = 1
+		}
+		if index+size > offset {
+			break
+		}
+		index += size
+		column++
+		positions.work++
+	}
+	return line, column
 }
 
 // fallbackTaskStrings conservatively scans parser-rejected documents. These

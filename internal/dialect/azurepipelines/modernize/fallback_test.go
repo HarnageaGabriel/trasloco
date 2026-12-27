@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -15,11 +16,12 @@ import (
 
 // naivePosition is the position computation the fallback used before the line
 // index existed: it rescans the file from the start for every finding.
+// Columns count Unicode code points, as diag.Source does (ADR 0003).
 func naivePosition(data []byte, offset int) (int, int) {
 	offset = min(max(offset, 0), len(data))
 	line := 1 + strings.Count(string(data[:offset]), "\n")
 	lineStart := strings.LastIndex(string(data[:offset]), "\n") + 1
-	return line, offset - lineStart + 1
+	return line, utf8.RuneCount(data[lineStart:offset]) + 1
 }
 
 // legacyFallbackFindings is the fallback scan as it was before the line index
@@ -66,7 +68,7 @@ func TestLineIndexPosition(t *testing.T) {
 		{"offset before the start of the file", "a\nb", -1, 1, 1},
 		{"blank line", "a\n\nb", 2, 2, 1},
 		{"trailing newline", "a\n", 2, 2, 1},
-		{"byte column after a multibyte rune", "aé\nb", 2, 1, 3},
+		{"rune column after a multibyte rune", "aé\nb", 3, 1, 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -121,6 +123,19 @@ func TestScanFallbackPositions(t *testing.T) {
 	}
 	if findings[0].Line != 2 || findings[0].Column != 9 {
 		t.Fatalf("finding at %d:%d, want 2:9", findings[0].Line, findings[0].Column)
+	}
+}
+
+// Issue #87: the fallback reports code point columns like diag.Source
+// (ADR 0003), not byte offsets, when the file has multibyte text.
+func TestScanFallbackRuneColumns(t *testing.T) {
+	input := []byte("steps: {é😀: x, task: CopyFiles@1, inputs: [unclosed\n")
+	findings, _ := Scan("p.yml", input, testCatalog(t))
+	if len(findings) != 1 {
+		t.Fatalf("findings = %#v", findings)
+	}
+	if findings[0].Line != 1 || findings[0].Column != 22 {
+		t.Fatalf("finding at %d:%d, want 1:22", findings[0].Line, findings[0].Column)
 	}
 }
 

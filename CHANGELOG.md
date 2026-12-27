@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   API clone URLs must be HTTPS on the provider host. The mode is
   read-only and refuses `--write` (#130).
 
+### Fixed
+
+- `modernize` reports Unicode code point columns, matching `diag.Source`, for
+  findings in files the YAML parser rejects instead of byte offsets (#87).
+
 ## [0.2.4] - 2026-12-27
 
 ### Fixed
