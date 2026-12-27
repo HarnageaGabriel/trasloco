@@ -1404,6 +1404,7 @@ jobs:
 | EMITV-087 | `DownloadPipelineArtifact@1/@2`: non-default pattern; specific source | both steps placeholders | `TRL-CONV-0003` | AZ-ART, GH-ART |
 | EMITV-088 | `UseDotNet@2`: literal SDK version; runtime package | pinned setup-dotnet; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-DOTNET |
 | EMITV-089 | `DotNetCoreCLI@2`: build with a literal project and safe flags; test default result publishing | `dotnet build` run step; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
+| EMITV-091 | `NuGetCommand@2` restore on a Windows runner: literal solution with flags or a nuget.config; internal feed | two `nuget restore` run steps; third step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
 
 #### EMITV-036
 
@@ -2054,6 +2055,46 @@ jobs:
           path: node_modules
           restore-keys: |-
             npm-${{ runner.os }}-
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-091
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: windows-2022
+steps:
+  - task: NuGetCommand@2
+    inputs:
+      command: restore
+      solution: src/App.sln
+      restoreDirectory: packages
+      noCache: true
+      verbosityRestore: Quiet
+  - task: NuGetCommand@2
+    inputs:
+      command: restore
+      feedsToUse: config
+      restoreSolution: src/App.sln
+      nugetConfigPath: nuget.config
+  - task: NuGetCommand@2
+    inputs:
+      command: restore
+      restoreSolution: src/App.sln
+      feedsToUse: select
+      vstsFeed: Contoso/Feed
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - shell: bash
+        run: nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity quiet
+      - shell: bash
+        run: nuget restore src/App.sln -ConfigFile nuget.config
       - placeholder: TRL-CONV-0003
 ```
 

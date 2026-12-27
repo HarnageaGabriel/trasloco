@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco convert` maps literal, shell-safe Azure Pipelines `NuGetCommand@2`
+  `restore` tasks on GitHub-hosted Windows runners to `nuget restore`; other
+  runners, commands, service connections, internal and external feeds and unsafe
+  or dynamic values remain explicit placeholders.
+
 - `trasloco convert` maps a conservative literal and file-pattern subset of
   Azure Pipelines `Cache@2` to pinned `actions/cache`; unsupported inputs and
   unsafe key/path values remain explicit placeholders.
