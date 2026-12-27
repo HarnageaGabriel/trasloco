@@ -55,10 +55,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout self
-        shell: bash
-        run: |
-          echo "::error::trasloco: manual conversion required (TRL-CAT-0003)"
-          exit 1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Hello
         shell: 'bash --noprofile --norc {0}'
         run: echo hello
