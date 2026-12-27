@@ -269,6 +269,15 @@ func (s *stepPlan) precondition(op program.Operation) {
 	v := s.find(op.Input)
 	switch op.Kind {
 	case "guard":
+		if op.Unless != nil {
+			unless, unlessOK := s.condition(op.Unless)
+			if !unlessOK {
+				return
+			}
+			if unless {
+				return
+			}
+		}
 		yes, ok := s.condition(op.If)
 		if yes && ok {
 			s.failValue(s.find(op.If.Input), "guard-condition")

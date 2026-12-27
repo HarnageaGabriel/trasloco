@@ -420,20 +420,18 @@ tasks:
       - InstallAppleCertificate@2
     action: "Replace InstallAppleCertificate@0 with InstallAppleCertificate@2 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "require keychainPassword if keychain != \"temp\"; review setUpPartitionIdACLForPrivateKey default = null; review opensslPkcsArgs default = \"\""
+    program: "require keychainPassword if keychain != \"temp\"; guard keychainPassword != \"\" unless keychain != \"temp\"; review setUpPartitionIdACLForPrivateKey default = null; review opensslPkcsArgs default = \"\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/001f56345dc97d851409f445005ba6152f2f10b7/Tasks/InstallAppleCertificate/task.json
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/InstallAppleCertificateV2/task.json
-    verify:
-      - V12
   - task: InstallAppleCertificate@1
     guid: "d2eff759-736d-4b7b-8554-7ba0960d49d6"
     replacement:
       - InstallAppleCertificate@2
     action: "Replace InstallAppleCertificate@1 with InstallAppleCertificate@2 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "require keychainPassword if keychain != \"temp\"; review setUpPartitionIdACLForPrivateKey default = null; review opensslPkcsArgs default = \"\""
+    program: "require keychainPassword if keychain != \"temp\"; guard keychainPassword != \"\" unless keychain != \"temp\"; review setUpPartitionIdACLForPrivateKey default = null; review opensslPkcsArgs default = \"\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/cae4c15489d3601794b0ddde6837f5ef77479477/Tasks/InstallAppleCertificate/task.json
@@ -567,7 +565,7 @@ tasks:
       - PackerBuild@1
     action: "Replace PackerBuild@0 with PackerBuild@1 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "pin isManagedImage = false; pin additionalBuilderParameters = \"{}\"; review canDeleteTempFolder default = false; review packerVersion default = null; review imageId default = null"
+    program: "pin isManagedImage = false; pin additionalBuilderParameters = \"{}\"; review canDeleteTempFolder default = false; review packerVersion default = \"\"; review imageId default = \"\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PackerBuildV0/task.json
@@ -599,13 +597,11 @@ tasks:
       - PublishSymbols@2
     action: "Replace PublishSymbols@1 with PublishSymbols@2 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "require SymbolsPath; require SymbolsFolder; invert SkipIndexing -> IndexSources; add SymbolServerType = \"FileShare\""
+    program: "invert SkipIndexing -> IndexSources; add SymbolServerType = \"FileShare\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/381a7076fe7cc76cad1a2daaf4709d09455e30ef/Tasks/PublishSymbols/task.json
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PublishSymbolsV2/task.json
-    verify:
-      - V9
   - task: PublishToAzureServiceBus@0
     guid: "ba761f24-cbd6-48cb-92f3-fc13396405b1"
     replacement:
@@ -790,7 +786,7 @@ tasks:
       - Xcode@5
     action: "Replace Xcode@4 with Xcode@5 and review the replacement inputs before updating the pipeline."
     class: B
-    program: "pin useXcpretty = false; pin destinationSimulators = \"iPhone 7\" if destinationPlatformOption != \"default\" unless destinationTypeOption = \"devices\""
+    program: "guard destinationPlatform != \"\" unless destinationPlatformOption = \"custom\"; pin useXcpretty = false; pin destinationSimulators = \"iPhone 7\" if destinationPlatformOption != \"default\" unless destinationTypeOption = \"devices\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/dc4388de8062b62a9cb5f034fe0cb471871882a4/Tasks/Xcode/task.json

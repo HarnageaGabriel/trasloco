@@ -58,10 +58,10 @@ func rewriteVectors(t testing.TB) []rewriteVector {
 		}
 		vectors = append(vectors, v)
 	}
-	if len(vectors) != 88 {
-		t.Fatalf("loaded %d / 88 vectors", len(vectors))
+	if len(vectors) != 95 {
+		t.Fatalf("loaded %d / 95 vectors", len(vectors))
 	}
-	for i := 1; i <= 88; i++ {
+	for i := 1; i <= 95; i++ {
 		if id := fmt.Sprintf("MODV-%03d", i); !seen[id] {
 			t.Fatalf("missing vector %s", id)
 		}
@@ -116,9 +116,9 @@ func TestRewriteMODV(t *testing.T) {
 			}
 		})
 	}
-	t.Logf("MODV: %d / 88 passing", passed)
-	if passed != 88 {
-		t.Errorf("only %d / 88 vectors passed", passed)
+	t.Logf("MODV: %d / 93 passing", passed)
+	if passed != 95 {
+		t.Errorf("only %d / 95 vectors passed", passed)
 	}
 }
 
