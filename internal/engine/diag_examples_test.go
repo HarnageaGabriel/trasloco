@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
+	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 )
 
@@ -15,12 +17,18 @@ var updateDiagExamples = flag.Bool("update", false, "rewrite registry examples f
 
 func TestDiagnosticRegistryExamples(t *testing.T) {
 	updates := map[string]string{}
+	// Same actions lock as "trasloco convert", so examples match its output.
+	cat, err := catalog.Load(context.Background(), catalogdata.FS, diag.NewCollector())
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := ConvertOptions{Actions: catalog.ActionsLock{Actions: cat.Actions}}
 	for _, entry := range diag.List() {
 		if entry.Example == nil {
 			continue
 		}
 		t.Run(entry.Code, func(t *testing.T) {
-			result, err := Convert(context.Background(), "azure-pipelines.yml", []byte(entry.Example.ADO), ConvertOptions{})
+			result, err := Convert(context.Background(), "azure-pipelines.yml", []byte(entry.Example.ADO), options)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Diagnostic pages for TRL-CONV-0003 and TRL-CONV-0004 now include test-verified real conversion examples (#75).
+- Diagnostic pages for TRL-CONV-0001, 0003, 0004 and 0005 now include test-verified real conversion examples (#75).
 
 ### Added
 
