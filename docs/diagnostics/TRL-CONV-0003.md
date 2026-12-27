@@ -11,10 +11,39 @@
 
 ## Remediation
 
-Complete the manual task listed in the report.
+When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+trigger: [main]
+pool:
+  vmImage: ubuntu-latest
+steps:
+- script: mkdir -p out && echo built > out/app.txt
+- publish: out
+  artifact: drop
+```
+
+GitHub Actions output:
+
+```yaml
+jobs:
+  _default:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - run: mkdir -p out && echo built > out/app.txt
+    - shell: bash
+      run: |
+        echo "::error::trasloco: manual conversion required (TRL-CONV-0003)"
+        exit 1
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0003", "severity": "warning", "params": {}}
+Actual `go run ./cmd/trasloco convert testdata/azurepipelines/corpus/artifacts/publish-shorthand.yml`: {"code":"TRL-CONV-0003","severity":"warning","fidelity":"needs-manual","resource":{"kind":"stage","key":"stage:__default"}}; a second identical diagnostic is emitted for resource `step:__default/step-3`.
 ```

@@ -967,10 +967,11 @@
                       "title":  "Construct converted with approximation",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review the semantic difference described in `params.difference`.",
+                      "remediation":  "When Azure and GitHub execute a construct differently, compare `params.difference` and adjust the workflow before enabling it.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
+                      "fidelity":  "approximated",
+                      "example": {"ado": "jobs:\n- job: build\n  steps:\n  - script: echo build\n    condition: succeededOrFailed()", "github": "jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - run: echo build", "output": "{\"code\":\"TRL-CONV-0001\",\"severity\":\"warning\",\"params\":{\"difference\":\"condition succeededOrFailed() is approximated\"}} (emit test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0002",
@@ -978,10 +979,11 @@
                       "title":  "Construct unsupported on target",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Emitted as an explicitly failing step; implement manually.",
+                      "remediation":  "When the target has no equivalent for the construct, replace the failing placeholder with the required GitHub Actions steps before enabling the workflow.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "unsupported"
+                      ,"example": {"ado": "jobs:\n- job: build\n  steps:\n  - task: PublishBuildArtifacts@1", "github": "jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - run: |\n        echo 'unsupported Azure task'\n        exit 1", "output": "{\"code\":\"TRL-CONV-0002\",\"severity\":\"warning\",\"params\":{\"construct\":\"task\"}} (emit test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0003",
@@ -989,10 +991,11 @@
                       "title":  "Construct requires manual conversion",
                       "severity":  "warning",
                       "exitClass":  "blocked",
-                      "remediation":  "Complete the manual task listed in the report.",
+                      "remediation":  "When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "needs-manual"
+                      ,"example": {"ado": "trigger: [main]\npool:\n  vmImage: ubuntu-latest\nsteps:\n- script: mkdir -p out && echo built > out/app.txt\n- publish: out\n  artifact: drop", "github": "jobs:\n  _default:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    steps:\n    - run: mkdir -p out && echo built > out/app.txt\n    - shell: bash\n      run: |\n        echo \"::error::trasloco: manual conversion required (TRL-CONV-0003)\"\n        exit 1", "output": "Actual `go run ./cmd/trasloco convert testdata/azurepipelines/corpus/artifacts/publish-shorthand.yml`: {\"code\":\"TRL-CONV-0003\",\"severity\":\"warning\",\"fidelity\":\"needs-manual\",\"resource\":{\"kind\":\"stage\",\"key\":\"stage:__default\"}}; a second identical diagnostic is emitted for resource `step:__default/step-3`."}
                   },
                   {
                       "code":  "TRL-CONV-0004",
@@ -1000,10 +1003,11 @@
                       "title":  "Implicit source semantics made explicit",
                       "severity":  "info",
                       "exitClass":  "none",
-                      "remediation":  "None (e.g. implicit success gate, implicit checkout).",
+                      "remediation":  "No action is required; this code records that an Azure default, such as checkout or a success gate, was made explicit in the generated workflow.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "exact"
+                      ,"example": {"ado": "trigger: [main]\npool:\n  vmImage: ubuntu-latest\nsteps:\n- script: mkdir -p out && echo built > out/app.txt\n- publish: out\n  artifact: drop", "github": "on:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  _default:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60", "output": "Actual `go run ./cmd/trasloco convert testdata/azurepipelines/corpus/artifacts/publish-shorthand.yml`: two diagnostics with code `TRL-CONV-0004`, params `{\"construct\":\"trigger\",\"property\":\"pr\"}` and `{\"construct\":\"job\",\"property\":\"timeoutInMinutes\"}`; both severity info and fidelity exact."}
                   },
                   {
                       "code":  "TRL-CONV-0005",
@@ -1011,10 +1015,11 @@
                       "title":  "Trigger/event has no target equivalent",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Add the trigger manually or accept loss.",
+                      "remediation":  "When an Azure trigger has no GitHub equivalent, add the intended GitHub event manually and verify it before relying on the workflow.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "unsupported"
+                      "fidelity":  "unsupported",
+                      "example": {"ado": "schedules:\n- cron: '0 0 * * *'\n  always: true", "github": "on:\n  workflow_dispatch:\n  # schedule must be added manually", "output": "{\"code\":\"TRL-CONV-0005\",\"severity\":\"warning\",\"params\":{\"construct\":\"schedule\"}} (emit specification/test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0006",
@@ -1022,10 +1027,11 @@
                       "title":  "Schedule time zone converted",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review cron in UTC; DST behavior differs.",
+                      "remediation":  "When a scheduled Azure pipeline uses a local time zone, convert the cron to UTC and review daylight-saving changes before scheduling it in GitHub.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "approximated"
+                      ,"example": {"ado": "schedules:\n- cron: '30 2 * * *'\n  timezone: Europe/Rome", "github": "on:\n  schedule:\n  - cron: '30 1 * * *'", "output": "{\"code\":\"TRL-CONV-0006\",\"severity\":\"warning\",\"params\":{\"construct\":\"schedule\",\"property\":\"timezone\"}} (normalize test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0007",
@@ -1033,10 +1039,11 @@
                       "title":  "Runner/image mapped to a pinned label",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review the dated mapping (`*-latest` aliases diverge across platforms).",
+                      "remediation":  "When an Azure image maps to a dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` aliases can diverge.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "approximated"
+                      ,"example": {"ado": "pool:\n  vmImage: ubuntu-latest\njobs:\n- job: build\n  steps:\n  - script: echo build", "github": "jobs:\n  build:\n    runs-on: ubuntu-22.04\n    steps:\n    - run: echo build", "output": "{\"code\":\"TRL-CONV-0007\",\"severity\":\"warning\",\"params\":{\"construct\":\"runner\",\"property\":\"vmImage\"}} (runner mapping test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0008",
@@ -1044,10 +1051,11 @@
                       "title":  "Source property has no IR field and is preserved in a provider extension",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review `params.construct`; the value is kept under the `x-azure-pipelines` extension and ignored by cross-dialect emitters.",
+                      "remediation":  "When `params.construct` has no IR field, review its value under `x-azure-pipelines` and reproduce it manually because other emitters ignore that extension.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "approximated"
+                      ,"example": {"ado": "steps:\n- script: echo hi\n  displayName: Hello", "github": "steps:\n- name: Hello\n  run: echo hi", "output": "{\"code\":\"TRL-CONV-0008\",\"severity\":\"warning\",\"params\":{\"construct\":\"displayName\",\"property\":\"source\"}} (normalize test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0009",
@@ -1055,10 +1063,11 @@
                       "title":  "Azure Pipelines macro or runtime expression kept as literal text",
                       "severity":  "info",
                       "exitClass":  "none",
-                      "remediation":  "Evaluate with the variable-precedence pass before emitting; the text is preserved verbatim.",
+                      "remediation":  "When Azure macro or runtime text remains literal, resolve it with the variable-precedence pass or replace it with an explicit GitHub expression before emitting.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "exact"
+                      ,"example": {"ado": "variables:\n  buildName: $(Build.BuildNumber)\nsteps:\n- script: echo $(buildName)", "github": "env:\n  buildName: $(Build.BuildNumber)\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - run: echo $(buildName)", "output": "{\"code\":\"TRL-CONV-0009\",\"severity\":\"info\",\"params\":{\"construct\":\"variable\",\"property\":\"value\"}} (normalize test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CONV-0010",
@@ -1066,9 +1075,10 @@
                       "title":  "Template construct reached normalization unresolved",
                       "severity":  "error",
                       "exitClass":  "error",
-                      "remediation":  "Run the template resolver first; normalization requires a fully expanded pipeline.",
+                      "remediation":  "When an unresolved template reaches normalization, run the template resolver and convert the fully expanded pipeline instead.",
                       "since":  "0.1.0",
                       "status":  "active"
+                      ,"example": {"ado": "parameters:\n- name: image\n  type: string\njobs:\n- job: build\n  pool:\n    vmImage: ${{ parameters.image }}", "github": "jobs:\n  build:\n    runs-on: ${{ inputs.image }}\n    steps:\n    - run: echo build", "output": "{\"code\":\"TRL-CONV-0010\",\"severity\":\"error\",\"params\":{\"construct\":\"pool.vmImage\"}} (normalize test corpus; not reachable from the single-file CLI)"}
                   },
                   {
                       "code":  "TRL-CAT-0001",

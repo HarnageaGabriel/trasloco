@@ -11,10 +11,32 @@
 
 ## Remediation
 
-Review the semantic difference described in `params.difference`.
+When Azure and GitHub execute a construct differently, compare `params.difference` and adjust the workflow before enabling it.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+jobs:
+- job: build
+  steps:
+  - script: echo build
+    condition: succeededOrFailed()
+```
+
+GitHub Actions output:
+
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - run: echo build
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0001", "severity": "warning", "params": {}}
+{"code":"TRL-CONV-0001","severity":"warning","params":{"difference":"condition succeededOrFailed() is approximated"}} (emit test corpus; not reachable from the single-file CLI)
 ```

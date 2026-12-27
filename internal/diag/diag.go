@@ -119,7 +119,17 @@ type Entry struct {
 	Status      string         `json:"status" yaml:"status"`
 	ReplacedBy  *string        `json:"replacedBy,omitempty" yaml:"replacedBy,omitempty"`
 	Params      []string       `json:"params,omitempty" yaml:"params,omitempty"`
+	Example     *Example       `json:"example,omitempty" yaml:"example,omitempty"`
 	History     []HistoryEntry `json:"history,omitempty" yaml:"history,omitempty"`
+}
+
+// Example is the source, emitted workflow, and diagnostic output shown on a
+// generated diagnostic page. It is optional so existing registry entries stay
+// valid.
+type Example struct {
+	ADO    string `json:"ado" yaml:"ado"`
+	GitHub string `json:"github" yaml:"github"`
+	Output string `json:"output" yaml:"output"`
 }
 
 // HistoryEntry records a compatible registry metadata change.

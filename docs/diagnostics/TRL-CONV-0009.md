@@ -11,10 +11,33 @@
 
 ## Remediation
 
-Evaluate with the variable-precedence pass before emitting; the text is preserved verbatim.
+When Azure macro or runtime text remains literal, resolve it with the variable-precedence pass or replace it with an explicit GitHub expression before emitting.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+  buildName: $(Build.BuildNumber)
+steps:
+- script: echo $(buildName)
+```
+
+GitHub Actions output:
+
+```yaml
+env:
+  buildName: $(Build.BuildNumber)
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - run: echo $(buildName)
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0009", "severity": "info", "params": {}}
+{"code":"TRL-CONV-0009","severity":"info","params":{"construct":"variable","property":"value"}} (normalize test corpus; not reachable from the single-file CLI)
 ```

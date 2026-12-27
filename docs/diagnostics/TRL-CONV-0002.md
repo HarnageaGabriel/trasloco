@@ -11,10 +11,33 @@
 
 ## Remediation
 
-Emitted as an explicitly failing step; implement manually.
+When the target has no equivalent for the construct, replace the failing placeholder with the required GitHub Actions steps before enabling the workflow.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+jobs:
+- job: build
+  steps:
+  - task: PublishBuildArtifacts@1
+```
+
+GitHub Actions output:
+
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - run: |
+        echo 'unsupported Azure task'
+        exit 1
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0002", "severity": "warning", "params": {}}
+{"code":"TRL-CONV-0002","severity":"warning","params":{"construct":"task"}} (emit test corpus; not reachable from the single-file CLI)
 ```

@@ -11,10 +11,28 @@
 
 ## Remediation
 
-Review `params.construct`; the value is kept under the `x-azure-pipelines` extension and ignored by cross-dialect emitters.
+When `params.construct` has no IR field, review its value under `x-azure-pipelines` and reproduce it manually because other emitters ignore that extension.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo hi
+  displayName: Hello
+```
+
+GitHub Actions output:
+
+```yaml
+steps:
+- name: Hello
+  run: echo hi
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0008", "severity": "warning", "params": {}}
+{"code":"TRL-CONV-0008","severity":"warning","params":{"construct":"displayName","property":"source"}} (normalize test corpus; not reachable from the single-file CLI)
 ```

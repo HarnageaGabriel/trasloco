@@ -11,10 +11,28 @@
 
 ## Remediation
 
-Add the trigger manually or accept loss.
+When an Azure trigger has no GitHub equivalent, add the intended GitHub event manually and verify it before relying on the workflow.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+schedules:
+- cron: '0 0 * * *'
+  always: true
+```
+
+GitHub Actions output:
+
+```yaml
+on:
+  workflow_dispatch:
+  # schedule must be added manually
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0005", "severity": "warning", "params": {}}
+{"code":"TRL-CONV-0005","severity":"warning","params":{"construct":"schedule"}} (emit specification/test corpus; not reachable from the single-file CLI)
 ```

@@ -11,10 +11,28 @@
 
 ## Remediation
 
-Review cron in UTC; DST behavior differs.
+When a scheduled Azure pipeline uses a local time zone, convert the cron to UTC and review daylight-saving changes before scheduling it in GitHub.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+schedules:
+- cron: '30 2 * * *'
+  timezone: Europe/Rome
+```
+
+GitHub Actions output:
+
+```yaml
+on:
+  schedule:
+  - cron: '30 1 * * *'
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CONV-0006", "severity": "warning", "params": {}}
+{"code":"TRL-CONV-0006","severity":"warning","params":{"construct":"schedule","property":"timezone"}} (normalize test corpus; not reachable from the single-file CLI)
 ```
