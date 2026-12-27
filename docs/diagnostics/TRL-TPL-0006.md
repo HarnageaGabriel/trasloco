@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Make the path static or convert manually.
-
-## Example
-
-```json
-{"code": "TRL-TPL-0006", "severity": "warning", "params": {}}
-```
+Replace the dynamic `template:` path with a static repository-relative path so the template can be resolved, or convert the affected step or job manually.

@@ -38,8 +38,17 @@ type Catalog struct {
 	action         map[string]*LockedAction
 }
 
-// Load reads all optional catalog files from fsys, validates them, and builds indexes.
+// Load reads available catalog files from fsys, validates them, and builds indexes.
 func Load(ctx context.Context, fsys fs.FS, collector *diag.Collector) (*Catalog, error) {
+	return load(ctx, fsys, collector, false)
+}
+
+// LoadRequired reads the catalog files required by lint, validates them, and builds indexes.
+func LoadRequired(ctx context.Context, fsys fs.FS, collector *diag.Collector) (*Catalog, error) {
+	return load(ctx, fsys, collector, true)
+}
+
+func load(ctx context.Context, fsys fs.FS, collector *diag.Collector, required bool) (*Catalog, error) {
 	c := &Catalog{}
 	if err := ctx.Err(); err != nil {
 		return c, err
@@ -52,6 +61,9 @@ func Load(ctx context.Context, fsys fs.FS, collector *diag.Collector) (*Catalog,
 		}
 		data, err := fs.ReadFile(fsys, name)
 		if errors.Is(err, fs.ErrNotExist) {
+			if required {
+				failures = append(failures, catalogError(name, "required catalog file is missing", collector))
+			}
 			return false
 		}
 		if err != nil {

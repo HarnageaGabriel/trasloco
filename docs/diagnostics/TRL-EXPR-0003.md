@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Review: compile-time vs runtime evaluation semantics differ.
-
-## Example
-
-```json
-{"code": "TRL-EXPR-0003", "severity": "warning", "params": {}}
-```
+Review the translated expression: its evaluation phase (compile time or runtime) differs from Azure Pipelines, so verify the value is available when GitHub Actions evaluates it or move the logic into a step.

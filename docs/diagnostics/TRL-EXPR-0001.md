@@ -10,10 +10,45 @@
 
 ## Remediation
 
-Fix the expression at the reported column.
+Fix the Azure Pipelines expression at the reported position: correct its syntax, function names and argument count, use status functions only where their arguments and context are valid, and place each `${{ elseif }}`/`${{ else }}` directive directly after an `if` or `elseif` as a mapping key.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo hi
+  condition: and(succeeded(), eq(1,))
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-EXPR-0001", "severity": "error", "params": {}}
+{
+  "code": "TRL-EXPR-0001",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "expected expression",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 3,
+    "col": 36,
+    "endLine": 3,
+    "endCol": 36,
+    "offset": 60,
+    "endOffset": 60
+  },
+  "resource": null,
+  "remediation": "Fix the Azure Pipelines expression at the reported position: correct its syntax, function names and argument count, use status functions only where their arguments and context are valid, and place each `${{ elseif }}`/`${{ else }}` directive directly after an `if` or `elseif` as a mapping key.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-EXPR-0001.md",
+  "params": {
+    "offset": 22
+  }
+}
+
 ```
