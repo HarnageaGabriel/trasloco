@@ -11,7 +11,7 @@ import (
 
 var (
 	pipelineIdentifier        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	resourceIdentifierPattern = regexp.MustCompile(`^[-_A-Za-z0-9]+$`)
+	resourceIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][-A-Za-z0-9_]*$`)
 )
 
 func (p *parser) identifier(value *ast.Scalar, kind string) {

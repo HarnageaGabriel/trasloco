@@ -10,10 +10,44 @@
 
 ## Remediation
 
-Remove the anchor or alias for this YAML dialect.
+Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo one
+  env: &shared
+    MODE: fast
+- script: echo two
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0008", "severity": "error", "params": {}}
+{
+  "code": "TRL-PARSE-0008",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "YAML anchors and aliases are not allowed",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 3,
+    "col": 8,
+    "endLine": 4,
+    "endCol": 15,
+    "offset": 33,
+    "endOffset": 55
+  },
+  "resource": null,
+  "remediation": "Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0008.md"
+}
+
 ```

@@ -10,10 +10,44 @@
 
 ## Remediation
 
-Use the value type required by the dialect at this position.
+Replace the value with the YAML kind named in `params.expected` (found `params.actual`), then rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps: echo hello
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0006", "severity": "error", "params": {"actual": "<actual>", "expected": "<expected>"}}
+{
+  "code": "TRL-PARSE-0006",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "steps: expected sequence, found scalar",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 1,
+    "col": 8,
+    "endLine": 1,
+    "endCol": 18,
+    "offset": 7,
+    "endOffset": 17
+  },
+  "resource": null,
+  "remediation": "Replace the value with the YAML kind named in `params.expected` (found `params.actual`), then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0006.md",
+  "params": {
+    "actual": "scalar",
+    "expected": "sequence"
+  }
+}
+
 ```

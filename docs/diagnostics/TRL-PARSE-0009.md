@@ -10,10 +10,50 @@
 
 ## Remediation
 
-Replace the merge key with explicit mapping entries.
+Replace the `<<` merge key at the reported position with explicit mapping entries.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+jobs:
+- job: Base
+  pool: &pool
+    vmImage: ubuntu-latest
+  steps:
+  - script: echo base
+- job: Derived
+  pool:
+    <<: *pool
+  steps:
+  - script: echo derived
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0009", "severity": "error", "params": {}}
+{
+  "code": "TRL-PARSE-0009",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "YAML merge keys are not allowed",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 9,
+    "col": 5,
+    "endLine": 9,
+    "endCol": 7,
+    "offset": 117,
+    "endOffset": 119
+  },
+  "resource": null,
+  "remediation": "Replace the `\u003c\u003c` merge key at the reported position with explicit mapping entries.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0009.md"
+}
+
 ```

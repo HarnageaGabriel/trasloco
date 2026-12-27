@@ -10,10 +10,46 @@
 
 ## Remediation
 
-Place elseif and else directly after an if or elseif directive, and give each directive a body.
+Write the `params.directive` directive directly after an `if` or `elseif` in the same block, and give each directive a non-empty body.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo hi
+  ${{ else }}:
+    displayName: x
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0013", "severity": "error", "params": {"directive": "<directive>"}}
+{
+  "code": "TRL-PARSE-0013",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "else directive has no preceding if",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 3,
+    "col": 3,
+    "endLine": 3,
+    "endCol": 14,
+    "offset": 27,
+    "endOffset": 38
+  },
+  "resource": null,
+  "remediation": "Write the `params.directive` directive directly after an `if` or `elseif` in the same block, and give each directive a non-empty body.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0013.md",
+  "params": {
+    "directive": "else"
+  }
+}
+
 ```

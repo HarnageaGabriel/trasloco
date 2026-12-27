@@ -10,10 +10,48 @@
 
 ## Remediation
 
-Remove the duplicate key.
+Remove the duplicate key at the reported position; keys are case-insensitive and the first definition wins.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+name: a
+name: b
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0003", "severity": "error", "params": {}}
+{
+  "code": "TRL-PARSE-0003",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "duplicate mapping key \"name\"; first defined at 1:1",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 1,
+    "endLine": 2,
+    "endCol": 5,
+    "offset": 8,
+    "endOffset": 12
+  },
+  "resource": null,
+  "remediation": "Remove the duplicate key at the reported position; keys are case-insensitive and the first definition wins.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0003.md",
+  "params": {
+    "duplicateCol": 1,
+    "duplicateLine": 2,
+    "firstCol": 1,
+    "firstLine": 1,
+    "key": "name"
+  }
+}
+
 ```

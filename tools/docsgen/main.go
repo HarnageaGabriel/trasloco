@@ -79,7 +79,13 @@ func page(entry diag.Entry) string {
 		if entry.Example.ReportFinding {
 			diagnosticLabel = "Report finding"
 		}
-		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\n%s:\n\n```yaml\n%s\n```\n\n%s:\n\n```json\n%s\n```\n", entry.Example.ADO, outputLabel, entry.Example.GitHub, diagnosticLabel, entry.Example.Output)
+		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\n", entry.Example.ADO)
+		if entry.Example.GitHub != "" {
+			fmt.Fprintf(&b, "%s:\n\n```yaml\n%s\n```\n\n", outputLabel, entry.Example.GitHub)
+		} else {
+			b.WriteString("No GitHub Actions workflow is emitted.\n\n")
+		}
+		fmt.Fprintf(&b, "%s:\n\n```json\n%s\n```\n", diagnosticLabel, entry.Example.Output)
 	} else if !entry.OmitExample {
 		b.WriteString("\n\n## Example\n\n")
 		fmt.Fprintf(&b, "```json\n%s\n```\n", example(entry))
