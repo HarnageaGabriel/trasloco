@@ -229,7 +229,8 @@ caps how many repositories are checked. Tokens are read only from `GH_TOKEN` /
 `GITHUB_TOKEN` and `AZURE_DEVOPS_EXT_PAT` (never from flags): they are never
 logged, never written to reports or errors, and never placed in clone URLs; git
 receives them only through a per-process `http.extraheader` configuration for
-the expected host. A missing organization or project exits 64; authentication,
+the expected host. Organization clone URLs must use HTTPS and match the
+provider's expected host; other URLs are skipped. A missing organization or project exits 64; authentication,
 permission and rate-limit failures exit 1 without echoing the token.
 
 ```sh

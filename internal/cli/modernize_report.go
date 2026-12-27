@@ -106,7 +106,7 @@ func writeModernizeText(out io.Writer, result modernizeResult) error {
 			continue
 		}
 		path, line, column := modernizeDiagnosticLocation(d)
-		fmt.Fprintf(&builder, "%s:%d:%d  %s  %s\n", path, line, column, d.Code, d.Message)
+		fmt.Fprintf(&builder, "%s:%d:%d  %s  %s\n", escapeModernizeText(path), line, column, escapeModernizeText(d.Code), escapeModernizeText(d.Message))
 	}
 	previous := ""
 	for _, finding := range actionable {
@@ -159,7 +159,7 @@ func writeModernizeText(out io.Writer, result modernizeResult) error {
 			if !root.Pass {
 				status = "fail"
 			}
-			fmt.Fprintf(&builder, "%s: %d YAML file(s) scanned, %d actionable finding(s) [%s]\n", root.Path, root.FilesScanned, root.Findings, status)
+			fmt.Fprintf(&builder, "%s: %d YAML file(s) scanned, %d actionable finding(s) [%s]\n", escapeModernizeText(root.Path), root.FilesScanned, root.Findings, status)
 		}
 	}
 	_, err := io.WriteString(out, builder.String())
@@ -183,11 +183,11 @@ func writeTextFinding(builder *strings.Builder, finding modernize.Finding) {
 		}
 	}
 	fmt.Fprintf(builder, "%s:%d:%d  %s -> %s  [%s]\n    %s\n",
-		finding.Path, finding.Line, finding.Column, finding.RetiredTask, replacement, label, finding.Action)
+		escapeModernizeText(finding.Path), finding.Line, finding.Column, escapeModernizeText(finding.RetiredTask), escapeModernizeText(replacement), escapeModernizeText(label), escapeModernizeText(finding.Action))
 	for _, note := range finding.RewriteNotes {
-		fmt.Fprintf(builder, "    %s\n", note)
+		fmt.Fprintf(builder, "    %s\n", escapeModernizeText(note))
 	}
-	fmt.Fprintf(builder, "    More: %s\n", helpOf(finding))
+	fmt.Fprintf(builder, "    More: %s\n", escapeModernizeText(helpOf(finding)))
 }
 
 func helpOf(finding modernize.Finding) string {

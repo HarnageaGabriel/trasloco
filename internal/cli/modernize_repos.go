@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -40,7 +41,7 @@ const (
 	modernizeAPITimeout       = 30 * time.Second
 	modernizeAPIResponseLimit = 8 << 20
 	modernizeMaxOrgPages      = 1000
-	modernizeOrgSafetyMargin  = 100
+	modernizeOrgRequestBudget = 50
 )
 
 // API bases are variables so tests can point them at httptest servers.
@@ -69,11 +70,24 @@ func validateModernizeAPIText(value, field string) error {
 		return fmt.Errorf("%s is empty", field)
 	}
 	for _, r := range value {
-		if unicode.IsControl(r) {
-			return fmt.Errorf("%s contains control characters", field)
+		if !modernizeTextRuneAllowed(r) {
+			return fmt.Errorf("%s contains non-printable or format characters", field)
 		}
 	}
 	return nil
+}
+
+func modernizeTextRuneAllowed(r rune) bool {
+	return unicode.IsPrint(r) && !unicode.IsControl(r) && !unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
+}
+
+func escapeModernizeText(value string) string {
+	return strings.Map(func(r rune) rune {
+		if modernizeTextRuneAllowed(r) {
+			return r
+		}
+		return '\ufffd'
+	}, value)
 }
 
 type modernizeRepo struct {
@@ -250,6 +264,9 @@ func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options moderniz
 	pages := 0
 	for endpoint != "" {
 		pages++
+		if pages > modernizeOrgRequestBudget {
+			return nil, nil, fmt.Errorf("GitHub organization %q: request budget exceeded %d pages while collecting eligible repositories", options.githubOrg, modernizeOrgRequestBudget)
+		}
 		if pages > modernizeMaxOrgPages {
 			return nil, nil, fmt.Errorf("GitHub organization %q: pagination exceeded %d pages", options.githubOrg, modernizeMaxOrgPages)
 		}
@@ -289,13 +306,18 @@ func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options moderniz
 			if clone == "" {
 				clone = "https://github.com/" + label + ".git"
 			}
-			cloneURL, err := modernizeRepoCloneURL(clone)
+			cloneURL, err := modernizeOrgCloneURL(clone, "GitHub", baseURL.Host, "")
 			if err != nil {
-				return nil, nil, fmt.Errorf("GitHub repository %q: %w", modernizeRepoLabel(label), err)
+				_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: GitHub repository %s skipped: %s\n", escapeModernizeText(modernizeRepoLabel(label)), escapeModernizeText(err.Error()))
+				continue
 			}
 			repos = append(repos, modernizeRepo{label: modernizeRepoLabel(label), url: cloneURL})
+			if len(repos) > options.maxRepos {
+				break
+			}
 		}
-		if len(repos) >= options.maxRepos+modernizeOrgSafetyMargin {
+		if len(repos) > options.maxRepos {
+			_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: GitHub organization %s truncated at --max-repos=%d\n", escapeModernizeText(options.githubOrg), options.maxRepos)
 			break
 		}
 		if endpoint, err = modernizeNextLink(headers, endpoint); err != nil {
@@ -324,6 +346,9 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 	pages := 0
 	for endpoint != "" {
 		pages++
+		if pages > modernizeOrgRequestBudget {
+			return nil, nil, fmt.Errorf("azure DevOps organization %q: request budget exceeded %d pages while collecting eligible repositories", options.adoOrg, modernizeOrgRequestBudget)
+		}
 		if pages > modernizeMaxOrgPages {
 			return nil, nil, fmt.Errorf("azure DevOps organization %q: pagination exceeded %d pages", options.adoOrg, modernizeMaxOrgPages)
 		}
@@ -355,13 +380,18 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 				clone = baseURL.String() + "/" + url.PathEscape(options.adoOrg) + "/" + url.PathEscape(options.adoProject) +
 					"/_git/" + url.PathEscape(name)
 			}
-			cloneURL, err := modernizeRepoCloneURL(clone)
+			cloneURL, err := modernizeOrgCloneURL(clone, "Azure DevOps", baseURL.Host, options.adoOrg)
 			if err != nil {
-				return nil, nil, fmt.Errorf("azure DevOps repository %q: %w", modernizeRepoLabel(label), err)
+				_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: Azure DevOps repository %s skipped: %s\n", escapeModernizeText(modernizeRepoLabel(label)), escapeModernizeText(err.Error()))
+				continue
 			}
 			repos = append(repos, modernizeRepo{label: modernizeRepoLabel(label), url: cloneURL})
+			if len(repos) > options.maxRepos {
+				break
+			}
 		}
-		if len(repos) >= options.maxRepos+modernizeOrgSafetyMargin {
+		if len(repos) > options.maxRepos {
+			_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: Azure DevOps organization %s truncated at --max-repos=%d\n", escapeModernizeText(options.adoOrg), options.maxRepos)
 			break
 		}
 		token := headers.Get("x-ms-continuationtoken")
@@ -379,6 +409,39 @@ func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernize
 		endpoint = next.String()
 	}
 	return finalizeModernizeOrgRepos(repos, options.maxRepos), auth, nil
+}
+
+func modernizeOrgCloneURL(raw, provider, apiHost, adoOrg string) (string, error) {
+	clone, err := modernizeRepoCloneURL(raw)
+	if err != nil {
+		return "", err
+	}
+	injectedHost := (provider == "GitHub" && apiHost != "api.github.com") || (provider == "Azure DevOps" && apiHost != "dev.azure.com")
+	parsed, err := url.Parse(clone)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+		if injectedHost && parsed.Host == "" && !strings.Contains(raw, "://") {
+			return clone, nil
+		}
+		return "", errors.New("clone URL must be an HTTPS URL without userinfo")
+	}
+	if net.ParseIP(parsed.Hostname()) != nil && parsed.Host != apiHost {
+		return "", errors.New("clone URL host must not be an IP literal")
+	}
+	if injectedHost {
+		if parsed.Host != apiHost {
+			return "", errors.New("clone URL host does not match the API host")
+		}
+		return clone, nil
+	}
+	host := strings.ToLower(parsed.Hostname())
+	allowed := provider == "GitHub" && host == "github.com"
+	if provider == "Azure DevOps" {
+		allowed = host == "dev.azure.com" || host == strings.ToLower(adoOrg)+".visualstudio.com"
+	}
+	if !allowed || parsed.Port() != "" {
+		return "", errors.New("clone URL host is not an allowed provider host")
+	}
+	return clone, nil
 }
 
 func finalizeModernizeOrgRepos(repos []modernizeRepo, maxRepos int) []modernizeRepo {
@@ -600,6 +663,7 @@ func modernizeRepoCloneURL(line string) (string, error) {
 
 func cloneModernizeRepo(ctx context.Context, cloneURL, dest, hooks string, auth *modernizeRepoAuth) error {
 	args := []string{
+		"-c", "credential.helper=",
 		"-c", "protocol.allow=never",
 		"-c", "protocol.https.allow=always",
 		"-c", "protocol.ssh.allow=always",
@@ -630,7 +694,17 @@ func cloneModernizeRepo(ctx context.Context, cloneURL, dest, hooks string, auth 
 // environment, scoped to the expected HTTPS host. The token never enters a
 // clone URL or a config file.
 func modernizeCloneEnv(cloneURL string, auth *modernizeRepoAuth) []string {
-	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
+	env := make([]string, 0, len(os.Environ())+2)
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if name == "GH_TOKEN" || name == "GITHUB_TOKEN" || name == "AZURE_DEVOPS_EXT_PAT" ||
+			strings.HasPrefix(name, "GIT_ASKPASS") || strings.HasPrefix(name, "SSH_ASKPASS") ||
+			strings.HasPrefix(name, "GIT_TRACE") || strings.HasPrefix(name, "GIT_CONFIG_") {
+			continue
+		}
+		env = append(env, entry)
+	}
+	env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
 	if auth == nil || auth.header == "" || auth.host == "" || auth.scheme == "" {
 		return env
 	}
@@ -734,6 +808,11 @@ func modernizeBlobSize(text string) (int64, bool) {
 func modernizeTreePath(seen map[string]struct{}, name string) (string, error) {
 	if name == "" {
 		return "", errors.New("tree entry has an empty path")
+	}
+	for _, r := range name {
+		if !modernizeTextRuneAllowed(r) {
+			return "", fmt.Errorf("unsafe tree entry %q", escapeModernizeText(name))
+		}
 	}
 	for _, component := range strings.Split(name, "/") {
 		if component == "" || component == "." || component == ".." {

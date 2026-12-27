@@ -84,9 +84,9 @@ func writeTextRewrittenStep(builder *strings.Builder, d diag.Diagnostic) bool {
 		return false
 	}
 	path, line, column := modernizeDiagnosticLocation(d)
-	fmt.Fprintf(builder, "%s:%d:%d  %v -> %v  [rewritten]\n", path, line, column, d.Params["from"], d.Params["to"])
+	fmt.Fprintf(builder, "%s:%d:%d  %s -> %s  [rewritten]\n", escapeModernizeText(path), line, column, escapeModernizeText(fmt.Sprint(d.Params["from"])), escapeModernizeText(fmt.Sprint(d.Params["to"])))
 	for _, change := range rewriteChangeLines(d) {
-		fmt.Fprintf(builder, "    %s\n", change)
+		fmt.Fprintf(builder, "    %s\n", escapeModernizeText(change))
 	}
 	return true
 }

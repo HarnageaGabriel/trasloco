@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -8,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
 )
 
 func gitBareRepo(t *testing.T, files map[string]string) string {
@@ -173,6 +176,40 @@ func TestModernizeRepoCloneURL(t *testing.T) {
 		} else if strings.Contains(err.Error(), "supersecret") {
 			t.Fatalf("%q: error leaked the credential: %v", line, err)
 		}
+	}
+}
+
+func TestModernizeCloneEnvScrubsCredentialsAndScopesHeader(t *testing.T) {
+	t.Setenv("GH_TOKEN", "gh-secret")
+	t.Setenv("GITHUB_TOKEN", "github-secret")
+	t.Setenv("AZURE_DEVOPS_EXT_PAT", "ado-secret")
+	t.Setenv("GIT_ASKPASS", "askpass")
+	t.Setenv("SSH_ASKPASS", "ssh-askpass")
+	t.Setenv("GIT_TRACE", "1")
+	t.Setenv("GIT_CONFIG_COUNT", "2")
+	auth := &modernizeRepoAuth{scheme: "https", host: "github.com", header: "Bearer gh-secret"}
+	env := strings.Join(modernizeCloneEnv("https://github.com/acme/repo.git", auth), "\n")
+	for _, value := range []string{"GH_TOKEN=", "GITHUB_TOKEN=", "AZURE_DEVOPS_EXT_PAT=", "GIT_ASKPASS=", "SSH_ASKPASS=", "GIT_TRACE="} {
+		if strings.Contains(env, value) {
+			t.Fatalf("child environment contains %q: %s", value, env)
+		}
+	}
+	if strings.Contains(env, "GIT_CONFIG_COUNT=2") || strings.Count(env, "GIT_CONFIG_COUNT=1") != 1 {
+		t.Fatalf("inherited git config was not scrubbed: %s", env)
+	}
+	if !strings.Contains(env, "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader") || !strings.Contains(env, "GIT_TERMINAL_PROMPT=0") {
+		t.Fatalf("header is not host-scoped: %s", env)
+	}
+}
+
+func TestModernizeTextReportEscapesUnsafeUnicode(t *testing.T) {
+	var out bytes.Buffer
+	result := modernizeResult{findings: []modernize.Finding{{Path: "bad\u2028\u2029\u202e\u200b.yml", RetiredTask: "task", Action: "action"}}}
+	if err := writeModernizeText(&out, result); err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(out.String(), "\u2028\u2029\u202e\u200b") || strings.Contains(out.String(), "bad\n") {
+		t.Fatalf("unsafe text was emitted: %q", out.String())
 	}
 }
 

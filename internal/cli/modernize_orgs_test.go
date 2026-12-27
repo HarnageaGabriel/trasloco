@@ -336,8 +336,30 @@ func TestModernizeEnumerationCapsUniquePagination(t *testing.T) {
 	modernizeGitHubAPIBase = server.URL
 	t.Cleanup(func() { modernizeGitHubAPIBase = previous })
 	code, _, stderr := executeModernizeWithEnv(t, map[string]string{}, "modernize", "--github-org", "acme", "--max-repos", "1")
-	if code != ExitError || requests != modernizeMaxOrgPages || !strings.Contains(stderr, "pagination exceeded") {
+	if code != ExitError || requests != modernizeOrgRequestBudget || !strings.Contains(stderr, "request budget exceeded") {
 		t.Fatalf("pagination cap: exit=%d requests=%d stderr=%q", code, requests, stderr)
+	}
+}
+
+func TestModernizeEnumerationSkipsUntrustedCloneHost(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"full_name":"acme/bad","clone_url":"https://evil.example/acme/bad.git"}]`)
+	}))
+	defer server.Close()
+	previous := modernizeGitHubAPIBase
+	modernizeGitHubAPIBase = server.URL
+	t.Cleanup(func() { modernizeGitHubAPIBase = previous })
+
+	code, output, stderr := executeModernizeWithEnv(t, map[string]string{}, "modernize", "--github-org", "acme", "--format", "json")
+	if code != ExitOK || !strings.Contains(stderr, "acme/bad") || !strings.Contains(stderr, "skipped") {
+		t.Fatalf("untrusted clone host: exit=%d stderr=%q", code, stderr)
+	}
+	var report repoReport
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Roots) != 0 {
+		t.Fatalf("roots = %#v", report.Roots)
 	}
 }
 
