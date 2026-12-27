@@ -11,10 +11,43 @@
 
 ## Remediation
 
-Use the replacement task named in the report; the inputs are identical.
+Use the task named in `replacements`; its existing inputs are compatible.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CopyFiles@1
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CopyFiles@2
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0001", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0001",
+  "severity": "warning",
+  "path": "azure-pipelines.yml",
+  "line": 2,
+  "column": 9,
+  "retiredTask": "CopyFiles@1",
+  "class": "A",
+  "replacements": [
+    "CopyFiles@2"
+  ],
+  "action": "Replace CopyFiles@1 with CopyFiles@2.",
+  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+  "help": "https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/"
+}
+
 ```

@@ -11,10 +11,45 @@
 
 ## Remediation
 
-Replace the retired task by hand where the value is used.
+Resolve the task reference to a supported task name and replace the value by hand; dynamic references cannot be rewritten safely.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+parameters:
+- name: taskName
+  type: string
+  default: CopyFiles@1
+steps:
+- task: ${{ parameters.taskName }}
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+parameters:
+- name: taskName
+  type: string
+  default: CopyFiles@1
+steps:
+- task: ${{ parameters.taskName }}
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0005", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0005",
+  "severity": "warning",
+  "path": "azure-pipelines.yml",
+  "line": 4,
+  "column": 12,
+  "retiredTask": "CopyFiles@1",
+  "action": "Cannot determine the task version; replace the retired task reference by hand."
+}
+
 ```

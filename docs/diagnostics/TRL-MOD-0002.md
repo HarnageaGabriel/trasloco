@@ -11,10 +11,50 @@
 
 ## Remediation
 
-Use the replacement task and change its inputs as described in the report; test the pipeline.
+Use the task named in `replacements`, review its inputs as `action` says, and test the pipeline.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: ServiceFabricUpdateAppVersions@1
+  inputs:
+    applicationPackagePath: pkg
+    versionSuffix: .$(Build.BuildNumber)
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: ServiceFabricUpdateManifests@2
+  inputs:
+    applicationPackagePath: pkg
+    versionSuffix: .$(Build.BuildNumber)
+    updateType: 'Manifest versions'
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0002", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0002",
+  "severity": "warning",
+  "path": "azure-pipelines.yml",
+  "line": 2,
+  "column": 9,
+  "retiredTask": "ServiceFabricUpdateAppVersions@1",
+  "class": "B",
+  "replacements": [
+    "ServiceFabricUpdateManifests@2"
+  ],
+  "action": "Replace ServiceFabricUpdateAppVersions@1 with ServiceFabricUpdateManifests@2 and review the replacement inputs before updating the pipeline.",
+  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+  "help": "https://harnageagabriel.github.io/trasloco/tasks/servicefabricupdateappversions-1/"
+}
+
 ```

@@ -11,10 +11,40 @@
 
 ## Remediation
 
-Follow the official guidance in `action`.
+Remove or manually reimplement the task according to the `action` guidance, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: AppCenterDistribute@2
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: AppCenterDistribute@2
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0004", "severity": "error", "params": {}}
+{
+  "code": "TRL-MOD-0004",
+  "severity": "error",
+  "path": "azure-pipelines.yml",
+  "line": 2,
+  "column": 9,
+  "retiredTask": "AppCenterDistribute@2",
+  "class": "D",
+  "action": "Move app distribution to the App Store/TestFlight or Google Play Azure Pipelines extensions.",
+  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+  "help": "https://harnageagabriel.github.io/trasloco/tasks/appcenterdistribute-2/"
+}
+
 ```

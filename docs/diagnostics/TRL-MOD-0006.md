@@ -11,10 +11,58 @@
 
 ## Remediation
 
-Change the input named in `params.input` by hand, then re-run.
+Change or remove the input named in `params.input` as required by the replacement, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: ServiceFabricUpdateAppVersions@1
+  inputs:
+    applicationPackagePath: pkg
+    updateOnlyChanged: true
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: ServiceFabricUpdateAppVersions@1
+  inputs:
+    applicationPackagePath: pkg
+    updateOnlyChanged: true
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0006", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0006",
+  "severity": "warning",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Input cannot be migrated automatically",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 5,
+    "col": 5,
+    "endLine": 5,
+    "endCol": 22,
+    "offset": 94,
+    "endOffset": 111
+  },
+  "resource": null,
+  "remediation": "Change or remove the input named in `params.input` as required by the replacement, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0006.md",
+  "params": {
+    "from": "ServiceFabricUpdateAppVersions@1",
+    "input": "updateOnlyChanged",
+    "reason": "guard-condition"
+  }
+}
+
 ```

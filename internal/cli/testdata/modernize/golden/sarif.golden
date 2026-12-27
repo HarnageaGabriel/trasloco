@@ -15,7 +15,7 @@
                 "text": "Retired task with a drop-in replacement"
               },
               "help": {
-                "text": "Use the replacement task named in the report; the inputs are identical."
+                "text": "Use the task named in `replacements`; its existing inputs are compatible."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -29,7 +29,7 @@
                 "text": "Retired task whose replacement needs input changes"
               },
               "help": {
-                "text": "Use the replacement task and change its inputs as described in the report; test the pipeline."
+                "text": "Use the task named in `replacements`, review its inputs as `action` says, and test the pipeline."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -43,7 +43,7 @@
                 "text": "Retired task needs a manual migration"
               },
               "help": {
-                "text": "Use `replacements` and follow `action`; no automatic mapping is documented."
+                "text": "Manually replace the task using the `replacements` and `action` values, then rerun modernization."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -57,7 +57,7 @@
                 "text": "Retired task has no replacement task"
               },
               "help": {
-                "text": "Follow the official guidance in `action`."
+                "text": "Remove or manually reimplement the task according to the `action` guidance, then rerun modernization."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -71,7 +71,7 @@
                 "text": "Task reference is not static or names a retired task as a string"
               },
               "help": {
-                "text": "Replace the retired task by hand where the value is used."
+                "text": "Resolve the task reference to a supported task name and replace the value by hand; dynamic references cannot be rewritten safely."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -85,7 +85,7 @@
                 "text": "Extension task with a retired built-in name not rewritten"
               },
               "help": {
-                "text": "None; check that the extension task is not retired by its publisher."
+                "text": "Confirm with the extension publisher that the namespaced task is supported; trasloco does not rewrite it as a built-in task."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {

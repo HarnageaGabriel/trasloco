@@ -11,10 +11,57 @@
 
 ## Remediation
 
-Write `inputs` as a block mapping without directives, or migrate by hand.
+Rewrite the step so `inputs` is a plain block mapping without directives or flow syntax, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CopyFiles@1
+  ${{ if true }}:
+    inputs:
+      Contents: '**'
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CopyFiles@1
+  ${{ if true }}:
+    inputs:
+      Contents: '**'
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0009", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0009",
+  "severity": "warning",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Step layout cannot be edited safely",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 20,
+    "offset": 15,
+    "endOffset": 26
+  },
+  "resource": null,
+  "remediation": "Rewrite the step so `inputs` is a plain block mapping without directives or flow syntax, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0009.md",
+  "params": {
+    "from": "CopyFiles@1",
+    "reason": "dynamic-input-key"
+  }
+}
+
 ```

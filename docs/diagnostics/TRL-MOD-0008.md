@@ -11,7 +11,7 @@
 
 ## Remediation
 
-None; the replacement has another GUID.
+No change needed; the replacement task has a different GUID, so update any tooling that relies on the old one.
 
 ## Example
 

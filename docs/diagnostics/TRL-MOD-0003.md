@@ -11,10 +11,43 @@
 
 ## Remediation
 
-Use `replacements` and follow `action`; no automatic mapping is documented.
+Manually replace the task using the `replacements` and `action` values, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CmdLine@1
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CmdLine@1
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0003", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0003",
+  "severity": "warning",
+  "path": "azure-pipelines.yml",
+  "line": 2,
+  "column": 9,
+  "retiredTask": "CmdLine@1",
+  "class": "C",
+  "replacements": [
+    "CmdLine@2"
+  ],
+  "action": "Migrate this step manually to CmdLine@2, reviewing the documented behavior and input differences.",
+  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
+  "help": "https://harnageagabriel.github.io/trasloco/tasks/cmdline-1/"
+}
+
 ```
