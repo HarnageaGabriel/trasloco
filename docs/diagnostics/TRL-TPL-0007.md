@@ -10,10 +10,44 @@
 
 ## Remediation
 
-Declare the alias under resources.repositories and map it to a source root.
+Declare the template repository alias reported in `params.alias` under `resources.repositories` and map it to a source root, then rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- template: shared.yml@tools
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-TPL-0007", "severity": "error", "params": {}}
+{
+  "code": "TRL-TPL-0007",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "unknown template repository alias tools",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 13,
+    "endLine": 2,
+    "endCol": 29,
+    "offset": 19,
+    "endOffset": 35
+  },
+  "resource": null,
+  "remediation": "Declare the template repository alias reported in `params.alias` under `resources.repositories` and map it to a source root, then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-TPL-0007.md",
+  "params": {
+    "alias": "tools"
+  }
+}
+
 ```

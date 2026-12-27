@@ -10,10 +10,49 @@
 
 ## Remediation
 
-Fix the value passed to the parameter.
+Pass a value for `params.parameter` that matches its declared type and, when the template defines allowed values, is one of those values, then rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+parameters:
+- name: n
+  type: number
+  default: many
+steps:
+- script: echo hi
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-TPL-0005", "severity": "error", "params": {}}
+{
+  "code": "TRL-TPL-0005",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "parameter n does not match type number",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 4,
+    "col": 12,
+    "endLine": 4,
+    "endCol": 16,
+    "offset": 48,
+    "endOffset": 52
+  },
+  "resource": null,
+  "remediation": "Pass a value for `params.parameter` that matches its declared type and, when the template defines allowed values, is one of those values, then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-TPL-0005.md",
+  "params": {
+    "parameter": "n",
+    "type": "number"
+  }
+}
+
 ```
