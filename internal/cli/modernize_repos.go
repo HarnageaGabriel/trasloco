@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -32,6 +35,16 @@ const (
 	modernizeMaxYAMLEntries = 10000
 	modernizeMaxYAMLBytes   = 256 << 20
 	modernizeMaxTreeBytes   = 64 << 20
+
+	modernizeAPITimeout       = 30 * time.Second
+	modernizeAPIResponseLimit = 8 << 20
+)
+
+// API bases are variables so tests can point them at httptest servers.
+var (
+	modernizeGitHubAPIBase      = "https://api.github.com"
+	modernizeAzureDevOpsAPIBase = "https://dev.azure.com"
+	modernizeHTTPClient         = &http.Client{Timeout: modernizeAPITimeout}
 )
 
 type modernizeRepo struct {
@@ -46,13 +59,37 @@ var (
 	repoWindowsPath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 )
 
-// runModernizeRepos clones every repository listed in --repos-file and scans it
-// with the same logic as path-based runs. --write is refused by the caller.
+// runModernizeRepos resolves repositories from --repos-file or an organization
+// enumeration, then clones and scans each with path-run logic. --write is
+// refused by the caller.
 func runModernizeRepos(ctx context.Context, a *app, options modernizeOptions) error {
-	repos, err := readModernizeRepoFile(options.reposFile)
-	if err != nil {
-		return usageError(err)
+	var (
+		repos []modernizeRepo
+		auth  *modernizeRepoAuth
+		err   error
+	)
+	switch {
+	case options.githubOrg != "":
+		repos, auth, err = enumerateModernizeGitHubRepos(ctx, a, options)
+	case options.adoOrg != "":
+		repos, auth, err = enumerateModernizeAzureRepos(ctx, a, options)
+	default:
+		repos, err = readModernizeRepoFile(options.reposFile)
+		if err != nil {
+			return usageError(err)
+		}
 	}
+	if err != nil {
+		var apiErr *modernizeAPIError
+		if errors.As(err, &apiErr) && apiErr.status == http.StatusNotFound {
+			return usageError(err)
+		}
+		return err
+	}
+	return scanModernizeRepos(ctx, a, options, repos, auth)
+}
+
+func scanModernizeRepos(ctx context.Context, a *app, options modernizeOptions, repos []modernizeRepo, auth *modernizeRepoAuth) error {
 	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
 	cat, err := catalog.Load(ctx, catalogdata.FS, collector)
 	if err != nil {
@@ -86,7 +123,7 @@ func runModernizeRepos(ctx context.Context, a *app, options modernizeOptions) er
 			dest := filepath.Join(base, fmt.Sprintf("repo-%d", index))
 			cloneCtx, cancel := context.WithTimeout(ctx, modernizeCloneTimeout)
 			defer cancel()
-			if cloneErr := cloneModernizeRepo(cloneCtx, repos[index].url, dest, hooks); cloneErr != nil {
+			if cloneErr := cloneModernizeRepo(cloneCtx, repos[index].url, dest, hooks, auth); cloneErr != nil {
 				cloneErrs[index] = cloneErr
 			}
 		}(index)
@@ -111,7 +148,7 @@ func runModernizeRepos(ctx context.Context, a *app, options modernizeOptions) er
 	for index, repo := range repos {
 		root := rootIndex[repo.label]
 		if err := cloneErrs[index]; err != nil {
-			_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: %s: %v\n", repo.label, err)
+			_, _ = fmt.Fprintf(a.io.Err, "trasloco: warning: %s: %s\n", repo.label, a.io.Redactor.Redact(err.Error()))
 			result.roots[root].Unscanned = true
 			ioFailed++
 			continue
@@ -134,6 +171,266 @@ func runModernizeRepos(ctx context.Context, a *app, options modernizeOptions) er
 		return err
 	}
 	return finishModernize(a, options, result, ioFailed, strictFailed, rewriteFailed)
+}
+
+// modernizeRepoAuth carries an enumeration credential for a single run.
+type modernizeRepoAuth struct {
+	scheme  string
+	host    string
+	header  string
+	secret  string
+	encoded string
+}
+
+type modernizeAPIError struct {
+	provider string
+	status   int
+	message  string
+}
+
+func (e *modernizeAPIError) Error() string { return e.message }
+
+func modernizeEnvToken(a *app, names ...string) string {
+	for _, name := range names {
+		if value, ok := a.io.Getenv(name); ok {
+			if value = strings.TrimSpace(value); value != "" {
+				return value
+			}
+		}
+	}
+	return ""
+}
+
+func enumerateModernizeGitHubRepos(ctx context.Context, a *app, options modernizeOptions) ([]modernizeRepo, *modernizeRepoAuth, error) {
+	auth := &modernizeRepoAuth{scheme: "https", host: "github.com"}
+	if token := modernizeEnvToken(a, "GH_TOKEN", "GITHUB_TOKEN"); token != "" {
+		a.io.Redactor.Add(token)
+		auth.secret = token
+		auth.header = "Bearer " + token
+	}
+	base := strings.TrimRight(modernizeGitHubAPIBase, "/")
+	endpoint := base + "/orgs/" + url.PathEscape(options.githubOrg) + "/repos?per_page=100"
+	seen := make(map[string]bool)
+	var repos []modernizeRepo
+	for endpoint != "" {
+		if seen[endpoint] {
+			return nil, nil, fmt.Errorf("GitHub organization %q: API pagination loop", options.githubOrg)
+		}
+		seen[endpoint] = true
+		var page []struct {
+			FullName string `json:"full_name"`
+			Name     string `json:"name"`
+			Archived bool   `json:"archived"`
+			Fork     bool   `json:"fork"`
+			CloneURL string `json:"clone_url"`
+		}
+		headers, err := modernizeGetJSON(ctx, "GitHub", endpoint, auth.header, &page)
+		if err != nil {
+			return nil, nil, fmt.Errorf("GitHub organization %q: %w", options.githubOrg, err)
+		}
+		for _, item := range page {
+			if item.Archived && !options.includeArchived {
+				continue
+			}
+			if item.Fork && !options.includeForks {
+				continue
+			}
+			label := item.FullName
+			if label == "" {
+				label = item.Name
+			}
+			if label == "" {
+				return nil, nil, errors.New("GitHub API returned a repository without a name")
+			}
+			clone := item.CloneURL
+			if clone == "" {
+				clone = "https://github.com/" + label + ".git"
+			}
+			cloneURL, err := modernizeRepoCloneURL(clone)
+			if err != nil {
+				return nil, nil, fmt.Errorf("GitHub repository %q: %w", modernizeRepoLabel(label), err)
+			}
+			repos = append(repos, modernizeRepo{label: modernizeRepoLabel(label), url: cloneURL})
+		}
+		if endpoint, err = modernizeNextLink(headers, endpoint); err != nil {
+			return nil, nil, fmt.Errorf("GitHub organization %q: %w", options.githubOrg, err)
+		}
+	}
+	return finalizeModernizeOrgRepos(repos, options.maxRepos), auth, nil
+}
+
+func enumerateModernizeAzureRepos(ctx context.Context, a *app, options modernizeOptions) ([]modernizeRepo, *modernizeRepoAuth, error) {
+	baseURL, err := url.Parse(strings.TrimRight(modernizeAzureDevOpsAPIBase, "/"))
+	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
+		return nil, nil, errors.New("azure DevOps API base URL is invalid")
+	}
+	auth := &modernizeRepoAuth{scheme: baseURL.Scheme, host: baseURL.Host}
+	if token := modernizeEnvToken(a, "AZURE_DEVOPS_EXT_PAT"); token != "" {
+		a.io.Redactor.Add(token)
+		auth.secret = token
+		auth.encoded = base64.StdEncoding.EncodeToString([]byte(":" + token))
+		auth.header = "Basic " + auth.encoded
+	}
+	endpoint := baseURL.String() + "/" + url.PathEscape(options.adoOrg) + "/" + url.PathEscape(options.adoProject) +
+		"/_apis/git/repositories?api-version=7.1"
+	seen := make(map[string]bool)
+	var repos []modernizeRepo
+	for endpoint != "" {
+		if seen[endpoint] {
+			return nil, nil, fmt.Errorf("azure DevOps organization %q: API pagination loop", options.adoOrg)
+		}
+		seen[endpoint] = true
+		var page struct {
+			Value []struct {
+				Name      string `json:"name"`
+				RemoteURL string `json:"remoteUrl"`
+			} `json:"value"`
+		}
+		headers, err := modernizeGetJSON(ctx, "Azure DevOps", endpoint, auth.header, &page)
+		if err != nil {
+			return nil, nil, fmt.Errorf("azure DevOps project %q in organization %q: %w", options.adoProject, options.adoOrg, err)
+		}
+		for _, item := range page.Value {
+			name := strings.TrimSpace(item.Name)
+			if name == "" {
+				return nil, nil, errors.New("azure DevOps API returned a repository without a name")
+			}
+			label := options.adoOrg + "/" + options.adoProject + "/" + name
+			clone := item.RemoteURL
+			if clone == "" {
+				clone = baseURL.String() + "/" + url.PathEscape(options.adoOrg) + "/" + url.PathEscape(options.adoProject) +
+					"/_git/" + url.PathEscape(name)
+			}
+			cloneURL, err := modernizeRepoCloneURL(clone)
+			if err != nil {
+				return nil, nil, fmt.Errorf("azure DevOps repository %q: %w", modernizeRepoLabel(label), err)
+			}
+			repos = append(repos, modernizeRepo{label: modernizeRepoLabel(label), url: cloneURL})
+		}
+		token := headers.Get("x-ms-continuationtoken")
+		if token == "" {
+			endpoint = ""
+			continue
+		}
+		next, err := url.Parse(endpoint)
+		if err != nil {
+			return nil, nil, fmt.Errorf("azure DevOps API pagination: %w", err)
+		}
+		query := next.Query()
+		query.Set("continuationToken", token)
+		next.RawQuery = query.Encode()
+		endpoint = next.String()
+	}
+	return finalizeModernizeOrgRepos(repos, options.maxRepos), auth, nil
+}
+
+func finalizeModernizeOrgRepos(repos []modernizeRepo, maxRepos int) []modernizeRepo {
+	sort.Slice(repos, func(i, j int) bool {
+		if repos[i].label != repos[j].label {
+			return repos[i].label < repos[j].label
+		}
+		return repos[i].url < repos[j].url
+	})
+	out := make([]modernizeRepo, 0, len(repos))
+	seen := make(map[string]bool, len(repos))
+	for _, repo := range repos {
+		key := repo.label + "\x00" + repo.url
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, repo)
+	}
+	if maxRepos > 0 && len(out) > maxRepos {
+		out = out[:maxRepos]
+	}
+	return out
+}
+
+func modernizeNextLink(headers http.Header, current string) (string, error) {
+	for _, part := range strings.Split(headers.Get("Link"), ",") {
+		if !strings.Contains(part, `rel="next"`) {
+			continue
+		}
+		start := strings.IndexByte(part, '<')
+		end := strings.IndexByte(part, '>')
+		if start < 0 || end <= start {
+			continue
+		}
+		base, err := url.Parse(current)
+		if err != nil {
+			return "", err
+		}
+		ref, err := url.Parse(strings.TrimSpace(part[start+1 : end]))
+		if err != nil {
+			return "", err
+		}
+		return base.ResolveReference(ref).String(), nil
+	}
+	return "", nil
+}
+
+func modernizeGetJSON(ctx context.Context, provider, endpoint, authorization string, out any) (http.Header, error) {
+	requestCtx, cancel := context.WithTimeout(ctx, modernizeAPITimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("%s API request could not be created", provider)
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "trasloco")
+	if provider == "GitHub" {
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	}
+	if authorization != "" {
+		req.Header.Set("Authorization", authorization)
+	}
+	resp, err := modernizeHTTPClient.Do(req) //nolint:gosec // endpoint is a fixed API base or validated pagination link.
+	if err != nil {
+		return nil, fmt.Errorf("%s API request failed: %w", provider, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return resp.Header, modernizeAPIStatusError(provider, resp.StatusCode)
+	}
+	limited := &io.LimitedReader{R: resp.Body, N: modernizeAPIResponseLimit + 1}
+	data, err := io.ReadAll(limited)
+	if err != nil {
+		return nil, fmt.Errorf("%s API response could not be read", provider)
+	}
+	if int64(len(data)) > modernizeAPIResponseLimit {
+		return nil, fmt.Errorf("%s API response exceeds %d bytes", provider, modernizeAPIResponseLimit)
+	}
+	if err := json.Unmarshal(data, out); err != nil {
+		return nil, fmt.Errorf("%s API returned invalid JSON", provider)
+	}
+	return resp.Header, nil
+}
+
+func modernizeAPIStatusError(provider string, status int) error {
+	hint := "check AZURE_DEVOPS_EXT_PAT"
+	if provider == "GitHub" {
+		hint = "check GH_TOKEN or GITHUB_TOKEN"
+	}
+	var message string
+	switch status {
+	case http.StatusUnauthorized:
+		message = fmt.Sprintf("%s API authentication failed (HTTP 401); %s", provider, hint)
+	case http.StatusForbidden:
+		message = fmt.Sprintf("%s API access denied or rate limit exceeded (HTTP 403); %s", provider, hint)
+	case http.StatusTooManyRequests:
+		message = fmt.Sprintf("%s API rate limit exceeded (HTTP 429); %s", provider, hint)
+	case http.StatusNotFound:
+		message = fmt.Sprintf("%s API resource not found (HTTP 404)", provider)
+	default:
+		if detail := http.StatusText(status); detail != "" {
+			message = fmt.Sprintf("%s API returned HTTP %d (%s)", provider, status, detail)
+		} else {
+			message = fmt.Sprintf("%s API returned HTTP %d", provider, status)
+		}
+	}
+	return &modernizeAPIError{provider: provider, status: status, message: message}
 }
 
 // readModernizeRepoFile parses one clone URL or GitHub owner/repo per line.
@@ -236,7 +533,7 @@ func modernizeRepoCloneURL(line string) (string, error) {
 	return "", errors.New("unsupported repository reference")
 }
 
-func cloneModernizeRepo(ctx context.Context, cloneURL, dest, hooks string) error {
+func cloneModernizeRepo(ctx context.Context, cloneURL, dest, hooks string, auth *modernizeRepoAuth) error {
 	args := []string{
 		"-c", "protocol.allow=never",
 		"-c", "protocol.https.allow=always",
@@ -254,13 +551,49 @@ func cloneModernizeRepo(ctx context.Context, cloneURL, dest, hooks string) error
 		"--no-recurse-submodules", "--quiet", "--", cloneURL, dest,
 	)
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // fixed git binary, validated arguments, no shell.
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
+	cmd.Env = modernizeCloneEnv(cloneURL, auth)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return errors.New(sanitizeGitError(stderr.String(), err))
+		message := sanitizeGitError(stderr.String(), err)
+		return errors.New(redactModernizeSecret(message, auth))
 	}
 	return materializeModernizeYAML(ctx, dest)
+}
+
+// modernizeCloneEnv passes organization auth to git only through the process
+// environment, scoped to the expected HTTPS host. The token never enters a
+// clone URL or a config file.
+func modernizeCloneEnv(cloneURL string, auth *modernizeRepoAuth) []string {
+	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1")
+	if auth == nil || auth.header == "" || auth.host == "" || auth.scheme == "" {
+		return env
+	}
+	if !strings.HasPrefix(strings.ToLower(cloneURL), auth.scheme+"://") {
+		return env
+	}
+	parsed, err := url.Parse(cloneURL)
+	if err != nil || !strings.EqualFold(parsed.Host, auth.host) {
+		return env
+	}
+	key := "http." + auth.scheme + "://" + auth.host + "/.extraheader"
+	return append(env,
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0="+key,
+		"GIT_CONFIG_VALUE_0=Authorization: "+auth.header,
+	)
+}
+
+func redactModernizeSecret(text string, auth *modernizeRepoAuth) string {
+	if auth == nil {
+		return text
+	}
+	for _, secret := range []string{auth.secret, auth.encoded} {
+		if secret != "" {
+			text = strings.ReplaceAll(text, secret, "[REDACTED]")
+		}
+	}
+	return text
 }
 
 // repoUsesFileProtocol reports whether cloneURL is a local path, which git

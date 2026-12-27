@@ -220,6 +220,23 @@ EOF
 trasloco modernize --check --repos-file repos.txt
 ```
 
+To enumerate repositories directly, use `--github-org <org>` or
+`--ado-org <org> --ado-project <project>`; both are mutually exclusive with
+positional paths, `--repos-file` and `--write`. GitHub enumeration skips forks
+and archived repositories unless `--include-forks` or `--include-archived` is
+given, results are sorted deterministically, and `--max-repos` (default 200)
+caps how many repositories are checked. Tokens are read only from `GH_TOKEN` /
+`GITHUB_TOKEN` and `AZURE_DEVOPS_EXT_PAT` (never from flags): they are never
+logged, never written to reports or errors, and never placed in clone URLs; git
+receives them only through a per-process `http.extraheader` configuration for
+the expected host. A missing organization or project exits 64; authentication,
+permission and rate-limit failures exit 1 without echoing the token.
+
+```sh
+trasloco modernize --check --github-org HarnageaGabriel
+trasloco modernize --check --ado-org contoso --ado-project pipelines
+```
+
 This complete Azure Pipelines example pins a release, verifies the exact Linux
 amd64 archive entry before extraction, and runs the check from a Bash step.
 It verifies the archive against `checksums.txt` from the same release only (no

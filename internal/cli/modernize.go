@@ -23,12 +23,18 @@ import (
 const retirementURL = "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement"
 
 type modernizeOptions struct {
-	write     bool
-	check     bool
-	diff      bool
-	strict    bool
-	format    string
-	reposFile string
+	write           bool
+	check           bool
+	diff            bool
+	strict          bool
+	format          string
+	reposFile       string
+	githubOrg       string
+	adoOrg          string
+	adoProject      string
+	includeForks    bool
+	includeArchived bool
+	maxRepos        int
 }
 
 func newModernizeCmd(a *app) *cobra.Command {
@@ -81,11 +87,19 @@ directory, makes the scan incomplete and exits 1. The report still lists every
 finding produced.`,
 		Args: usageArgs(cobra.ArbitraryArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if options.reposFile != "" {
+			switch {
+			case options.enumeratesOrg():
+				if len(args) != 0 {
+					return usageError(errors.New("organization flags cannot be combined with paths"))
+				}
+				if options.reposFile != "" {
+					return usageError(errors.New("organization flags cannot be combined with --repos-file"))
+				}
+			case options.reposFile != "":
 				if len(args) != 0 {
 					return usageError(errors.New("--repos-file cannot be combined with paths"))
 				}
-			} else if len(args) == 0 {
+			case len(args) == 0:
 				args = []string{"."}
 			}
 			return runModernize(cmd.Context(), a, options, args)
@@ -97,7 +111,17 @@ finding produced.`,
 	cmd.Flags().BoolVar(&options.strict, "strict", false, "return exit code 1 when an Azure Pipelines file cannot be parsed")
 	cmd.Flags().StringVar(&options.format, "format", "text", "report format: text, json or sarif")
 	cmd.Flags().StringVar(&options.reposFile, "repos-file", "", "check repositories listed in a file (one clone URL or GitHub owner/repo per line); read-only")
+	cmd.Flags().StringVar(&options.githubOrg, "github-org", "", "check every repository of a GitHub organization (token from GH_TOKEN or GITHUB_TOKEN); read-only")
+	cmd.Flags().StringVar(&options.adoOrg, "ado-org", "", "check every Git repository of an Azure DevOps project (token from AZURE_DEVOPS_EXT_PAT); read-only")
+	cmd.Flags().StringVar(&options.adoProject, "ado-project", "", "Azure DevOps project for --ado-org")
+	cmd.Flags().BoolVar(&options.includeArchived, "include-archived", false, "include archived GitHub repositories")
+	cmd.Flags().BoolVar(&options.includeForks, "include-forks", false, "include forked GitHub repositories")
+	cmd.Flags().IntVar(&options.maxRepos, "max-repos", 200, "maximum repositories to enumerate per organization")
 	return cmd
+}
+
+func (o modernizeOptions) enumeratesOrg() bool {
+	return o.githubOrg != "" || o.adoOrg != ""
 }
 
 // modernizeWarning is a parse problem in an Azure Pipelines file. It never
@@ -135,6 +159,33 @@ func (r modernizeResult) actionable() int {
 func runModernize(ctx context.Context, a *app, options modernizeOptions, paths []string) error {
 	if options.format != "text" && options.format != "json" && options.format != "sarif" {
 		return usageError(fmt.Errorf("invalid --format %q (want text, json or sarif)", options.format))
+	}
+	if options.maxRepos <= 0 {
+		return usageError(errors.New("--max-repos must be positive"))
+	}
+	if options.githubOrg != "" && options.adoOrg != "" {
+		return usageError(errors.New("--github-org cannot be combined with --ado-org"))
+	}
+	if options.adoOrg != "" && options.adoProject == "" {
+		return usageError(errors.New("--ado-org requires --ado-project"))
+	}
+	if options.adoProject != "" && options.adoOrg == "" {
+		return usageError(errors.New("--ado-project requires --ado-org"))
+	}
+	if options.enumeratesOrg() {
+		if options.reposFile != "" {
+			return usageError(errors.New("organization flags cannot be combined with --repos-file"))
+		}
+		if len(paths) != 0 {
+			return usageError(errors.New("organization flags cannot be combined with paths"))
+		}
+		if options.write {
+			return usageError(errors.New("--write cannot be used with --github-org or --ado-org"))
+		}
+		if options.diff {
+			return usageError(errors.New("--diff cannot be used with --github-org or --ado-org"))
+		}
+		return runModernizeRepos(ctx, a, options)
 	}
 	if options.reposFile != "" {
 		if options.write {
