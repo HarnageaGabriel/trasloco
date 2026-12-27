@@ -284,10 +284,10 @@ func TestNuGetActions(t *testing.T) {
 		inputs [][2]string
 		want   string
 	}{
-		{"default command", [][2]string{{"solution", "src/App.sln"}}, "nuget restore src/App.sln"},
-		{"flags and aliases", [][2]string{{"command", "restore"}, {"restoreSolution", "src/App.sln"}, {"restoreDirectory", "packages"}, {"noCache", "true"}, {"disableParallelProcessing", "true"}, {"verbosityRestore", "Quiet"}}, "nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity quiet -DisableParallelProcessing"},
-		{"config feed alias", [][2]string{{"command", "restore"}, {"restoreSolution", "src/App.sln"}, {"feedsToUse", "config"}, {"nugetConfigPath", "nuget.config"}}, "nuget restore src/App.sln -ConfigFile nuget.config"},
-		{"select nuget org", [][2]string{{"command", "restore"}, {"solution", "src/App.sln"}, {"feedsToUse", "select"}, {"includeNuGetOrg", "true"}}, "nuget restore src/App.sln"},
+		{"default command", [][2]string{{"solution", "src/App.sln"}}, "nuget restore src/App.sln -Verbosity detailed -Source https://api.nuget.org/v3/index.json"},
+		{"flags and aliases", [][2]string{{"command", "restore"}, {"restoreSolution", "src/App.sln"}, {"restoreDirectory", "packages"}, {"noCache", "true"}, {"disableParallelProcessing", "true"}, {"verbosityRestore", "Quiet"}}, "nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity quiet -Source https://api.nuget.org/v3/index.json -DisableParallelProcessing"},
+		{"config feed alias", [][2]string{{"command", "restore"}, {"restoreSolution", "src/App.sln"}, {"feedsToUse", "config"}, {"nugetConfigPath", "nuget.config"}}, "nuget restore src/App.sln -Verbosity detailed -ConfigFile nuget.config"},
+		{"select nuget org", [][2]string{{"command", "restore"}, {"solution", "src/App.sln"}, {"feedsToUse", "select"}, {"includeNuGetOrg", "true"}}, "nuget restore src/App.sln -Verbosity detailed -Source https://api.nuget.org/v3/index.json"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -392,7 +392,7 @@ func TestNuGetActionRequiresHostedWindowsRunner(t *testing.T) {
 			}
 			step := out.Fragments[0].Steps[0]
 			if tc.emit {
-				if out.Outcomes[0].Disposition.Kind != "emitted" || step.Step.Run != "nuget restore src/App.sln" {
+				if out.Outcomes[0].Disposition.Kind != "emitted" || step.Step.Run != "nuget restore src/App.sln -Verbosity detailed -Source https://api.nuget.org/v3/index.json" {
 					t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
 				}
 				return

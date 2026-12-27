@@ -2071,7 +2071,6 @@ steps:
       solution: src/App.sln
       restoreDirectory: packages
       noCache: true
-      verbosityRestore: Quiet
   - task: NuGetCommand@2
     inputs:
       command: restore
@@ -2092,9 +2091,9 @@ jobs:
     steps:
       - {}
       - shell: bash
-        run: nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity quiet
+        run: nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity detailed -Source https://api.nuget.org/v3/index.json
       - shell: bash
-        run: nuget restore src/App.sln -ConfigFile nuget.config
+        run: nuget restore src/App.sln -Verbosity detailed -ConfigFile nuget.config
       - placeholder: TRL-CONV-0003
 ```
 

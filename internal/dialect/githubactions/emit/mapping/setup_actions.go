@@ -592,7 +592,7 @@ func (m stepsMapper) mapNuGetAction(job ir.Job, step ir.Step, id string) (Outcom
 			packages = text
 		}
 	}
-	verbosity := ""
+	verbosity := "detailed"
 	if value, ok := action.With.Get("verbosityRestore"); ok {
 		text, valid := setupLiteral(value)
 		switch {
@@ -623,6 +623,8 @@ func (m stepsMapper) mapNuGetAction(job ir.Job, step ir.Step, id string) (Outcom
 	}
 	if feedMode == "config" {
 		parts = append(parts, "-ConfigFile", configPath)
+	} else {
+		parts = append(parts, "-Source", "https://api.nuget.org/v3/index.json")
 	}
 	if disableParallel {
 		parts = append(parts, "-DisableParallelProcessing")
