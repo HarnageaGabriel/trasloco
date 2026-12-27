@@ -74,6 +74,7 @@ func TestCacheAction(t *testing.T) {
 		name, key, restore, path, wantKey, wantRestore string
 	}{
 		{"literal-os-hash", `npm | "package-lock.json" | $(Agent.OS) | src/*.lock, src/*.json`, "npm | $(Agent.OS) |", "node_modules", "npm-package-lock.json-${{ runner.os }}-${{ hashFiles('src/*.lock', 'src/*.json') }}", "npm-${{ runner.os }}-"},
+		{"quoted os and exclusion", `nuget | "$(Agent.OS)" | **/packages.lock.json,!**/bin/**`, `nuget | "$(Agent.OS)"`, "dist", "nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json', '!**/bin/**') }}", "nuget-${{ runner.os }}"},
 		{"literal", "cache-v1", "cache-", "dist/cache", "cache-v1", "cache-"},
 	}
 	for _, tc := range cases {

@@ -280,7 +280,13 @@ func cacheKey(value string, patterns bool) (string, bool) {
 		patternsList := strings.Split(segment, ",")
 		for i := range patternsList {
 			patternsList[i] = strings.TrimSpace(patternsList[i])
-			if !cacheSafe(patternsList[i], true) {
+			// A leading "!" excludes files, in Azure and in hashFiles alike; the
+			// first pattern must include something.
+			glob := patternsList[i]
+			if i > 0 {
+				glob = strings.TrimPrefix(glob, "!")
+			}
+			if !cacheSafe(glob, true) {
 				return "", false
 			}
 		}
