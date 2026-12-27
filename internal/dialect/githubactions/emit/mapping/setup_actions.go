@@ -13,6 +13,7 @@ import (
 const (
 	setupNodeAction        = "actions/setup-node"
 	setupPythonAction      = "actions/setup-python"
+	setupDotnetAction      = "actions/setup-dotnet"
 	uploadArtifactAction   = "actions/upload-artifact"
 	downloadArtifactAction = "actions/download-artifact"
 )
@@ -23,6 +24,9 @@ const (
 // the selected runtime.
 func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
 	if outcome, fragment, recognized := m.mapArtifactAction(job, step, id); recognized {
+		return outcome, fragment
+	}
+	if outcome, fragment, recognized := m.mapDotnetAction(job, step, id); recognized {
 		return outcome, fragment
 	}
 	action := step.Action
@@ -113,6 +117,170 @@ func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcom
 		fragment.Step.Name = step.Name
 	}
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}}, fragment
+}
+
+// mapDotnetAction maps the small subset whose Azure task defaults and command
+// line can be preserved without interpolation or shell parsing. In particular,
+// the task's project globs, test-result publishing and publish mutations are
+// never silently substituted with GitHub behaviour.
+func (m stepsMapper) mapDotnetAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment, bool) {
+	action := step.Action
+	if !strings.EqualFold(action.Provider, "azure-pipelines") {
+		return Outcome{}, nil, false
+	}
+	isSetup := strings.EqualFold(action.Name, "UseDotNet") && action.Version == "2"
+	isCLI := strings.EqualFold(action.Name, "DotNetCoreCLI") && action.Version == "2"
+	if !isSetup && !isCLI {
+		return Outcome{}, nil, false
+	}
+	var findings []diag.Diagnostic
+	finding := func(code string, params map[string]any) {
+		opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id})}
+		if step.Origin != nil {
+			opts = append(opts, diag.WithSource(step.Origin.Source))
+		}
+		if params != nil {
+			opts = append(opts, diag.WithParams(params))
+		}
+		findings = append(findings, diag.MustNew(code, opts...))
+	}
+	placeholder := func() (Outcome, *StepFragment, bool) {
+		if len(findings) == 0 {
+			finding(manualConversionCode, nil)
+		}
+		return placeholderOutcome(id, findings), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step)}, true
+	}
+	if strings.Contains(step.Name, "${{") {
+		finding(expressionDelimiterCode, map[string]any{"field": "name"})
+	}
+	if isSetup {
+		allowed := map[string]bool{"packageType": true, "version": true}
+		for input := range action.With.All() {
+			if !allowed[input] {
+				finding(manualConversionCode, map[string]any{"input": input})
+			}
+		}
+		if packageType, present := action.With.Get("packageType"); present {
+			text, valid := setupLiteral(packageType)
+			if !valid || !strings.EqualFold(text, "sdk") {
+				finding(manualConversionCode, map[string]any{"input": "packageType"})
+			}
+		}
+		version, present := action.With.Get("version")
+		if !present || !setupVersion(version) {
+			finding(manualConversionCode, map[string]any{"input": "version"})
+		}
+		if len(findings) > 0 {
+			return placeholder()
+		}
+		entry, ok := lockedAction(m.lock, setupDotnetAction)
+		if !ok {
+			finding(actionMissingCode, map[string]any{"action": setupDotnetAction})
+			return placeholder()
+		}
+		if !catalog.RuntimeAllowed(entry.RunsUsing) {
+			finding(actionRuntimeCode, map[string]any{"action": entry.Name, "runtime": entry.RunsUsing})
+			return placeholder()
+		}
+		versionText, _ := setupLiteral(version)
+		fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Uses: entry.Name + "@" + entry.SHA}, UsesComment: entry.Version, With: []Entry{{Node: id, Key: "dotnet-version", Value: model.String(versionText)}}}
+		if step.Name != step.ID {
+			fragment.Step.Name = step.Name
+		}
+		return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityExact}}, fragment, true
+	}
+
+	allowed := map[string]bool{"command": true, "projects": true, "arguments": true, "publishWebProjects": true, "publishTestResults": true, "zipAfterPublish": true, "modifyOutputPath": true}
+	for input := range action.With.All() {
+		if !allowed[input] {
+			finding(manualConversionCode, map[string]any{"input": input})
+		}
+	}
+	command, commandOK := setupLiteralAliases(action.With, "command")
+	if !commandOK || !dotnetCommand(command) {
+		finding(manualConversionCode, map[string]any{"input": "command"})
+	}
+	project, projectOK := setupLiteralAliases(action.With, "projects")
+	if !projectOK || !dotnetProject(project) {
+		finding(manualConversionCode, map[string]any{"input": "projects"})
+	}
+	if arguments, present := action.With.Get("arguments"); present {
+		text, valid := setupLiteral(arguments)
+		if !valid || !safeDotnetArguments(text) {
+			finding(manualConversionCode, map[string]any{"input": "arguments"})
+		}
+	}
+	if command == "test" && !dotnetBoolean(action.With, "publishTestResults", "false") {
+		finding(manualConversionCode, map[string]any{"input": "publishTestResults"})
+	}
+	if command == "publish" {
+		for _, input := range []string{"publishWebProjects", "zipAfterPublish", "modifyOutputPath"} {
+			if !dotnetBoolean(action.With, input, "false") {
+				finding(manualConversionCode, map[string]any{"input": input})
+			}
+		}
+	}
+	if len(findings) > 0 {
+		return placeholder()
+	}
+	parts := []string{"dotnet", command, project}
+	if arguments, present := action.With.Get("arguments"); present {
+		text, _ := setupLiteral(arguments)
+		if text != "" {
+			parts = append(parts, text)
+		}
+	}
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Shell: "bash", Run: strings.Join(parts, " ")}}
+	if step.Name != step.ID {
+		fragment.Step.Name = step.Name
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityExact}}, fragment, true
+}
+
+func dotnetCommand(command string) bool {
+	switch command {
+	case "restore", "build", "test", "publish":
+		return true
+	default:
+		return false
+	}
+}
+
+func dotnetBoolean(inputs ir.OrderedMap[ir.Expr], key, want string) bool {
+	value, present := inputs.Get(key)
+	if !present {
+		return false
+	}
+	text, valid := setupLiteral(value)
+	return valid && text == want
+}
+
+func dotnetProject(project string) bool {
+	return plainRelativePath(project) && !strings.ContainsAny(project, "*?[]\r\n") && !strings.Contains(project, " ")
+}
+
+func safeDotnetArguments(arguments string) bool {
+	if strings.ContainsAny(arguments, "\r\n'\"`;$|&<>()\\") {
+		return false
+	}
+	fields := strings.Fields(arguments)
+	for i := 0; i < len(fields); i++ {
+		switch fields[i] {
+		case "--no-restore", "--no-build":
+		case "--configuration", "-c", "--output", "-o", "--framework", "--runtime", "--verbosity":
+			i++
+			if i >= len(fields) || !safeDotnetArgumentValue(fields[i]) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func safeDotnetArgumentValue(value string) bool {
+	return value != "" && !strings.ContainsAny(value, "*?[]") && (plainRelativePath(value) || strings.Trim(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-") == "")
 }
 
 // mapArtifactAction maps only the artifact shapes that GitHub can perform in
