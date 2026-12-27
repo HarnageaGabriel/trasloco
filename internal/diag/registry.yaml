@@ -403,10 +403,10 @@
                       "title":  "YAML alias expansion limit exceeded",
                       "severity":  "error",
                       "exitClass":  "error",
-                      "remediation":  "Reduce aliases so the expansion stays within `params.limit` nodes; the input expanded to `params.expanded` nodes.",
+                      "remediation":  "Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "omitExample": true,
+                      "example":  {"ado":"a: &a [*a]\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0007\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"YAML alias expansion limit exceeded\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 1,\n    \"col\": 8,\n    \"endLine\": 1,\n    \"endCol\": 10,\n    \"offset\": 7,\n    \"endOffset\": 9\n  },\n  \"resource\": null,\n  \"remediation\": \"Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0007.md\",\n  \"params\": {\n    \"expanded\": 10001,\n    \"limit\": 10000\n  }\n}\n"},
                       "params":  [
                                      "expanded",
                                      "limit"
@@ -527,14 +527,14 @@
                       "title":  "Stage, job, or deployment identifier is malformed",
                       "severity":  "error",
                       "exitClass":  "error",
-                      "remediation":  "Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`.",
+                      "remediation":  "Rename the `params.kind` identifier in `params.identifier` to start with a letter or underscore and use only letters, digits, underscores, and (for repository, pipeline, container, and step identifiers) hyphens; do not name a deployment `deploy`.",
                       "since":  "0.1.0",
                       "status":  "active",
                       "params":  [
                                      "kind",
                                      "identifier"
                                  ],
-                      "example":  {"ado":"jobs:\n- job: 1bad\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0016\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"job identifier \\\"1bad\\\" must contain only letters, digits, and underscores and must not start with a digit\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 8,\n    \"endLine\": 2,\n    \"endCol\": 12,\n    \"offset\": 13,\n    \"endOffset\": 17\n  },\n  \"resource\": null,\n  \"remediation\": \"Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0016.md\",\n  \"params\": {\n    \"identifier\": \"1bad\",\n    \"kind\": \"job\"\n  }\n}\n"}
+                      "example":  {"ado":"jobs:\n- job: 1bad\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0016\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"job identifier \\\"1bad\\\" must contain only letters, digits, and underscores and must not start with a digit\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 8,\n    \"endLine\": 2,\n    \"endCol\": 12,\n    \"offset\": 13,\n    \"endOffset\": 17\n  },\n  \"resource\": null,\n  \"remediation\": \"Rename the `params.kind` identifier in `params.identifier` to start with a letter or underscore and use only letters, digits, underscores, and (for repository, pipeline, container, and step identifiers) hyphens; do not name a deployment `deploy`.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0016.md\",\n  \"params\": {\n    \"identifier\": \"1bad\",\n    \"kind\": \"job\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-EXPR-0001",

@@ -179,7 +179,7 @@ Validation rules: unique `code`; `area` matches code; `status != active` require
 | TRL-PARSE-0004 | warning | - | - | Invalid UTF-8 replaced | Re-save the file as UTF-8; invalid bytes are replaced with U+FFFD before parsing. |
 | TRL-PARSE-0005 | error | - | E | File exceeds size limit | Split the pipeline file so it is at most `params.limit` bytes (the file is `params.size` bytes). |
 | TRL-PARSE-0006 | error | - | E | YAML value has unexpected type | Replace the value with the YAML kind named in `params.expected` (found `params.actual`), then rerun the conversion. |
-| TRL-PARSE-0007 | error | - | E | YAML alias expansion limit exceeded | Reduce aliases so the expansion stays within `params.limit` nodes; the input expanded to `params.expanded` nodes. |
+| TRL-PARSE-0007 | error | - | E | YAML alias expansion limit exceeded | Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion. |
 | TRL-PARSE-0008 | error | - | E | YAML anchors and aliases are not allowed | Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases. |
 | TRL-PARSE-0009 | error | - | E | YAML merge keys are not allowed | Replace the `<<` merge key at the reported position with explicit mapping entries. |
 | TRL-PARSE-0010 | error | - | E | YAML nesting depth limit exceeded | Reduce nesting to at most `params.limit` levels, then rerun the conversion. |
@@ -188,7 +188,7 @@ Validation rules: unique `code`; `area` matches code; `status != active` require
 | TRL-PARSE-0013 | error | - | E | Insertion directive is out of place | Write the `params.directive` directive directly after an `if` or `elseif` in the same block, and give each directive a non-empty body. |
 | TRL-PARSE-0014 | error | - | E | Mapping selects more than one alternative | Resolve the conflicting keys in `params.keys`: keep a single selecting key per mapping, and remove `maxParallel` unless `matrix` is set. |
 | TRL-PARSE-0015 | error | - | E | Task reference is malformed | Rewrite the task reference in `params.reference` as `Name@MajorVersion`, `Name@Major.Minor.Patch`, or `GUID@MajorVersion`. |
-| TRL-PARSE-0016 | error | - | E | Stage, job, or deployment identifier is malformed | Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`. |
+| TRL-PARSE-0016 | error | - | E | Stage, job, or deployment identifier is malformed | Rename the `params.kind` identifier in `params.identifier` to start with a letter or underscore and use only letters, digits, underscores, and (for repository, pipeline, container, and step identifiers) hyphens; do not name a deployment `deploy`. |
 
 ### EXPR
 

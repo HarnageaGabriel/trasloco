@@ -10,4 +10,44 @@
 
 ## Remediation
 
-Reduce aliases so the expansion stays within `params.limit` nodes; the input expanded to `params.expanded` nodes.
+Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.
+
+## Example
+
+Azure Pipelines input:
+
+```yaml
+a: &a [*a]
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
+```json
+{
+  "code": "TRL-PARSE-0007",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "YAML alias expansion limit exceeded",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 1,
+    "col": 8,
+    "endLine": 1,
+    "endCol": 10,
+    "offset": 7,
+    "endOffset": 9
+  },
+  "resource": null,
+  "remediation": "Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0007.md",
+  "params": {
+    "expanded": 10001,
+    "limit": 10000
+  }
+}
+
+```

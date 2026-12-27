@@ -10,7 +10,7 @@
 
 ## Remediation
 
-Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`.
+Rename the `params.kind` identifier in `params.identifier` to start with a letter or underscore and use only letters, digits, underscores, and (for repository, pipeline, container, and step identifiers) hyphens; do not name a deployment `deploy`.
 
 ## Example
 
@@ -43,7 +43,7 @@ Diagnostic output:
     "endOffset": 17
   },
   "resource": null,
-  "remediation": "Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`.",
+  "remediation": "Rename the `params.kind` identifier in `params.identifier` to start with a letter or underscore and use only letters, digits, underscores, and (for repository, pipeline, container, and step identifiers) hyphens; do not name a deployment `deploy`.",
   "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0016.md",
   "params": {
     "identifier": "1bad",

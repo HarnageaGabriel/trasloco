@@ -380,6 +380,7 @@ func TestParserFollowupSyntax(t *testing.T) {
 		{"ACR container without image", "resources:\n  containers:\n  - container: app\n    type: ACR\n    azureSubscription: s\n    resourceGroup: g\n    registry: r\n    repository: p\nsteps:\n- script: x\n", nil},
 		{"bad stage identifier", "stages:\n- stage: 'bad stage'\n", []string{"TRL-PARSE-0016@2:10"}},
 		{"bad job identifier", "jobs:\n- job: 1bad\n", []string{"TRL-PARSE-0016@2:8"}},
+		{"bad resource identifier", "resources:\n  repositories:\n  - repository: 1bad\n", []string{"TRL-PARSE-0016@3:17"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
