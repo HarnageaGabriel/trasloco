@@ -21,7 +21,7 @@ Pin a release or choose the destination with environment variables:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh \
-  | TRASLOCO_VERSION=v0.2.3 TRASLOCO_INSTALL_DIR="$HOME/bin" sh
+  | TRASLOCO_VERSION=v0.2.4 TRASLOCO_INSTALL_DIR="$HOME/bin" sh
 ```
 
 Windows, into `%LOCALAPPDATA%\trasloco\bin` (the script prints how to add it to
@@ -42,7 +42,7 @@ host.
 
 ## Homebrew and Scoop
 
-From v0.2.3, trasloco is also published to a Homebrew tap and a Scoop
+From v0.2.4, trasloco is also published to a Homebrew tap and a Scoop
 bucket. Homebrew works on macOS and Linux:
 
 ```sh
@@ -77,14 +77,14 @@ bucket uploads.
 
 ## Download and verify
 
-The examples use `v0.2.3` on Linux amd64. Change both variables for another
+The examples use `v0.2.4` on Linux amd64. Change both variables for another
 release or platform.
 
 ```bash
 set -euo pipefail
 
-version=v0.2.3
-archive=trasloco_0.2.3_linux_amd64.tar.gz
+version=v0.2.4
+archive=trasloco_0.2.4_linux_amd64.tar.gz
 base=https://github.com/HarnageaGabriel/trasloco/releases/download/$version
 curl -fLO "$base/$archive"
 curl -fLO "$base/checksums.txt"
@@ -112,8 +112,8 @@ On macOS, use `shasum` and the same order (all verification before extracting):
 ```bash
 set -euo pipefail
 
-version=v0.2.3
-archive=trasloco_0.2.3_darwin_arm64.tar.gz
+version=v0.2.4
+archive=trasloco_0.2.4_darwin_arm64.tar.gz
 base=https://github.com/HarnageaGabriel/trasloco/releases/download/$version
 curl -fLO "$base/$archive"
 curl -fLO "$base/checksums.txt"
@@ -140,8 +140,8 @@ run `gh attestation verify`, and only then expand the archive:
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$version = 'v0.2.3'
-$archive = 'trasloco_0.2.3_windows_amd64.zip'
+$version = 'v0.2.4'
+$archive = 'trasloco_0.2.4_windows_amd64.zip'
 $base = "https://github.com/HarnageaGabriel/trasloco/releases/download/$version"
 Invoke-WebRequest "$base/$archive" -OutFile $archive
 Invoke-WebRequest "$base/checksums.txt" -OutFile checksums.txt
@@ -233,8 +233,8 @@ pool:
 steps:
   - bash: |
       set -euo pipefail
-      version=v0.2.3
-      archive=trasloco_0.2.3_linux_amd64.tar.gz
+      version=v0.2.4
+      archive=trasloco_0.2.4_linux_amd64.tar.gz
       base="https://github.com/HarnageaGabriel/trasloco/releases/download/$version"
       work_dir="$(Agent.TempDirectory)/trasloco-$version"
       mkdir -p "$work_dir"
@@ -261,7 +261,7 @@ check as part of every commit:
 ```yaml
 repos:
   - repo: https://github.com/HarnageaGabriel/trasloco
-    rev: vX.Y.Z  # v0.2.3 or later; `pre-commit autoupdate` pins the latest
+    rev: vX.Y.Z  # v0.2.4 or later; `pre-commit autoupdate` pins the latest
     hooks:
       - id: trasloco-modernize
 ```
@@ -339,9 +339,9 @@ makes the run exit 1 and, with `format: sarif`, the SARIF file is then not
 uploaded, because only complete reports (exit 0 or 5) are uploaded to code
 scanning. The optional
 `version` input selects an exact `vMAJOR.MINOR.PATCH` tag or a `vMAJOR` alias.
-With its default empty value, the action uses its own ref: `@v0.2.3` downloads
+With its default empty value, the action uses its own ref: `@v0.2.4` downloads
 that exact release, while `@v0` resolves the highest non-prerelease, non-draft
 `v0.x.y` release through the GitHub Releases API. Branches, commit SHAs,
 prerelease tags, and other refs are rejected unless `version` is set, so
-when you pin the action by commit SHA also set `version: v0.2.3`. The moving `@v0` alias points to
-the highest released v0 version, while `@v0.2.3` is immutable.
+when you pin the action by commit SHA also set `version: v0.2.4`. The moving `@v0` alias points to
+the highest released v0 version, while `@v0.2.4` is immutable.
