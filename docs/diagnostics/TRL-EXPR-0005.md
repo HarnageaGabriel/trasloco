@@ -10,10 +10,42 @@
 
 ## Remediation
 
-Fix operand types per the dialect rules.
+Fix the value at the reported position: give it the type or shape the field accepts (mapping, list, scalar, or string template path), resolve expression type errors, remove runtime expressions and unexpanded directives from compile-time-only positions, and avoid unsupported `each`/`insert` directives or excessive nesting; then rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo hi
+  ${{ insert }}: ${{ 1 }}
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-EXPR-0005", "severity": "error", "params": {}}
+{
+  "code": "TRL-EXPR-0005",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "insert requires a mapping",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 3,
+    "col": 3,
+    "endLine": 3,
+    "endCol": 16,
+    "offset": 27,
+    "endOffset": 40
+  },
+  "resource": null,
+  "remediation": "Fix the value at the reported position: give it the type or shape the field accepts (mapping, list, scalar, or string template path), resolve expression type errors, remove runtime expressions and unexpanded directives from compile-time-only positions, and avoid unsupported `each`/`insert` directives or excessive nesting; then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-EXPR-0005.md"
+}
+
 ```
