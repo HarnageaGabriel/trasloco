@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Pass only declared parameters and supply every parameter that has no default.
-
-## Example
-
-```json
-{"code": "TRL-TPL-0008", "severity": "error", "params": {}}
-```
+Pass only declared template parameters and supply a value for `params.parameter` when it has no default, then rerun the conversion.
