@@ -262,3 +262,17 @@ func TestSetupActionSpecVectors(t *testing.T) {
 		})
 	}
 }
+
+func TestDotnetRejectsShellSyntax(t *testing.T) {
+	for _, value := range []string{"a.csproj;id", "a.csproj&&id", "a|id", "a`id`", "a>f", "a#b", "{a,b}", "a\tb", "a\nid", "-p:X=1", "$(x)", "a'b"} {
+		if dotnetProject(value) {
+			t.Errorf("project %q accepted", value)
+		}
+		if safeDotnetArguments("-o "+value) && value != "a\tb" && value != "a\nid" {
+			t.Errorf("argument %q accepted", value)
+		}
+	}
+	if !dotnetProject("src/My.App/app_1-x.csproj") {
+		t.Error("plain project rejected")
+	}
+}

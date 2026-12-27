@@ -255,9 +255,14 @@ func dotnetBoolean(inputs ir.OrderedMap[ir.Expr], key, want string) bool {
 	return valid && text == want
 }
 
-func dotnetProject(project string) bool {
-	return plainRelativePath(project) && !strings.ContainsAny(project, "*?[]\r\n") && !strings.Contains(project, " ")
+// shellSafePath allowlists the characters: the value is written unquoted into
+// a bash run script.
+func shellSafePath(value string) bool {
+	const safe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./-"
+	return plainRelativePath(value) && !strings.HasPrefix(value, "-") && strings.Trim(value, safe) == ""
 }
+
+func dotnetProject(project string) bool { return shellSafePath(project) }
 
 func safeDotnetArguments(arguments string) bool {
 	if strings.ContainsAny(arguments, "\r\n'\"`;$|&<>()\\") {
@@ -280,7 +285,7 @@ func safeDotnetArguments(arguments string) bool {
 }
 
 func safeDotnetArgumentValue(value string) bool {
-	return value != "" && !strings.ContainsAny(value, "*?[]") && (plainRelativePath(value) || strings.Trim(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-") == "")
+	return shellSafePath(value)
 }
 
 // mapArtifactAction maps only the artifact shapes that GitHub can perform in
