@@ -1,0 +1,20 @@
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: UseDotNet@2
+    displayName: Setup .NET
+    inputs:
+      packageType: sdk
+      version: 8.0.x
+  - task: DotNetCoreCLI@2
+    displayName: Build app
+    inputs:
+      command: build
+      projects: src/app/app.csproj
+      arguments: --configuration Release --no-restore
+  - task: DotNetCoreCLI@2
+    displayName: Test fallback
+    inputs:
+      command: test
+      projects: src/app/app.csproj

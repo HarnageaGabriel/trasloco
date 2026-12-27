@@ -20,7 +20,7 @@ covered by the GitHub Actions emitter specification
 | Workflow | `name`, `on`, top-level `permissions`, workflow `env`, `jobs` |
 | Triggers | `push` and `pull_request`, including branch, tag and path include/exclude |
 | Jobs | `needs`, `name`, `runs-on` from hosted-image requirements, `timeout-minutes`, `continue-on-error`, job `env` |
-| Steps | `run`/`script` with `bash`, `pwsh`, `powershell`, `cmd`; checkout of `self`; `NodeTool@0`, `UsePythonVersion@0`, current-run `DownloadPipelineArtifact@1/@2`, `PublishPipelineArtifact@1` and container `PublishBuildArtifacts@1` with supported literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
+| Steps | `run`/`script` with `bash`, `pwsh`, `powershell`, `cmd`; checkout of `self`; `NodeTool@0`, `UsePythonVersion@0`, SDK-only `UseDotNet@2`, safe literal `DotNetCoreCLI@2` restore/build/test/publish commands, current-run `DownloadPipelineArtifact@1/@2`, `PublishPipelineArtifact@1` and container `PublishBuildArtifacts@1` with supported literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
 | Variables | literal non-secret variables to `env`; secret references as `${{ secrets.NAME }}` in step `env` |
 | Conditions | `success()`, `failure()`, `always()`, `cancelled()`, `and`/`or`/`not`, `eq`/`ne`, `contains`/`startsWith`/`endsWith` over literal variables |
 

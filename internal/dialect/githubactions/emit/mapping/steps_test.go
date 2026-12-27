@@ -160,6 +160,12 @@ func stepGotSteps(pipeline *ir.Pipeline, out Output) []*goyaml.Node {
 				if fragment.Step.WorkingDirectory != "" {
 					pairs = append(pairs, model.Pair{Key: "working-directory", Value: model.String(fragment.Step.WorkingDirectory)})
 				}
+				if fragment.Step.Uses != "" {
+					pairs = append(pairs, model.Pair{Key: "uses", Value: model.String(fragment.Step.Uses)})
+				}
+				if len(fragment.With) > 0 {
+					pairs = append(pairs, model.Pair{Key: "with", Value: envEntriesNode(fragment.With)})
+				}
 				if len(fragment.Env) > 0 {
 					pairs = append(pairs, model.Pair{Key: "env", Value: envEntriesNode(fragment.Env)})
 				}
@@ -191,9 +197,13 @@ func stepWantSteps(t *testing.T, gha string) []*goyaml.Node {
 			kept := &goyaml.Node{Kind: goyaml.MappingNode, Tag: "!!map"}
 			for j := 0; j+1 < len(item.Content); j += 2 {
 				switch item.Content[j].Value {
-				case "shell", "working-directory", "env", "run", "placeholder":
+				case "shell", "working-directory", "uses", "with", "env", "run", "placeholder":
 					kept.Content = append(kept.Content, item.Content[j], item.Content[j+1])
 				}
+			}
+			// The checkout action belongs to another mapper.
+			if uses := lookupKey(kept, "uses"); uses != nil && strings.HasPrefix(uses.Value, "actions/checkout@") {
+				kept = &goyaml.Node{Kind: goyaml.MappingNode, Tag: "!!map"}
 			}
 			items = append(items, kept)
 		}

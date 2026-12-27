@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco convert` maps literal SDK `UseDotNet@2` tasks to pinned
+  `actions/setup-dotnet` and a conservative literal subset of `DotNetCoreCLI@2`
+  to `dotnet` run steps; unsupported task defaults and inputs remain explicit
+  placeholders (#E15).
+
 - `trasloco convert` maps literal-path Azure Pipelines artifact tasks to pinned
   `actions/upload-artifact` and `actions/download-artifact`; cross-run,
   file-share and dynamic-path forms remain explicit placeholders (#E14).

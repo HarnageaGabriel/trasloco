@@ -208,6 +208,8 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Step` `checkout` other repository, `path` | step placeholder | needs-manual | AZ-CHK | `TRL-CONV-0003`. |
 | `Step` `action` `NodeTool@0` | `uses: actions/setup-node@<sha>` with `node-version`, `check-latest` | exact | AZ-NODE, GH-NODE | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
 | `Step` `action` `UsePythonVersion@0` | `uses: actions/setup-python@<sha>` with `python-version`, `allow-prereleases`, `architecture` | exact | AZ-PY, GH-PY | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
+| `Step` `action` `UseDotNet@2` | `uses: actions/setup-dotnet@<sha>` with `dotnet-version` | exact | AZ-DOTNET, GH-DOTNET | Only literal SDK `version`; `runtime`, `useGlobalJson`, preview, lookup, path, VS and timeout inputs are placeholders. |
+| `Step` `action` `DotNetCoreCLI@2` | `run: dotnet <command> <project> [arguments]`, `shell: bash` | exact | AZ-DOTNET, GH-WS | Only literal `restore`, `build`, `test`, or `publish`, one literal relative non-glob project and safe arguments. Omitted projects, feeds/authentication, custom commands and unsupported inputs are placeholders. `test` requires explicit `publishTestResults: false`; `publish` requires explicit `publishWebProjects`, `zipAfterPublish` and `modifyOutputPath` all `false`, because their Azure defaults change behavior. |
 | `Step` `action` artifact tasks | `actions/upload-artifact` / `actions/download-artifact` | approximated | AZ-ART, GH-ART | Only safe literals: pipeline/container upload location, current download source, relative path, and no in-artifact filter. `PublishBuildArtifacts` defaults its name to `drop`; `PublishPipelineArtifact` needs `artifact`; duplicate upload names and unsupported/default paths are placeholders. |
 | `Step` `action` (other) | step placeholder | needs-manual | n/a | `TRL-CAT-0001`; the catalog is M2-C. |
 | `Step` `artifactPublish`, `artifactRestore`, `cache`, `raw`, protocol operations | step placeholder | needs-manual | n/a | `TRL-CONV-0003`. |
@@ -1400,6 +1402,8 @@ jobs:
 | EMITV-085 | `PublishPipelineArtifact@1`: literal relative path; macro path | pinned upload-artifact with error-on-empty; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
 | EMITV-086 | `PublishBuildArtifacts@1`: Container; FilePath location | pinned upload-artifact with `drop` default; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
 | EMITV-087 | `DownloadPipelineArtifact@1/@2`: non-default pattern; specific source | both steps placeholders | `TRL-CONV-0003` | AZ-ART, GH-ART |
+| EMITV-088 | `UseDotNet@2`: literal SDK version; runtime package | pinned setup-dotnet; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-DOTNET |
+| EMITV-089 | `DotNetCoreCLI@2`: build with a literal project and safe flags; test default result publishing | `dotnet build` run step; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
 
 #### EMITV-036
 
@@ -1864,6 +1868,19 @@ steps:
       versionSpec: $(MY_SECRET)
 ```
 
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+          allow-prereleases: false
+          architecture: x64
+      - placeholder: TRL-CONV-0003
+```
+
 #### EMITV-085
 
 ```yaml ado
@@ -1952,16 +1969,58 @@ jobs:
       - placeholder: TRL-CONV-0003
 ```
 
+#### EMITV-088
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: UseDotNet@2
+    inputs:
+      version: 8.0.x
+  - task: UseDotNet@2
+    inputs:
+      packageType: runtime
+      version: 8.0.x
+```
+
 ```yaml gha fragment
 jobs:
   __default:
     steps:
       - {}
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
         with:
-          python-version: '3.12'
-          allow-prereleases: false
-          architecture: x64
+          dotnet-version: 8.0.x
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-089
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: DotNetCoreCLI@2
+    inputs:
+      command: build
+      projects: src/app/app.csproj
+      arguments: --configuration Release --no-restore
+  - task: DotNetCoreCLI@2
+    inputs:
+      command: test
+      projects: src/app/app.csproj
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - shell: bash
+        run: dotnet build src/app/app.csproj --configuration Release --no-restore
       - placeholder: TRL-CONV-0003
 ```
 

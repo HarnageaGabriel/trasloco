@@ -68,6 +68,42 @@ func TestSetupActionFallbackDoesNotLeakSecretLikeInputs(t *testing.T) {
 	}
 }
 
+func TestDotnetActions(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{Name: setupDotnetAction, Version: "v6", SHA: strings.Repeat("d", 40), RunsUsing: "node24"}}}
+	cases := []struct {
+		name, task, want string
+		inputs           [][2]string
+	}{
+		{"setup sdk", "UseDotNet", "emitted", [][2]string{{"packageType", "sdk"}, {"version", "8.0.x"}}},
+		{"runtime", "UseDotNet", "placeholder", [][2]string{{"packageType", "runtime"}, {"version", "8.0.x"}}},
+		{"build", "DotNetCoreCLI", "emitted", [][2]string{{"command", "build"}, {"projects", "src/app/app.csproj"}, {"arguments", "--configuration Release --no-restore"}}},
+		{"test default results", "DotNetCoreCLI", "placeholder", [][2]string{{"command", "test"}, {"projects", "src/app/app.csproj"}}},
+		{"test no results", "DotNetCoreCLI", "emitted", [][2]string{{"command", "test"}, {"projects", "src/app/app.csproj"}, {"publishTestResults", "false"}}},
+		{"glob project", "DotNetCoreCLI", "placeholder", [][2]string{{"command", "build"}, {"projects", "**/*.csproj"}}},
+		{"feed alias", "DotNetCoreCLI", "placeholder", [][2]string{{"command", "restore"}, {"projects", "src/app/app.csproj"}, {"feedsToUse", "select"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			for _, input := range tc.inputs {
+				inputs.Set(input[0], ir.StringLiteral(input[1]))
+			}
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "dotnet", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.task, Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.Outcomes[0].Disposition.Kind; got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+			if tc.name == "build" && out.Fragments[0].Steps[0].Step.Run != "dotnet build src/app/app.csproj --configuration Release --no-restore" {
+				t.Fatalf("step=%+v", out.Fragments[0].Steps[0])
+			}
+		})
+	}
+}
+
 func TestArtifactActions(t *testing.T) {
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
 		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: strings.Repeat("a", 40), RunsUsing: "node24"},
@@ -200,12 +236,13 @@ func TestSetupActionSpecVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
+		{Name: setupDotnetAction, Version: "v6.0.0", SHA: "a98b56852c35b8e3190ac28c8c2271da59106c68", RunsUsing: "node24"},
 		{Name: setupNodeAction, Version: "v7.1.0", SHA: "949feb2413d6458794dcd2491c4babbbce0c15c1", RunsUsing: "node24"},
 		{Name: setupPythonAction, Version: "v7.0.0", SHA: "5fda3b95a4ea91299a34e894583c3862153e4b97", RunsUsing: "node24"},
 		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9", RunsUsing: "node24"},
 		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: "9000827ccba6bdab643e8b6fd33ac0654aef8333", RunsUsing: "node24"},
 	}}
-	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087"} {
+	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089"} {
 		t.Run(id, func(t *testing.T) {
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {
@@ -223,5 +260,19 @@ func TestSetupActionSpecVectors(t *testing.T) {
 			}
 			compareFragment(t, model.Seq(stepGotSteps(pipeline, out)...), model.Seq(stepWantSteps(t, gha)...))
 		})
+	}
+}
+
+func TestDotnetRejectsShellSyntax(t *testing.T) {
+	for _, value := range []string{"a.csproj;id", "a.csproj&&id", "a|id", "a`id`", "a>f", "a#b", "{a,b}", "a\tb", "a\nid", "-p:X=1", "$(x)", "a'b"} {
+		if dotnetProject(value) {
+			t.Errorf("project %q accepted", value)
+		}
+		if safeDotnetArguments("-o "+value) && value != "a\tb" && value != "a\nid" {
+			t.Errorf("argument %q accepted", value)
+		}
+	}
+	if !dotnetProject("src/My.App/app_1-x.csproj") {
+		t.Error("plain project rejected")
 	}
 }
