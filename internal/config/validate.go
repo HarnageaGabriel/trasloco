@@ -229,7 +229,7 @@ func checkURL(raw, path string, add adder) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		add(path, "must be an absolute http(s) URL, got %q", raw)
+		add(path, "must be an absolute http(s) URL")
 	}
 }
 

@@ -54,6 +54,15 @@ type Options struct {
 	FlagKeys map[string]string
 }
 
+// ValidateFile validates one configuration file without applying environment
+// variables or command-line overrides.
+func ValidateFile(path string) (*Config, error) {
+	return Load(Options{
+		Path:    path,
+		Environ: func() []string { return nil },
+	})
+}
+
 // Load merges defaults, the configuration file, the environment and flags (in
 // increasing precedence), then validates the result.
 func Load(opts Options) (*Config, error) {

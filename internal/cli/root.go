@@ -84,6 +84,7 @@ func NewRootCmd(streams IO) *cobra.Command {
 	pf.BoolVar(&a.verbose, "verbose", false, "verbose logging (shorthand for --log-level debug)")
 
 	root.AddCommand(newVersionCmd(a))
+	root.AddCommand(newConfigCmd(a))
 	root.AddCommand(newModernizeCmd(a))
 	root.AddCommand(newConvertCmd(a))
 	for _, s := range stubCommands() {
