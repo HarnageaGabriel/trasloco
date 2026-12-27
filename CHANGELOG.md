@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A build-only Azure DevOps VSIX task wrapping `trasloco modernize`; it is not
+  published to the Visual Studio Marketplace (#131).
 - `modernize --github-org <org>` and `modernize --ado-org <org> --ado-project
   <project>` enumerate and check organization repositories without a list file:
   GitHub forks and archived repositories are skipped unless `--include-forks` /

@@ -58,6 +58,15 @@ jobs:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
+      - name: Build Azure DevOps extension
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: npx --yes tfx-cli@0.17.0 extension create --manifest-globs vss-extension.json --override "{\"version\":\"${GITHUB_REF_NAME#v}\"}" --output-path .
+        working-directory: ado-extension
+      - name: Attach Azure DevOps extension
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" ado-extension/*.vsix --clobber
       - name: Move major release tag
         if: ${{ !contains(github.ref_name, '-') }}
         env:

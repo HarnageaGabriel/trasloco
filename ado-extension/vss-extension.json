@@ -1,0 +1,22 @@
+{
+  "manifestVersion": 1,
+  "id": "trasloco-ado",
+  "version": "0.0.0",
+  "name": "trasloco",
+  "publisher": "REPLACE-ME-PUBLISHER",
+  "public": false,
+  "categories": ["Build and release"],
+  "targets": [{"id": "Microsoft.VisualStudio.Services"}],
+  "description": "Azure DevOps task wrapper for trasloco modernize.",
+  "content": {"details": {"path": "overview.md"}},
+  "files": [
+    {"path": "TraslocoModernize", "addressable": true},
+    {"path": "overview.md", "addressable": true}
+  ],
+  "contributions": [{
+    "id": "trasloco-modernize",
+    "type": "ms.vss-distributed-task.task",
+    "targets": ["ms.vss-distributed-task.tasks"],
+    "properties": {"name": "TraslocoModernize"}
+  }]
+}

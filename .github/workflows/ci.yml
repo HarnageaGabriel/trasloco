@@ -21,6 +21,23 @@ permissions:
   contents: read
 
 jobs:
+  ado-extension:
+    name: Azure DevOps extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test handler
+        working-directory: ado-extension/TraslocoModernize
+        run: node --test
+      - name: Build VSIX
+        working-directory: ado-extension
+        run: npx --yes tfx-cli@0.17.0 extension create --manifest-globs vss-extension.json --override "{\"version\":\"0.0.${{ github.run_number }}\"}" --output-path .
+      - name: Upload VSIX (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trasloco-ado-extension
+          path: ado-extension/*.vsix
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
