@@ -98,7 +98,7 @@ func TestArtifactActions(t *testing.T) {
 }
 
 func TestArtifactActionFallbacks(t *testing.T) {
-	for _, input := range []struct{ key, value string }{{"targetPath", "$(Build.ArtifactStagingDirectory)"}, {"artifact", "bad/name"}, {"source", "specific"}} {
+	for _, input := range []struct{ key, value string }{{"targetPath", "$(Build.ArtifactStagingDirectory)"}, {"artifact", "bad/name"}, {"source", "specific"}, {"source", "$(source)"}, {"patterns", "**/*.zip"}, {"targetPath", "../outside"}, {"targetPath", "dist/../../outside"}, {"targetPath", "C:/outside"}, {"targetPath", "//server/share"}, {"targetPath", "~/x"}} {
 		t.Run(input.key, func(t *testing.T) {
 			pipeline := newPipeline("ci").withJob("build").build()
 			var inputs ir.OrderedMapBuilder[ir.Expr]
@@ -114,6 +114,31 @@ func TestArtifactActionFallbacks(t *testing.T) {
 				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], out.Fragments[0].Steps[0])
 			}
 		})
+	}
+}
+
+func TestDuplicateArtifactUploadsArePlaceholders(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{{Name: uploadArtifactAction, Version: "v4", SHA: strings.Repeat("a", 40), RunsUsing: "node24"}}}
+	for _, names := range [][]string{{"same", "same"}, {"one", "two"}} {
+		pipeline := newPipeline("ci").withJob("build").withJob("test").build()
+		for i, name := range names {
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set("artifact", ir.StringLiteral(name))
+			inputs.Set("targetPath", ir.StringLiteral("dist"))
+			pipeline.Jobs[i].Steps = []ir.Step{{ID: "upload", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "PublishPipelineArtifact", Version: "1", With: inputs.Build()}}}
+		}
+		out, err := Run(pipeline, stepsMapper{lock: lock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := out.Outcomes[1].Disposition.Kind
+		want := "emitted"
+		if names[0] == names[1] {
+			want = "placeholder"
+		}
+		if got != want {
+			t.Fatalf("names=%v got %s", names, got)
+		}
 	}
 }
 

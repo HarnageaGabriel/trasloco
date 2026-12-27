@@ -17,13 +17,13 @@ M2-A is a deliberately thin end-to-end subset. Anything outside it MUST become a
 | Workflow | `name`, `on`, explicit top-level `permissions`, workflow `env`, `jobs` |
 | Triggers | `push` and `pr` triggers: branch include/exclude, tag include/exclude, path include/exclude |
 | Jobs | explicit `needs` graph (including the stage-derived edges of section 5.4), `name`, `runs-on` from hosted-image requirements, `timeout-minutes`, `continue-on-error`, job `env` |
-| Steps | `run` with shells `bash`, `pwsh`, `powershell`, `cmd`; `checkout` of `self`; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
+| Steps | `run` with shells `bash`, `pwsh`, `powershell`, `cmd`; `checkout` of `self`; supported setup actions and same-run artifact upload/download actions with safe literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
 | Variables | literal non-secret variables to `env`; secret references as `${{ secrets.NAME }}` in step `env` only |
 | Conditions | `success()`, `failure()`, `always()`, `cancelled()`, `and`/`or`/`not`, `eq`/`ne`, `contains`/`startsWith`/`endsWith` over step-visible literal variables |
 
 ### 1.2 Out of scope (explicit disposition required)
 
-Scheduled, manual, upstream, webhook and other triggers; `pull_request_target`/`workflow_run` (never emitted, INV-09); task (`action`) steps and the catalog; artifact, cache, raw and protocol-operation steps; `run` steps carrying `operations`; checkout of another repository, checkout `path`, sparse checkout; matrix and parallel strategies; job containers and services; deployment jobs and environments; job outputs and `OutputRef`; reusable-workflow calls (`Job.uses`); `concurrency`; job-level `permissions` (except behind approval, section 5.12); variable groups; macro expansion; pipeline inputs; relational comparisons and `format`/`join`; opaque conditions. Section 5 states the disposition of each.
+Scheduled, manual, upstream, webhook and other triggers; `pull_request_target`/`workflow_run` (never emitted, INV-09); unsupported task (`action`) steps; artifact/cache/raw/protocol-operation step kinds; `run` steps carrying `operations`; checkout of another repository, checkout `path`, sparse checkout; matrix and parallel strategies; job containers and services; deployment jobs and environments; job outputs and `OutputRef`; reusable-workflow calls (`Job.uses`); `concurrency`; job-level `permissions` (except behind approval, section 5.12); variable groups; macro expansion; pipeline inputs; relational comparisons and `format`/`join`; opaque conditions. Section 5 states the disposition of each.
 
 ### 1.3 Relationship to other specifications
 
@@ -208,6 +208,7 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Step` `checkout` other repository, `path` | step placeholder | needs-manual | AZ-CHK | `TRL-CONV-0003`. |
 | `Step` `action` `NodeTool@0` | `uses: actions/setup-node@<sha>` with `node-version`, `check-latest` | exact | AZ-NODE, GH-NODE | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
 | `Step` `action` `UsePythonVersion@0` | `uses: actions/setup-python@<sha>` with `python-version`, `allow-prereleases`, `architecture` | exact | AZ-PY, GH-PY | Supported literal `versionSpec`; unsupported inputs or macro/expression versions are a `TRL-CONV-0003` placeholder. |
+| `Step` `action` artifact tasks | `actions/upload-artifact` / `actions/download-artifact` | approximated | AZ-ART, GH-ART | Only safe literals: pipeline/container upload location, current download source, relative path, and no in-artifact filter. `PublishBuildArtifacts` defaults its name to `drop`; `PublishPipelineArtifact` needs `artifact`; duplicate upload names and unsupported/default paths are placeholders. |
 | `Step` `action` (other) | step placeholder | needs-manual | n/a | `TRL-CAT-0001`; the catalog is M2-C. |
 | `Step` `artifactPublish`, `artifactRestore`, `cache`, `raw`, protocol operations | step placeholder | needs-manual | n/a | `TRL-CONV-0003`. |
 | `Step.if` | `if:` | exact or approximated | GH-EX, AZ-COND | Section 5.10. |

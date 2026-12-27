@@ -1,6 +1,7 @@
 package mapping
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
@@ -174,18 +175,27 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 		allowed["publishLocation"], allowed["artifactType"] = true, true
 		if strings.EqualFold(action.Name, "PublishPipelineArtifact") {
 			allowed["path"], allowed["artifact"] = true, true
-			if location, ok := literal("publishLocation", "artifactType"); ok && !strings.EqualFold(location, "pipeline") {
+			if _, present := value("publishLocation", "artifactType"); present {
+				location, ok := literal("publishLocation", "artifactType")
+				if !ok || !strings.EqualFold(strings.TrimSpace(location), "pipeline") {
+					finding(manualConversionCode, map[string]any{"input": "publishLocation"})
+				}
+			}
+		} else if _, present := value("publishLocation", "artifactType"); present {
+			location, ok := literal("publishLocation", "artifactType")
+			if !ok || !strings.EqualFold(strings.TrimSpace(location), "Container") {
 				finding(manualConversionCode, map[string]any{"input": "publishLocation"})
 			}
-		} else if location, ok := literal("publishLocation", "artifactType"); ok && !strings.EqualFold(location, "Container") {
-			finding(manualConversionCode, map[string]any{"input": "publishLocation"})
 		}
 	} else {
 		for _, key := range []string{"source", "buildType", "artifact", "artifactName", "path", "targetPath", "downloadPath", "patterns", "itemPattern"} {
 			allowed[key] = true
 		}
-		if source, ok := literal("source", "buildType"); ok && !strings.EqualFold(source, "current") {
-			finding(manualConversionCode, map[string]any{"input": "source"})
+		if _, present := value("source", "buildType"); present {
+			source, ok := literal("source", "buildType")
+			if !ok || !strings.EqualFold(strings.TrimSpace(source), "current") {
+				finding(manualConversionCode, map[string]any{"input": "source"})
+			}
 		}
 	}
 	for input := range action.With.All() {
@@ -200,6 +210,14 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 	path, pathOK := literal(target, map[string]string{"targetPath": "path", "PathtoPublish": "path"}[target])
 	if !nameOK || !validArtifactName(artifactName) || !pathOK || !plainRelativePath(path) {
 		finding(manualConversionCode, nil)
+	}
+	if download {
+		if filter, present := value("patterns", "itemPattern"); present {
+			pattern, ok := setupLiteral(filter)
+			if !ok || pattern != "**" {
+				finding(manualConversionCode, map[string]any{"input": "patterns"})
+			}
+		}
 	}
 	if len(findings) > 0 {
 		return placeholder()
@@ -218,11 +236,6 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 		return placeholder()
 	}
 	with := []Entry{{Node: id, Key: "name", Value: model.String(artifactName)}, {Node: id, Key: "path", Value: model.String(path)}}
-	if download {
-		if pattern, ok := literal("patterns", "itemPattern"); ok && pattern != "" && pattern != "**" {
-			with = append(with, Entry{Node: id, Key: "pattern", Value: model.String(pattern)})
-		}
-	}
 	fidelity := step.Fidelity
 	if !validFidelity(fidelity) {
 		fidelity = diag.FidelityExact
@@ -244,7 +257,18 @@ func validArtifactName(name string) bool {
 }
 
 func plainRelativePath(path string) bool {
-	return path != "" && !strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "\\") && !strings.Contains(path, "\\") && !strings.Contains(path, "$")
+	if path == "" || strings.Contains(path, "$") || strings.HasPrefix(path, "~") || strings.HasPrefix(path, "/") || strings.HasPrefix(path, "\\") || strings.Contains(path, "\\") || filepath.IsAbs(path) {
+		return false
+	}
+	if len(path) >= 2 && path[1] == ':' {
+		return false
+	}
+	for _, segment := range strings.Split(path, "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 func setupLiteral(expr ir.Expr) (string, bool) {

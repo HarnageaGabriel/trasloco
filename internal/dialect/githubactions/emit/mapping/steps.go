@@ -44,6 +44,7 @@ func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 		pipelineID:   pipeline.ID,
 	}
 	var result Result
+	uploadNames := make(map[string]bool)
 	for _, job := range pipeline.Jobs {
 		for _, step := range job.Steps {
 			id := QualifyID("step", job.ID, step.ID)
@@ -61,6 +62,13 @@ func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 				if outcome.Disposition.ID == "" {
 					continue
 				}
+				if outcome.Disposition.Kind == "emitted" && isArtifactUpload(step) {
+					if name, ok := artifactUploadName(step); ok && uploadNames[name] {
+						outcome, fragment = duplicateArtifactPlaceholder(job, step, id)
+					} else if ok {
+						uploadNames[name] = true
+					}
+				}
 			default:
 				continue
 			}
@@ -72,6 +80,33 @@ func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 		}
 	}
 	return result
+}
+
+func isArtifactUpload(step ir.Step) bool {
+	return step.Action != nil && strings.EqualFold(step.Action.Provider, "azure-pipelines") &&
+		((strings.EqualFold(step.Action.Name, "PublishPipelineArtifact") && step.Action.Version == "1") ||
+			(strings.EqualFold(step.Action.Name, "PublishBuildArtifacts") && step.Action.Version == "1"))
+}
+
+func artifactUploadName(step ir.Step) (string, bool) {
+	key := "artifact"
+	if strings.EqualFold(step.Action.Name, "PublishBuildArtifacts") {
+		key = "ArtifactName"
+	}
+	value, ok := step.Action.With.Get(key)
+	if !ok && key == "ArtifactName" {
+		return "drop", true
+	}
+	return setupLiteral(value)
+}
+
+func duplicateArtifactPlaceholder(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
+	opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id}), diag.WithParams(map[string]any{"input": "artifact name"})}
+	if step.Origin != nil {
+		opts = append(opts, diag.WithSource(step.Origin.Source))
+	}
+	finding := diag.MustNew(manualConversionCode, opts...)
+	return placeholderOutcome(id, []diag.Diagnostic{finding}), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: finding.Code, Name: PlaceholderStepName(step)}
 }
 
 // mapRunStep converts one run step. Any structural problem, macro, expression
