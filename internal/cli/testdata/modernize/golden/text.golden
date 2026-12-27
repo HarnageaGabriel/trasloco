@@ -1,0 +1,19 @@
+testdata/modernize/pipeline.yml:4:12  CopyFiles@1 -> unknown  [manual check]
+    Cannot determine the task version; replace the retired task reference by hand.
+    More: https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
+testdata/modernize/pipeline.yml:6:9  COPYFILES@1 -> CopyFiles@2  [drop-in replacement]
+    Replace CopyFiles@1 with CopyFiles@2.
+    More: https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/
+testdata/modernize/pipeline.yml:9:9  333b11bd-d341-40d9-afcf-b32d5ce6f23b@1 -> NuGetCommand@2  [replacement with input changes]
+    Replace NuGetRestore@1 with NuGetCommand@2 and review the replacement inputs before updating the pipeline.
+    More: https://harnageagabriel.github.io/trasloco/tasks/nugetrestore-1/
+testdata/modernize/pipeline.yml:11:9  ${{ parameters.taskName }} -> unknown  [manual check]
+    Cannot determine the task version; replace the retired task reference by hand.
+    More: https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
+
+Notes (not counted: nothing in the pipeline itself to fix)
+testdata/modernize/pipeline.yml:10:9  acme.tools.CopyFiles@1 -> not a built-in task  [extension task]
+    This looks like an extension task that shares its name with a retired built-in task. Check the extension publisher's retirement guidance.
+    More: https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
+
+Found 4 retired task reference(s) in 1 file(s): 1 drop-in, 1 with input changes, 2 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).

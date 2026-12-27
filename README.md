@@ -24,6 +24,7 @@ between Azure DevOps, GitHub and more. Predictable and reviewable by design.</h3
 </p>
 
 <p align="center">
+  <a href="#60-second-try">60-second try</a> ·
   <a href="#try-it-now-find-retired-azure-pipelines-tasks">Try it now</a> ·
   <a href="#design-goals">Design goals</a> ·
   <a href="#status">Status</a> ·
@@ -67,6 +68,54 @@ is free software under Apache-2.0 and will stay free.
 > [trasloco and GitHub Actions Importer](#trasloco-and-github-actions-importer).
 > Star the repository and watch releases to follow progress.
 
+## 60-second try
+
+Install the latest release with one command on Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh | sh
+```
+
+On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.ps1 | iex`.
+If the installer prints a PATH hint, run the command it shows first.
+
+Save this tiny pipeline as `azure-pipelines.yml`:
+
+```yaml
+trigger: [main]
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - task: CopyFiles@1
+    inputs:
+      Contents: '**'
+      TargetFolder: $(Build.ArtifactStagingDirectory)
+```
+
+Check it (nothing is modified):
+
+```sh
+trasloco modernize --check azure-pipelines.yml
+```
+
+Real output, exit status 5:
+
+```text
+azure-pipelines.yml:5:11  CopyFiles@1 -> CopyFiles@2  [drop-in replacement]
+    Replace CopyFiles@1 with CopyFiles@2.
+    More: https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/
+
+Found 1 retired task reference(s) in 1 file(s): 1 drop-in, 0 with input changes, 0 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).
+```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-retired-check-dark.svg">
+    <img src="docs/assets/readme-retired-check-light.svg" width="880"
+      alt="Animated terminal: trasloco modernize --check finds the retired CopyFiles@1 task in azure-pipelines.yml, suggests CopyFiles@2 and exits with status 5">
+  </picture>
+</p>
+
 ## Try it now: find retired Azure Pipelines tasks
 
 Install the [latest trasloco release](https://github.com/HarnageaGabriel/trasloco/releases/latest)
@@ -86,11 +135,6 @@ trasloco modernize --write -- .
 leave a step untouched when the rewrite is not provably safe; class C and D
 tasks are only reported, never edited.
 
-<p align="center">
-  <img src="docs/assets/readme-retired-check.svg" width="880"
-    alt="trasloco modernize check finding three retired Azure Pipelines tasks and exiting with status 5">
-</p>
-
 Or add the GitHub Action to an existing workflow:
 
 ```yaml
@@ -101,9 +145,13 @@ Or add the GitHub Action to an existing workflow:
     strict: true
 ```
 
-Microsoft has scheduled 73 built-in task versions in **Azure DevOps Services**
-for retirement on **2026-10-15**; on **2027-03-15** they are removed and
-pipelines that still use them fail
+Or add the [pre-commit](https://pre-commit.com/) hook to check committed YAML
+and fail commits that leave retired Azure Pipelines tasks (see the
+[installation guide](docs/install.md#pre-commit)).
+
+Microsoft retired 73 built-in task versions in **Azure DevOps Services** on
+**2026-11-24**; on **2027-03-15** they are removed and pipelines that still use
+them fail
 ([official announcement](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement)).
 trasloco ships that list as data and checks pipeline YAML with its full parser.
 Look up any retired task and its replacement on the
@@ -155,7 +203,7 @@ exists today.
 | `modernize --check` retired-task reporting (no rewrites) | Done | M2 / 0.1.0 |
 | Curated task -> action mappings | Planned | M2 |
 | Class A/B `modernize --write` with fail-closed guards; C/D never edited | Done | M2 |
-| GitHub Actions output and `convert` | Planned | M2 |
+| GitHub Actions output and `convert` | [Preview](docs/convert.md): first conversion slice, unsupported constructs become explicit placeholders | M2 |
 | `audit` | Planned | M3 |
 | `plan` / `apply` / `resume` / `rollback` (the ledger is done) | Planned | M4 |
 | GitHub -> Azure DevOps | Planned | M6 |
@@ -230,9 +278,28 @@ Migration tools fail on the edge cases, so trasloco is tested against them:
 
 ## Getting started
 
-Download a verified Linux, macOS, or Windows release using the
-[installation guide](docs/install.md), or build from source with Go 1.26 or
-newer (see [go.mod](go.mod)):
+Install the latest release with one command on Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.sh | sh
+```
+
+On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/main/scripts/install.ps1 | iex`.
+The [installation guide](docs/install.md) covers pinned versions, the install
+directory, and signed manual verification.
+
+From the next release, Homebrew (macOS and Linux) and Scoop (Windows) work too:
+
+```sh
+brew install HarnageaGabriel/tap/trasloco
+```
+
+```powershell
+scoop bucket add trasloco https://github.com/HarnageaGabriel/scoop-bucket
+scoop install trasloco
+```
+
+Or build from source with Go 1.26 or newer (see [go.mod](go.mod)):
 
 ```sh
 git clone https://github.com/HarnageaGabriel/trasloco.git
@@ -337,11 +404,33 @@ representation (IR); its specification is [docs/spec/ir.md](docs/spec/ir.md).
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting (private reporting enabled) |
 | [TRADEMARKS.md](TRADEMARKS.md) | Use of the trasloco name |
 
+## Related projects
+
+- [scadenza](https://github.com/HarnageaGabriel/scadenza): which public TLS
+  certificates will not survive 100-day lifetimes.
+- [varco](https://github.com/HarnageaGabriel/varco): prove the new ingress
+  answers like the old one.
+
 ## Professional services
 
-trasloco is and will remain free. If you want help planning or running a
-pipeline migration, or upgrading Azure Pipelines before the task removal date,
-the maintainer offers professional migration services:
+trasloco is and will remain free. The maintainer offers fixed-scope paid
+services for teams that want hands-on help with Azure Pipelines before the
+task removal on **2027-03-15**:
+
+- **Assessment**: a survey of your repositories against the retirement
+  catalog, with an inventory of what is exposed.
+- **Remediation plan**: which tasks can be rewritten safely with
+  `modernize --write`, which need manual migration, and in what order.
+- **Workshop**: guidance to run and review `modernize` rewrites with your own
+  team against your repositories.
+- **Fixed-scope report**: a per-repository findings and readiness report you
+  can act on.
+
+For planning beyond pipeline YAML, note that Microsoft has announced the
+retirement of the Azure DevOps workload identity federation issuer for
+**2027-07-01**.
+
+Contact is via GitHub issues, or the maintainer directly at
 gabriel.harnagea06@gmail.com.
 
 ## License

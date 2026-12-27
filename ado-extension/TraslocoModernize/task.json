@@ -1,0 +1,18 @@
+{
+  "id": "4f4d0c36-2ed5-4db4-bf63-f8d99a5c9b57",
+  "name": "TraslocoModernize",
+  "friendlyName": "trasloco modernize",
+  "description": "Check Azure Pipelines files for retired tasks.",
+  "helpMarkDown": "Runs trasloco modernize using a verified release archive.",
+  "author": "HarnageaGabriel",
+  "version": {"Major": 1, "Minor": 0, "Patch": 0},
+  "runsOn": ["Agent"],
+  "inputs": [
+    {"name": "path", "label": "Path", "type": "string", "defaultValue": ".", "required": true},
+    {"name": "format", "label": "Format", "type": "pickList", "options": {"text": "text", "sarif": "sarif"}, "defaultValue": "text", "required": true},
+    {"name": "fail-on-findings", "label": "Fail on findings", "type": "boolean", "defaultValue": "true", "required": true},
+    {"name": "strict", "label": "Strict parsing", "type": "boolean", "defaultValue": "true", "required": true},
+    {"name": "version", "label": "trasloco version", "type": "string", "required": true, "helpMarkDown": "Required exact release tag: vMAJOR.MINOR.PATCH."}
+  ],
+  "execution": {"Node20": {"target": "index.js"}}
+}

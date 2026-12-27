@@ -3,13 +3,36 @@ package normalize
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/resolve"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 )
+
+type noTemplateSource struct{}
+
+func (noTemplateSource) Open(context.Context, string, string) ([]byte, diag.Source, error) {
+	return nil, diag.Source{}, errors.New("unexpected template read")
+}
+
+func resolvedVariablePipeline(t *testing.T, text string) *ir.Pipeline {
+	t.Helper()
+	collector := diag.NewCollector()
+	parsed := parse.Source("pipeline.yml", []byte(text), collector)
+	resolved, err := resolve.Resolve(context.Background(), parsed, noTemplateSource{}, resolve.Options{Collector: collector})
+	if err != nil || resolved == nil {
+		t.Fatalf("resolve: %v diagnostics=%v", err, collector.List())
+	}
+	got, err := Pipeline(context.Background(), resolved, Options{Collector: collector})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
 
 func normalizeText(t testing.TB, text string) *ir.Pipeline {
 	t.Helper()
@@ -387,6 +410,8 @@ func TestCheckoutFetchDepth(t *testing.T) {
   fetchDepth: 1
 - checkout: self
   fetchDepth: $(DEPTH)
+- checkout: self
+  fetchDepth: -1
 `)
 	var checkouts []ir.Step
 	for _, step := range jobByID(t, got, implicitID).Steps {
@@ -394,8 +419,8 @@ func TestCheckoutFetchDepth(t *testing.T) {
 			checkouts = append(checkouts, step)
 		}
 	}
-	if len(checkouts) != 4 {
-		t.Fatalf("checkouts = %d, want 4", len(checkouts))
+	if len(checkouts) != 5 {
+		t.Fatalf("checkouts = %d, want 5", len(checkouts))
 	}
 	if d, set := checkouts[0].Checkout.FetchDepth, checkouts[0].Checkout.FetchDepthSet; d != 0 || set {
 		t.Fatalf("absent depth = %d, %v; want 0, false", d, set)
@@ -411,6 +436,12 @@ func TestCheckoutFetchDepth(t *testing.T) {
 	}
 	if !hasLoss(t, checkouts[3].Metadata, "fetchDepth") {
 		t.Fatal("non-literal depth did not record a loss")
+	}
+	if d, set := checkouts[4].Checkout.FetchDepth, checkouts[4].Checkout.FetchDepthSet; d != 0 || set {
+		t.Fatalf("negative fetchDepth = %d, %v; want 0, false", d, set)
+	}
+	if !hasLoss(t, checkouts[4].Metadata, "fetchDepth") {
+		t.Fatal("negative fetchDepth did not record a loss")
 	}
 }
 
@@ -473,6 +504,131 @@ func TestStepIDDedupe(t *testing.T) {
 	dedupeStepIDs(steps)
 	if steps[0].ID != "a" || steps[1].ID != "a-3" || steps[2].ID != "a-2" {
 		t.Fatalf("ids = %s %s %s", steps[0].ID, steps[1].ID, steps[2].ID)
+	}
+}
+
+func TestCompileTimeVariablesUseJobAndStepScopes(t *testing.T) {
+	got := resolvedVariablePipeline(t, `variables:
+  x: yes
+jobs:
+- job: build
+  condition: eq('${{ variables.x }}', 'yes')
+  steps:
+  - script: echo build
+    condition: eq('${{ variables.x }}', 'yes')
+`)
+	job := jobByID(t, got, "build")
+	if job.If.Expr == nil || job.If.Expr.Call == nil || len(job.If.Expr.Call.Args) == 0 || job.If.Expr.Call.Args[0].Literal == nil || job.If.Expr.Call.Args[0].Literal.String != "yes" {
+		t.Fatalf("job condition = %#v, want substituted yes literal", job.If)
+	}
+	if got := job.Steps[1].If.Expr; got == nil || got.Call == nil || len(got.Call.Args) == 0 || got.Call.Args[0].Literal == nil || got.Call.Args[0].Literal.String != "yes" {
+		t.Fatalf("step condition = %#v, want substituted yes literal", job.Steps[1].If)
+	}
+}
+
+func TestPredefinedVariablesWithoutKnownValuesStayUnresolved(t *testing.T) {
+	branch := `${{ variables['Build.SourceBranch'] }}`
+	branchName := `${{ variables['Build.SourceBranchName'] }}`
+	collector := diag.NewCollector()
+	parsed := parse.Source("pipeline.yml", []byte(`variables:
+  branch: "`+branch+`"
+  shortBranch: "`+branchName+`"
+jobs:
+- job: build
+  condition: eq('`+branch+`', 'refs/heads/main')
+  steps:
+  - script: echo build
+    condition: eq('`+branchName+`', 'main')
+`), collector)
+	resolved, err := resolve.Resolve(context.Background(), parsed, noTemplateSource{}, resolve.Options{Collector: collector})
+	if err != nil || resolved == nil {
+		t.Fatalf("resolve: %v diagnostics=%v", err, collector.List())
+	}
+	got, err := Pipeline(context.Background(), resolved, Options{Collector: collector})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]ir.Variable{}
+	for _, v := range got.Variables {
+		byName[v.Name] = v
+	}
+	//trasloco:unordered-ok test assertions only, order does not affect the outcome
+	for name, want := range map[string]string{"branch": branch, "shortBranch": branchName} {
+		if v := byName[name]; v.Value == nil || v.Value.Literal == nil || v.Value.Literal.String != want {
+			gotText := ""
+			if v.Value != nil && v.Value.Literal != nil {
+				gotText = v.Value.Literal.String
+			}
+			t.Fatalf("variable %s = %q, want literal %q", name, gotText, want)
+		}
+	}
+	job := jobByID(t, got, "build")
+	wantJob := `eq('` + branch + `', 'refs/heads/main')`
+	if job.If == nil || job.If.Opaque == nil || job.If.Opaque.Text != wantJob {
+		t.Fatalf("job condition = %#v, want opaque %q", job.If, wantJob)
+	}
+	wantStep := `eq('` + branchName + `', 'main')`
+	var step *ir.Cond
+	for i := range job.Steps {
+		if job.Steps[i].Kind == ir.StepRun {
+			step = job.Steps[i].If
+		}
+	}
+	if step == nil || step.Opaque == nil || step.Opaque.Text != wantStep {
+		t.Fatalf("step condition = %#v, want opaque %q", step, wantStep)
+	}
+}
+
+func TestUnknownCompileTimeValuesStayLiteralInConditions(t *testing.T) {
+	const branch = `${{ variables['Build.SourceBranch'] }}`
+	const branchName = `${{ variables['Build.SourceBranchName'] }}`
+	tests := []struct {
+		name        string
+		yaml        string
+		condition   string
+		variable    string
+		variableVal string
+	}{
+		{
+			name:      "source branch",
+			yaml:      "jobs:\n- job: build\n  condition: eq('" + branch + "', 'refs/heads/main')\n",
+			condition: "eq('" + branch + "', 'refs/heads/main')",
+		},
+		{
+			name:      "source branch name",
+			yaml:      "jobs:\n- job: build\n  condition: eq('" + branchName + "', 'main')\n",
+			condition: "eq('" + branchName + "', 'main')",
+		},
+		{
+			name:        "variable value",
+			yaml:        "variables:\n  branch: \"" + branch + "\"\njobs:\n- job: build\n  condition: eq('${{ variables.branch }}', 'refs/heads/main')\n",
+			condition:   "eq('" + branch + "', 'refs/heads/main')",
+			variable:    "branch",
+			variableVal: branch,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			collector := diag.NewCollector()
+			parsed := parse.Source("pipeline.yml", []byte(tt.yaml), collector)
+			resolved, err := resolve.Resolve(context.Background(), parsed, noTemplateSource{}, resolve.Options{Collector: collector})
+			if err != nil || resolved == nil {
+				t.Fatalf("resolve: %v diagnostics=%v", err, collector.List())
+			}
+			got, err := Pipeline(context.Background(), resolved, Options{Collector: collector})
+			if err != nil {
+				t.Fatal(err)
+			}
+			job := jobByID(t, got, "build")
+			if job.If == nil || job.If.Opaque == nil || job.If.Opaque.Text != tt.condition {
+				t.Fatalf("condition = %#v, want opaque %q", job.If, tt.condition)
+			}
+			if tt.variable != "" {
+				if len(got.Variables) != 1 || got.Variables[0].Value == nil || got.Variables[0].Value.Literal == nil || got.Variables[0].Value.Literal.String != tt.variableVal {
+					t.Fatalf("variable = %#v, want literal %q", got.Variables, tt.variableVal)
+				}
+			}
+		})
 	}
 }
 

@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Evaluate with the variable-precedence pass before emitting; the text is preserved verbatim.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0009", "severity": "info", "params": {}}
-```
+When Azure macro or runtime text remains literal, resolve it with the variable-precedence pass or replace it with an explicit GitHub expression before emitting.

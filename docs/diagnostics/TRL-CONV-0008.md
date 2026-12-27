@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Review `params.construct`; the value is kept under the `x-azure-pipelines` extension and ignored by cross-dialect emitters.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0008", "severity": "warning", "params": {}}
-```
+When `params.construct` has no IR field, review its value under `x-azure-pipelines` and reproduce it manually because other emitters ignore that extension.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/HarnageaGabriel/trasloco/security/advisories/new
+    about: Report a security vulnerability privately (see SECURITY.md).
+  - name: Questions and ideas
+    url: https://github.com/HarnageaGabriel/trasloco/discussions
+    about: Ask questions and discuss ideas with the community.

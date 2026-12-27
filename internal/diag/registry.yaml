@@ -952,15 +952,26 @@
                       "status":  "active"
                   },
                   {
+                      "code":  "TRL-NAME-0008",
+                      "area":  "NAME",
+                      "title":  "Name limit is too small for a valid target name",
+                      "severity":  "error",
+                      "exitClass":  "error",
+                      "remediation":  "Raise the endpoint name limit or provide a shorter explicit target name; a truncated marker, hash or collision suffix cannot fit.",
+                      "since":  "0.2.2",
+                      "status":  "active"
+                  },
+                  {
                       "code":  "TRL-CONV-0001",
                       "area":  "CONV",
                       "title":  "Construct converted with approximation",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review the semantic difference described in `params.difference`.",
+                      "remediation":  "When Azure and GitHub execute a construct differently, compare `params.difference` and adjust the workflow before enabling it.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0002",
@@ -968,10 +979,11 @@
                       "title":  "Construct unsupported on target",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Emitted as an explicitly failing step; implement manually.",
+                      "remediation":  "When the target has no equivalent for the construct, replace the failing placeholder with the required GitHub Actions steps before enabling the workflow.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "unsupported"
+                      "fidelity":  "unsupported",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0003",
@@ -979,10 +991,11 @@
                       "title":  "Construct requires manual conversion",
                       "severity":  "warning",
                       "exitClass":  "blocked",
-                      "remediation":  "Complete the manual task listed in the report.",
+                      "remediation":  "When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "needs-manual"
+                      "fidelity":  "needs-manual",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0004",
@@ -990,10 +1003,11 @@
                       "title":  "Implicit source semantics made explicit",
                       "severity":  "info",
                       "exitClass":  "none",
-                      "remediation":  "None (e.g. implicit success gate, implicit checkout).",
+                      "remediation":  "No action is required; this code records that an Azure default, such as checkout or a success gate, was made explicit in the generated workflow.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "exact"
+                      "fidelity":  "exact",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0005",
@@ -1001,10 +1015,11 @@
                       "title":  "Trigger/event has no target equivalent",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Add the trigger manually or accept loss.",
+                      "remediation":  "When an Azure upstream, webhook, or other trigger has no GitHub equivalent, add the intended GitHub event manually and verify it before relying on the workflow; schedule and manual triggers use TRL-CONV-0003.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "unsupported"
+                      "fidelity":  "unsupported",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0006",
@@ -1012,10 +1027,11 @@
                       "title":  "Schedule time zone converted",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review cron in UTC; DST behavior differs.",
+                      "remediation":  "Reserved diagnostic: no current producer emits TRL-CONV-0006. Schedule normalization currently stores the Azure cron with timezone `Etc/UTC`; review and adjust the cron manually if the source schedule used a local time zone.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0007",
@@ -1023,10 +1039,11 @@
                       "title":  "Runner/image mapped to a pinned label",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review the dated mapping (`*-latest` aliases diverge across platforms).",
+                      "remediation":  "When the runner mapper substitutes an Azure image for a different dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` alias pinning is reported separately.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0008",
@@ -1034,10 +1051,11 @@
                       "title":  "Source property has no IR field and is preserved in a provider extension",
                       "severity":  "warning",
                       "exitClass":  "none",
-                      "remediation":  "Review `params.construct`; the value is kept under the `x-azure-pipelines` extension and ignored by cross-dialect emitters.",
+                      "remediation":  "When `params.construct` has no IR field, review its value under `x-azure-pipelines` and reproduce it manually because other emitters ignore that extension.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
+                      "fidelity":  "approximated",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0009",
@@ -1045,10 +1063,11 @@
                       "title":  "Azure Pipelines macro or runtime expression kept as literal text",
                       "severity":  "info",
                       "exitClass":  "none",
-                      "remediation":  "Evaluate with the variable-precedence pass before emitting; the text is preserved verbatim.",
+                      "remediation":  "When Azure macro or runtime text remains literal, resolve it with the variable-precedence pass or replace it with an explicit GitHub expression before emitting.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "exact"
+                      "fidelity":  "exact",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CONV-0010",
@@ -1056,9 +1075,10 @@
                       "title":  "Template construct reached normalization unresolved",
                       "severity":  "error",
                       "exitClass":  "error",
-                      "remediation":  "Run the template resolver first; normalization requires a fully expanded pipeline.",
+                      "remediation":  "When an unresolved template reaches normalization, run the template resolver and convert the fully expanded pipeline instead.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "omitExample": true
                   },
                   {
                       "code":  "TRL-CAT-0001",
@@ -1090,7 +1110,8 @@
                       "exitClass":  "error",
                       "remediation":  "Add the action to the allowlist policy or choose another.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "params":  ["action"]
                   },
                   {
                       "code":  "TRL-CAT-0004",
@@ -1100,7 +1121,8 @@
                       "exitClass":  "error",
                       "remediation":  "Only `node24`, composite and docker actions are allowed.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "params":  ["action", "runtime"]
                   },
                   {
                       "code":  "TRL-CAT-0005",

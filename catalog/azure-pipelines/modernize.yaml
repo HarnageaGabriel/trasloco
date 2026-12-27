@@ -3,7 +3,7 @@ kind: task-modernization
 source:
   spec: docs/spec/modernize-ado.md
   retirementUrl: https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
-retirementDate: "2026-10-15"
+retirementDate: "2026-11-24"
 removalDate: "2027-03-15"
 tasks:
   - task: AndroidBuild@1

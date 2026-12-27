@@ -5,6 +5,7 @@ import (
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/ast"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/vars"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 )
 
@@ -52,6 +53,9 @@ func (c *conv) structure(out *ir.Pipeline, root *ast.Pipeline) {
 // start in parallel. The IR makes both explicit edges (rule 8) and uses no
 // barrier, which would otherwise force a wait on every earlier stage.
 func (c *conv) addStage(out *ir.Pipeline, source *ast.StageDef, previous string) {
+	previousScope := c.varScope
+	c.varScope = vars.Scope{Level: "stage", Stage: source.Stage.Value, Step: -1}
+	defer func() { c.varScope = previousScope }()
 	a := c.newAcc(source.Source).in(source.Chain)
 	id := source.Stage.Value
 	stage := ir.Stage{ID: id, Name: scalarOr(source.DisplayName, id), If: c.condition(source.Condition, a)}
@@ -63,6 +67,8 @@ func (c *conv) addStage(out *ir.Pipeline, source *ast.StageDef, previous string)
 		stage.DependsOn = dependencyNames(source.DependsOn)
 	}
 	stage.Variables = c.variables(source.Variables, ir.ScopeStage, id)
+	c.pushMacroScope(source.Variables)
+	defer c.popMacroScope()
 	if source.LockBehavior != nil {
 		a.keep("lockBehavior", source.LockBehavior.Value)
 		a.lose(codeExt, "stage", "lockBehavior", source.LockBehavior.Source, "stage lock behavior has no IR field")

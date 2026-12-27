@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Run the template resolver first; normalization requires a fully expanded pipeline.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0010", "severity": "error", "params": {}}
-```
+When an unresolved template reaches normalization, run the template resolver and convert the fully expanded pipeline instead.

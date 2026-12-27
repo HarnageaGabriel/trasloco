@@ -1,0 +1,8 @@
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: NodeTool@0
+    displayName: Install Node
+    inputs:
+      versionSpec: 18.x

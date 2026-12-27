@@ -11,10 +11,4 @@
 
 ## Remediation
 
-None (e.g. implicit success gate, implicit checkout).
-
-## Example
-
-```json
-{"code": "TRL-CONV-0004", "severity": "info", "params": {}}
-```
+No action is required; this code records that an Azure default, such as checkout or a success gate, was made explicit in the generated workflow.

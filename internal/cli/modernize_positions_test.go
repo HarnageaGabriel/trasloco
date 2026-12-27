@@ -39,7 +39,7 @@ func TestModernizeWriteTextOutput(t *testing.T) {
 				"pipeline.yml:7:9  CmdLine@1 -> CmdLine@2  [manual migration]\n" + manualAction + more + "cmdline-1/\n" +
 				"pipeline.yml:8:9  ServiceFabricUpdateAppVersions@1 -> ServiceFabricUpdateManifests@2  [replacement with input changes]\n" + guardAction +
 				"    Not rewritten: input updateOnlyChanged: guard-condition\n" + more + "servicefabricupdateappversions-1/\n" +
-				"\nFound 2 retired task reference(s) in 1 file(s): 0 drop-in, 1 with input changes, 1 manual, 0 no replacement. Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal).\n" +
+				"\nFound 2 retired task reference(s) in 1 file(s): 0 drop-in, 1 with input changes, 1 manual, 0 no replacement. Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal).\n" +
 				"Rewrote 2 step(s) in 1 file(s); 2 step(s) need manual migration\n",
 		},
 	} {

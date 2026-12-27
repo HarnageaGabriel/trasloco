@@ -7,6 +7,96 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Diagnostic pages for the CONV codes now include actionable remediation and concrete conversion examples (#75).
+
+### Added
+
+- A build-only Azure DevOps VSIX task wrapping `trasloco modernize`; it is not
+  published to the Visual Studio Marketplace (#131).
+- `modernize --github-org <org>` and `modernize --ado-org <org> --ado-project
+  <project>` enumerate and check organization repositories without a list file:
+  GitHub forks and archived repositories are skipped unless `--include-forks` /
+  `--include-archived` are set, results are sorted, and `--max-repos` (default
+  200) caps the run. Tokens come only from `GH_TOKEN` / `GITHUB_TOKEN` and
+  `AZURE_DEVOPS_EXT_PAT`, are never reported or placed in clone URLs, and reach
+  git only through per-process, host-scoped `http.extraheader` configuration;
+  API clone URLs must be HTTPS on the provider host. The mode is
+  read-only and refuses `--write` (#130).
+
+### Fixed
+
+- `modernize` reports Unicode code point columns, matching `diag.Source`, for
+  findings in files the YAML parser rejects instead of byte offsets (#87).
+
+## [0.2.4] - 2026-12-27
+
+### Fixed
+
+- The release workflow no longer fails while publishing the Homebrew formula
+  and the Scoop manifest, so `brew install HarnageaGabriel/tap/trasloco` and
+  `scoop install trasloco` work from this release. v0.2.3 shipped the same
+  binaries without those two package files.
+
+## [0.2.3] - 2026-12-27
+
+### Added
+
+- `modernize --diff` prints a unified diff of exactly the rewrites `--write`
+  would make and touches no files, so teams can review the change first and CI
+  can post it on a pull request. It reuses the same rewrite engine, is mutually
+  exclusive with `--write`, and uses the `--check` exit-code rules (#74).
+- Published JSON Schema for the modernize report v1
+  (`schemas/report/modernize-v1.schema.json`), validated against real output in
+  tests (#126).
+- `modernize` groups results per input path for multi-repo scans: the JSON
+  report gains a `roots` array (scanned files, actionable findings, pass/fail
+  per root) and the text summary lists each root when there is more than one.
+  The aggregate exit code is unchanged (#129).
+- `modernize --repos-file <file>` shallow-clones and checks the repositories
+  listed in a file (one clone URL or GitHub `owner/repo` per line, `#` comments
+  ignored), with per-repository failure isolation and file-order results. The
+  mode is read-only; `--write` is refused (#130).
+- `trasloco convert <file>` (preview): converts one Azure Pipelines YAML file to
+  a GitHub Actions workflow plus a JSON conversion report. Unsupported
+  constructs become explicit placeholders or diagnostics.
+- Homebrew formula (`brew install HarnageaGabriel/tap/trasloco`, macOS and Linux)
+  and Scoop manifest for Windows, published by GoReleaser with each release
+  and pinned by archive checksum (#71).
+- `trasloco convert` emits the verified subset of Azure Pipelines conditions as
+  GitHub Actions `if` expressions, and turns a condition outside that subset
+  into an explicit placeholder with a diagnostic (#105).
+
+### Changed
+
+- Compile-time `${{ variables... }}` references now resolve from variables declared
+  in the YAML with the correct stage, job and step scopes. Secrets, runtime-only
+  values, matrix and deployment legs, and predefined variables without a known
+  value keep their original text instead of becoming empty strings (#93).
+
+## [0.2.2] - 2026-12-13
+
+### Added
+
+- A pre-commit hook that runs `trasloco modernize --check` (#70).
+- The modernize JSON report now has a top-level `schemaVersion: 1`, with a
+  documented shape and additive-only changes within version 1 (#125).
+- One-command install scripts for Linux, macOS and Windows that verify release
+  checksums, and the signature when cosign is available (#134).
+- Catalog entries carry a per-task source link (#128).
+- A weekly job checks the catalog against upstream for new deprecations (#127).
+
+### Fixed
+
+- Faster position lookup when a pipeline is rejected by the parser (#73).
+
+### Changed
+
+- Microsoft moved the Azure Pipelines task retirement date to 2026-11-24;
+  the removal date (2027-03-15) is unchanged. Catalog, docs and report output
+  updated to match (#140).
+
 ## [0.2.1] - 2026-10-15
 
 ### Fixed

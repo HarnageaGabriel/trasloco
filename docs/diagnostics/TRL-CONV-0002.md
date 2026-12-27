@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Emitted as an explicitly failing step; implement manually.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0002", "severity": "warning", "params": {}}
-```
+When the target has no equivalent for the construct, replace the failing placeholder with the required GitHub Actions steps before enabling the workflow.

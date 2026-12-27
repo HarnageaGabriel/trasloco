@@ -15,5 +15,5 @@ Add the action to the allowlist policy or choose another.
 ## Example
 
 ```json
-{"code": "TRL-CAT-0003", "severity": "error", "params": {}}
+{"code": "TRL-CAT-0003", "severity": "error", "params": {"action": "<action>"}}
 ```

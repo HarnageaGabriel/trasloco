@@ -1,0 +1,9 @@
+trigger:
+  branches:
+    include:
+      - main
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - script: echo hello
+    displayName: Greet

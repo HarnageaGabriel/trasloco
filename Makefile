@@ -6,7 +6,7 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || printf unknown)
 DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT) -X $(MODULE)/internal/version.Date=$(DATE)
 
-.PHONY: build test lint orderlint vuln cover tidy fmt release-check release-snapshot
+.PHONY: build test lint orderlint golden vuln cover tidy fmt release-check release-snapshot
 
 build:
 	mkdir -p bin
@@ -20,6 +20,9 @@ lint:
 
 orderlint:
 	go run ./tools/orderlint ./...
+
+golden:
+	go test ./internal/dialect/githubactions/emit -run TestGoldenCorpus
 
 vuln:
 	govulncheck ./...

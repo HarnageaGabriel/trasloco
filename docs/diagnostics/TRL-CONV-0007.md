@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Review the dated mapping (`*-latest` aliases diverge across platforms).
-
-## Example
-
-```json
-{"code": "TRL-CONV-0007", "severity": "warning", "params": {}}
-```
+When the runner mapper substitutes an Azure image for a different dated GitHub runner label, review that label and update it when the required toolchain changes; `*-latest` alias pinning is reported separately.

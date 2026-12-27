@@ -28,14 +28,14 @@ go run ./tools/catalog-gen actions
 `tasks` reads the pinned Git tree and task blobs. For an offline checkout of
 that exact commit, `tasks --src PATH` reads `PATH/Tasks/*/task.json`.
 `retirement` reads the Microsoft task-retirement page and records its source
-URL plus the announced 2026-10-15 retirement and 2027-03-15 removal dates; use
+URL plus the announced 2026-11-24 retirement and 2027-03-15 removal dates; use
 `--src PAGE.html` to reproduce from a saved page. `actions` enumerates stable
 semantic-version tags through the Git API, dereferences annotated tags, pins
 the commit, and reads `action.yml` (or `action.yaml`). Actions whose
 `runs.using` is not `node24`, `composite`, or `docker` are recorded in the
 rejected section, never in the usable lock.
 
-The generated files checked in under `catalog/` were refreshed on 2026-10-09;
+The generated files checked in under `catalog/` were refreshed on 2026-12-13;
 the task source remains pinned to the commit above. Regeneration requires a
 networked environment and the commands above. The maintainer must review the
 complete generated diff before accepting it, including confirming that task

@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Review cron in UTC; DST behavior differs.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0006", "severity": "warning", "params": {}}
-```
+Reserved diagnostic: no current producer emits TRL-CONV-0006. Schedule normalization currently stores the Azure cron with timezone `Etc/UTC`; review and adjust the cron manually if the source schedule used a local time zone.

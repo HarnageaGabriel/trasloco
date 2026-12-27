@@ -24,6 +24,7 @@ import (
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/ast"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/vars"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 )
 
@@ -110,6 +111,23 @@ func (c *conv) run(ctx context.Context, root *ast.Pipeline, opts Options) (*ir.P
 		}
 		return nil, fmt.Errorf("%w: %d construct(s)", ErrNeedsResolver, n)
 	}
+	varFindings := diag.NewCollector()
+	graph, evalErr := vars.Evaluate(root, evaluationContext(root), varFindings) //nolint:contextcheck // evaluator owns its expression context
+	if evalErr != nil {
+		for _, finding := range varFindings.List() {
+			if finding.Code != "TRL-VAR-0009" {
+				continue
+			}
+			c.own.Add(finding)
+			if opts.Collector != nil {
+				opts.Collector.Add(finding)
+			}
+		}
+		// Keep normalization going so the rest of the pipeline remains inspectable;
+		// the evaluator diagnostic explains why compile-time substitution was skipped.
+		graph = nil
+	}
+	c.varGraph = graph
 	out := c.pipeline(root)
 	if c.err != nil {
 		return nil, c.err
@@ -128,6 +146,25 @@ func (c *conv) run(ctx context.Context, root *ast.Pipeline, opts Options) (*ir.P
 		}
 	}
 	return out, nil
+}
+
+func evaluationContext(root *ast.Pipeline) vars.Context {
+	ctx := vars.Context{}
+	if root.Pool != nil && root.Pool.VMImage != nil {
+		ctx.AgentOS = vars.AgentOSForVMImage(root.Pool.VMImage.Value)
+	}
+	for _, name := range []string{
+		"Build.BuildId", "Build.BuildNumber", "Build.SourceBranch", "Build.SourceBranchName", "Build.SourceVersion",
+		"Agent.OS", "System.TeamProject", "Pipeline.Workspace", "Date", "Rev",
+	} {
+		if vars.CompileVisibleSystem(name) {
+			// No known value: seeding a compile-visible variable empty would
+			// substitute its ${{ }} occurrences with "", hiding the real value.
+			continue
+		}
+		ctx.Predefined = append(ctx.Predefined, vars.PlainVariable{Name: name})
+	}
+	return ctx
 }
 
 // conv carries the state of one normalization run.
@@ -154,6 +191,14 @@ type conv struct {
 	// on whole-leaf equality only). References to them by name are flagged.
 	shortSecretNames []string
 	shortSecretSet   map[string]bool
+	// macroScopes holds effective variable declarations visible to the node
+	// being converted. Outer scopes stay underneath inner ones, and later
+	// declarations in one block replace earlier names.
+	macroScopes []map[string]macroDeclaration
+	varGraph    *vars.Graph
+	varScope    vars.Scope
+	// activeRunner is the resolved job runner used by generic script steps.
+	activeRunner ir.RunnerReq
 	// parts memoizes scrubbed components (see part): distinct tainted
 	// components keep distinct scrubbed spellings, and partsUsed holds them.
 	parts     map[string]map[string]string
@@ -265,6 +310,7 @@ func (c *conv) pipeline(root *ast.Pipeline) *ir.Pipeline {
 	out := ir.NewPipeline(c.id, c.name)
 	a := c.newAcc(root.Source).in(root.Chain)
 	c.pa = a
+	c.varScope = vars.Scope{Level: "pipeline", Step: -1}
 	c.rootPool = root.Pool
 	c.collectTaint(root)
 	c.collectResources(root)
@@ -290,6 +336,8 @@ func (c *conv) pipeline(root *ast.Pipeline) *ir.Pipeline {
 		a.lose(codeExt, "pipeline", "rootJobProperties", root.Source, "root-level job properties are only valid for steps-shaped pipelines and were ignored")
 	}
 
+	c.pushMacroScope(root.Variables)
+	defer c.popMacroScope()
 	c.structure(out, root)
 	if c.err != nil {
 		return out

@@ -12,7 +12,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
 )
 
-const retirementNotice = "Retired 2026-10-15, removed 2027-03-15 (pipelines fail after removal)."
+const retirementNotice = "Retired 2026-11-24, removed 2027-03-15 (pipelines fail after removal)."
 
 var classLabels = map[string]string{
 	"A": "drop-in replacement",
@@ -38,13 +38,26 @@ func writeModernizeReport(a *app, format string, result modernizeResult, executi
 // is present (never null). filesScanned counts the YAML files read;
 // filesSkipped is the part of them that is not an Azure Pipelines file.
 type modernizeJSONReport struct {
-	Diagnostics  []diag.Diagnostic   `json:"diagnostics"`
-	Summary      *modernizeSummary   `json:"summary,omitempty"`
-	SummaryText  string              `json:"summaryText,omitempty"`
-	Findings     []modernize.Finding `json:"findings"`
-	Warnings     []modernizeWarning  `json:"warnings"`
-	FilesScanned int                 `json:"filesScanned"`
-	FilesSkipped int                 `json:"filesSkipped"`
+	SchemaVersion int                 `json:"schemaVersion"`
+	Diagnostics   []diag.Diagnostic   `json:"diagnostics"`
+	Summary       *modernizeSummary   `json:"summary,omitempty"`
+	SummaryText   string              `json:"summaryText,omitempty"`
+	Findings      []modernize.Finding `json:"findings"`
+	Warnings      []modernizeWarning  `json:"warnings"`
+	FilesScanned  int                 `json:"filesScanned"`
+	FilesSkipped  int                 `json:"filesSkipped"`
+	Roots         []modernizeRoot     `json:"roots"`
+}
+
+// modernizeRoot groups the scan by input path. Findings counts actionable
+// findings only; pass is true when the root has none and every file under it
+// was fully scanned.
+type modernizeRoot struct {
+	Path         string `json:"path"`
+	FilesScanned int    `json:"filesScanned"`
+	Findings     int    `json:"findings"`
+	Pass         bool   `json:"pass"`
+	Unscanned    bool   `json:"-"`
 }
 
 type modernizeSummary struct {
@@ -58,7 +71,7 @@ func (s modernizeSummary) String() string {
 }
 
 func modernizeJSON(result modernizeResult) modernizeJSONReport {
-	report := modernizeJSONReport{Findings: result.findings, Warnings: result.warnings, FilesScanned: result.scanned, FilesSkipped: result.skipped}
+	report := modernizeJSONReport{SchemaVersion: 1, Findings: result.findings, Warnings: result.warnings, FilesScanned: result.scanned, FilesSkipped: result.skipped, Roots: result.roots}
 	report.Diagnostics, report.Summary = result.diagnostics, result.summary
 	if report.Summary != nil {
 		report.SummaryText = report.Summary.String()
@@ -71,6 +84,9 @@ func modernizeJSON(result modernizeResult) modernizeJSONReport {
 	}
 	if report.Warnings == nil {
 		report.Warnings = []modernizeWarning{}
+	}
+	if report.Roots == nil {
+		report.Roots = []modernizeRoot{}
 	}
 	return report
 }
@@ -90,7 +106,7 @@ func writeModernizeText(out io.Writer, result modernizeResult) error {
 			continue
 		}
 		path, line, column := modernizeDiagnosticLocation(d)
-		fmt.Fprintf(&builder, "%s:%d:%d  %s  %s\n", path, line, column, d.Code, d.Message)
+		fmt.Fprintf(&builder, "%s:%d:%d  %s  %s\n", escapeModernizeText(path), line, column, escapeModernizeText(d.Code), escapeModernizeText(d.Message))
 	}
 	previous := ""
 	for _, finding := range actionable {
@@ -136,6 +152,16 @@ func writeModernizeText(out io.Writer, result modernizeResult) error {
 	if result.summary != nil {
 		fmt.Fprintln(&builder, result.summary.String())
 	}
+	if len(result.roots) > 1 {
+		builder.WriteString("\nRoots:\n")
+		for _, root := range result.roots {
+			status := "pass"
+			if !root.Pass {
+				status = "fail"
+			}
+			fmt.Fprintf(&builder, "%s: %d YAML file(s) scanned, %d actionable finding(s) [%s]\n", escapeModernizeText(root.Path), root.FilesScanned, root.Findings, status)
+		}
+	}
 	_, err := io.WriteString(out, builder.String())
 	return err
 }
@@ -157,11 +183,11 @@ func writeTextFinding(builder *strings.Builder, finding modernize.Finding) {
 		}
 	}
 	fmt.Fprintf(builder, "%s:%d:%d  %s -> %s  [%s]\n    %s\n",
-		finding.Path, finding.Line, finding.Column, finding.RetiredTask, replacement, label, finding.Action)
+		escapeModernizeText(finding.Path), finding.Line, finding.Column, escapeModernizeText(finding.RetiredTask), escapeModernizeText(replacement), escapeModernizeText(label), escapeModernizeText(finding.Action))
 	for _, note := range finding.RewriteNotes {
-		fmt.Fprintf(builder, "    %s\n", note)
+		fmt.Fprintf(builder, "    %s\n", escapeModernizeText(note))
 	}
-	fmt.Fprintf(builder, "    More: %s\n", helpOf(finding))
+	fmt.Fprintf(builder, "    More: %s\n", escapeModernizeText(helpOf(finding)))
 }
 
 func helpOf(finding modernize.Finding) string {

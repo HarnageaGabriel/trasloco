@@ -15,5 +15,5 @@ Only `node24`, composite and docker actions are allowed.
 ## Example
 
 ```json
-{"code": "TRL-CAT-0004", "severity": "error", "params": {}}
+{"code": "TRL-CAT-0004", "severity": "error", "params": {"action": "<action>", "runtime": "<runtime>"}}
 ```

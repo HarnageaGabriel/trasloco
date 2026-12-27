@@ -300,7 +300,7 @@ func fillFacts(e *entry, cfg *Config) {
 		e.Example = &example{Before: "- task: " + e.Task, After: "- task: " + e.Replacement[0]}
 	}
 	e.FAQ = []faq{
-		{"Is " + e.Task + " deprecated?", fmt.Sprintf("Yes. %s is retired on %s. Azure Pipelines shows a retirement error, but the run does not fail until removal.", e.Task, cfg.RetirementDate)},
+		{"Is " + e.Task + " deprecated?", fmt.Sprintf("Yes. %s was retired on %s. Azure Pipelines shows a retirement error, but the run does not fail until removal.", e.Task, cfg.RetirementDate)},
 		{"When does " + e.Task + " stop working?", fmt.Sprintf("%s is removed on %s. Pipelines that still use it fail after removal.", e.Task, cfg.RemovalDate)},
 		{"What should I use instead of " + e.Task + "?", e.ReplacementText},
 	}
@@ -539,9 +539,9 @@ func generate(cat *catalog.Catalog, cfg Config) ([]file, error) {
 	groups := groupEntries(entries)
 	replacementGroups := groupReplacements(entries)
 	indexTitle := fmt.Sprintf("Azure Pipelines task retirement: all %d tasks", len(entries))
-	indexDesc := fmt.Sprintf("Azure Pipelines tasks retire on %s and are removed on %s. Look up each of the %d tasks, its replacement and how to find it.", cfg.RetirementDate, cfg.RemovalDate, len(entries))
+	indexDesc := fmt.Sprintf("Azure Pipelines tasks were retired on %s and are removed on %s. Look up each of the %d tasks, its replacement and how to find it.", cfg.RetirementDate, cfg.RemovalDate, len(entries))
 	indexFAQ := []faq{
-		{"When are the Azure Pipelines tasks retired and removed?", fmt.Sprintf("They are retired on %s and removed on %s. Pipelines that still use a removed task fail.", cfg.RetirementDate, cfg.RemovalDate)},
+		{"When are the Azure Pipelines tasks retired and removed?", fmt.Sprintf("They were retired on %s and are removed on %s. Pipelines that still use a removed task fail.", cfg.RetirementDate, cfg.RemovalDate)},
 		{"How many task versions does this site cover?", fmt.Sprintf("%d task versions, one page each, with their replacement and the migration effort.", len(entries))},
 		{"Can trasloco fix it automatically?", toolAvailabilityAnswer(&cfg)},
 	}
@@ -674,7 +674,7 @@ func dataJSON(entries []*entry, cfg *Config) ([]byte, error) {
 func llmsTxt(entries []*entry, cfg *Config) string {
 	var b strings.Builder
 	b.WriteString("# trasloco: retired Azure Pipelines tasks\n\n")
-	fmt.Fprintf(&b, "> Azure Pipelines tasks are retired on %s and removed on %s. This site lists %d retired task versions, their replacements and how to find them. Generated from the trasloco catalog; last verified %s.\n\n", cfg.RetirementDate, cfg.RemovalDate, len(entries), cfg.Generated)
+	fmt.Fprintf(&b, "> Azure Pipelines tasks were retired on %s and are removed on %s. This site lists %d retired task versions, their replacements and how to find them. Generated from the trasloco catalog; last verified %s.\n\n", cfg.RetirementDate, cfg.RemovalDate, len(entries), cfg.Generated)
 	b.WriteString("Each task page answers: when it is removed, what replaces it, and whether trasloco can rewrite it automatically.\n\n")
 	b.WriteString("## Start here\n\n")
 	fmt.Fprintf(&b, "- [All retired tasks](%s): table of every task and its replacement\n", cfg.abs("/"))

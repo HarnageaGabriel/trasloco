@@ -1,0 +1,5 @@
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - checkout: self
+    fetchDepth: 1

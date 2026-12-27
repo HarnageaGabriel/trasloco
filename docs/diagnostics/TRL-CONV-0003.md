@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Complete the manual task listed in the report.
-
-## Example
-
-```json
-{"code": "TRL-CONV-0003", "severity": "warning", "params": {}}
-```
+When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.
