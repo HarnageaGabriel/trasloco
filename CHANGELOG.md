@@ -9,23 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Diagnostic pages for the CONV codes now include actionable remediation and concrete conversion examples (#75).
+- Diagnostic pages for the CONV codes now include remediation text that matches what the converter does (#75).
 
 ### Added
 
 - `trasloco convert` maps literal SDK `UseDotNet@2` tasks to pinned
   `actions/setup-dotnet` and a conservative literal subset of `DotNetCoreCLI@2`
   to `dotnet` run steps; unsupported task defaults and inputs remain explicit
-  placeholders (#E15).
+  placeholders.
 
 - `trasloco convert` maps literal-path Azure Pipelines artifact tasks to pinned
   `actions/upload-artifact` and `actions/download-artifact`; cross-run,
-  file-share and dynamic-path forms remain explicit placeholders (#E14).
+  file-share and dynamic-path forms remain explicit placeholders.
 
 - `trasloco convert` maps Azure Pipelines `NodeTool@0` and `UsePythonVersion@0`
   to the pinned `actions/setup-node` and `actions/setup-python` actions when
   their supported inputs are literal; unsupported inputs remain explicit
-  placeholders (#E13).
+  placeholders.
 
 - A build-only Azure DevOps VSIX task wrapping `trasloco modernize`; it is not
   published to the Visual Studio Marketplace (#131).
