@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `modernize --github-org <org>` and `modernize --ado-org <org> --ado-project
+  <project>` enumerate and check organization repositories without a list file:
+  GitHub forks and archived repositories are skipped unless `--include-forks` /
+  `--include-archived` are set, results are sorted, and `--max-repos` (default
+  200) caps the run. Tokens come only from `GH_TOKEN` / `GITHUB_TOKEN` and
+  `AZURE_DEVOPS_EXT_PAT`, are never reported or placed in clone URLs, and reach
+  git only through per-process, host-scoped `http.extraheader` configuration;
+  API clone URLs must be HTTPS on the provider host. The mode is
+  read-only and refuses `--write` (#130).
+
 ## [0.2.4] - 2026-12-27
 
 ### Fixed
