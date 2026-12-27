@@ -128,9 +128,10 @@ type Entry struct {
 // generated diagnostic page. It is optional so existing registry entries stay
 // valid.
 type Example struct {
-	ADO    string `json:"ado" yaml:"ado"`
-	GitHub string `json:"github" yaml:"github"`
-	Output string `json:"output" yaml:"output"`
+	ADO           string `json:"ado" yaml:"ado"`
+	GitHub        string `json:"github" yaml:"github"`
+	Output        string `json:"output" yaml:"output"`
+	ReportFinding bool   `json:"reportFinding,omitempty" yaml:"reportFinding,omitempty"`
 }
 
 // HistoryEntry records a compatible registry metadata change.

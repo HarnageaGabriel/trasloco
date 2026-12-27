@@ -11,7 +11,7 @@
 
 ## Remediation
 
-Use the task named in `replacements`, review its inputs as `action` says, and test the pipeline.
+Use the task named in `params.to`, apply `params.changes`, review `params.review`, and test the pipeline.
 
 ## Example
 
@@ -44,17 +44,33 @@ Diagnostic output:
 {
   "code": "TRL-MOD-0002",
   "severity": "warning",
-  "path": "azure-pipelines.yml",
-  "line": 2,
-  "column": 9,
-  "retiredTask": "ServiceFabricUpdateAppVersions@1",
-  "class": "B",
-  "replacements": [
-    "ServiceFabricUpdateManifests@2"
-  ],
-  "action": "Replace ServiceFabricUpdateAppVersions@1 with ServiceFabricUpdateManifests@2 and review the replacement inputs before updating the pipeline.",
-  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
-  "help": "https://harnageagabriel.github.io/trasloco/tasks/servicefabricupdateappversions-1/"
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Retired task whose replacement needs input changes",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 39,
+    "offset": 15,
+    "endOffset": 45
+  },
+  "resource": null,
+  "remediation": "Use the task named in `params.to`, apply `params.changes`, review `params.review`, and test the pipeline.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0002.md",
+  "params": {
+    "changes": [
+      {
+        "input": "updateType",
+        "op": "pin",
+        "value": "Manifest versions"
+      }
+    ],
+    "from": "ServiceFabricUpdateAppVersions@1",
+    "review": [],
+    "to": "ServiceFabricUpdateManifests@2"
+  }
 }
 
 ```

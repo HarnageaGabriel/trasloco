@@ -19,10 +19,10 @@ Azure Pipelines input:
 
 ```yaml
 steps:
-- task: ServiceFabricUpdateAppVersions@1
+- task: InstallAppleCertificate@1
   inputs:
-    applicationPackagePath: pkg
-    updateOnlyChanged: true
+    certSecureFile: cert.p12
+    keychain: default
 
 ```
 
@@ -30,10 +30,10 @@ Modernized Azure Pipelines output:
 
 ```yaml
 steps:
-- task: ServiceFabricUpdateAppVersions@1
+- task: InstallAppleCertificate@1
   inputs:
-    applicationPackagePath: pkg
-    updateOnlyChanged: true
+    certSecureFile: cert.p12
+    keychain: default
 
 ```
 
@@ -51,17 +51,17 @@ Diagnostic output:
     "line": 5,
     "col": 5,
     "endLine": 5,
-    "endCol": 22,
-    "offset": 94,
-    "endOffset": 111
+    "endCol": 13,
+    "offset": 84,
+    "endOffset": 92
   },
   "resource": null,
   "remediation": "Change or remove the input named in `params.input` as required by the replacement, then rerun modernization.",
   "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0006.md",
   "params": {
-    "from": "ServiceFabricUpdateAppVersions@1",
-    "input": "updateOnlyChanged",
-    "reason": "guard-condition"
+    "from": "InstallAppleCertificate@1",
+    "input": "keychain",
+    "reason": "required-input"
   }
 }
 

@@ -36,11 +36,20 @@ Diagnostic output:
 {
   "code": "TRL-MOD-0010",
   "severity": "info",
-  "path": "azure-pipelines.yml",
-  "line": 2,
-  "column": 9,
-  "retiredTask": "acme.CopyFiles@1",
-  "action": "This looks like an extension task that shares its name with a retired built-in task. Check the extension publisher's retirement guidance."
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "Extension task with a retired built-in name not rewritten",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9
+  },
+  "resource": null,
+  "remediation": "Confirm with the extension publisher that the namespaced task is supported; trasloco does not rewrite it as a built-in task.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0010.md",
+  "params": {
+    "value": "acme.CopyFiles@1"
+  }
 }
 
 ```

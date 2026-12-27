@@ -15,7 +15,7 @@
                 "text": "Retired task with a drop-in replacement"
               },
               "help": {
-                "text": "Use the task named in `replacements`; its existing inputs are compatible."
+                "text": "Use the task named in `params.to`; its existing inputs are compatible."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -29,7 +29,7 @@
                 "text": "Retired task whose replacement needs input changes"
               },
               "help": {
-                "text": "Use the task named in `replacements`, review its inputs as `action` says, and test the pipeline."
+                "text": "Use the task named in `params.to`, apply `params.changes`, review `params.review`, and test the pipeline."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -43,7 +43,7 @@
                 "text": "Retired task needs a manual migration"
               },
               "help": {
-                "text": "Manually replace the task using the `replacements` and `action` values, then rerun modernization."
+                "text": "Manually replace the task using the `params.replacements`, then rerun modernization."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {
@@ -57,7 +57,7 @@
                 "text": "Retired task has no replacement task"
               },
               "help": {
-                "text": "Remove or manually reimplement the task according to the `action` guidance, then rerun modernization."
+                "text": "Remove or manually reimplement the task according to the `params.guidance`, then rerun modernization."
               },
               "helpUri": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
               "defaultConfiguration": {

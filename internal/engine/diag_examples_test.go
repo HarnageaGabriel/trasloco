@@ -30,22 +30,24 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 		}
 		t.Run(entry.Code, func(t *testing.T) {
 			if entry.Area == "MOD" {
-				findings, _ := modernize.Scan("azure-pipelines.yml", []byte(entry.Example.ADO), cat)
+				github, diagnostics, _, err := modernize.Rewrite(context.Background(), []byte(entry.Example.ADO), "azure-pipelines.yml", cat)
+				if err != nil {
+					t.Fatal(err)
+				}
 				var finding any
-				for _, candidate := range findings {
+				reportFinding := false
+				for _, candidate := range diagnostics {
 					if candidate.Code == entry.Code {
 						finding = candidate
 						break
 					}
 				}
-				github, diagnostics, _, err := modernize.Rewrite(context.Background(), []byte(entry.Example.ADO), "azure-pipelines.yml", cat)
-				if err != nil {
-					t.Fatal(err)
-				}
 				if finding == nil {
-					for _, candidate := range diagnostics {
+					findings, _ := modernize.Scan("azure-pipelines.yml", []byte(entry.Example.ADO), cat)
+					for _, candidate := range findings {
 						if candidate.Code == entry.Code {
 							finding = candidate
+							reportFinding = true
 							break
 						}
 					}
@@ -59,7 +61,12 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 				}
 				output = append(output, '\n')
 				if *updateDiagExamples {
-					block, err := json.Marshal(map[string]string{"ado": entry.Example.ADO, "github": string(github), "output": string(output)})
+					block, err := json.Marshal(struct {
+						ADO           string `json:"ado"`
+						GitHub        string `json:"github"`
+						Output        string `json:"output"`
+						ReportFinding bool   `json:"reportFinding,omitempty"`
+					}{entry.Example.ADO, string(github), string(output), reportFinding})
 					if err != nil {
 						t.Fatal(err)
 					}

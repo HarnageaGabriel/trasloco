@@ -75,7 +75,11 @@ func page(entry diag.Entry) string {
 		if entry.Area == "MOD" {
 			outputLabel = "Modernized Azure Pipelines output"
 		}
-		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\n%s:\n\n```yaml\n%s\n```\n\nDiagnostic output:\n\n```json\n%s\n```\n", entry.Example.ADO, outputLabel, entry.Example.GitHub, entry.Example.Output)
+		diagnosticLabel := "Diagnostic output"
+		if entry.Example.ReportFinding {
+			diagnosticLabel = "Report finding"
+		}
+		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\n%s:\n\n```yaml\n%s\n```\n\n%s:\n\n```json\n%s\n```\n", entry.Example.ADO, outputLabel, entry.Example.GitHub, diagnosticLabel, entry.Example.Output)
 	} else if !entry.OmitExample {
 		b.WriteString("\n\n## Example\n\n")
 		fmt.Fprintf(&b, "```json\n%s\n```\n", example(entry))

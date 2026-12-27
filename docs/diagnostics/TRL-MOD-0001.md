@@ -11,7 +11,7 @@
 
 ## Remediation
 
-Use the task named in `replacements`; its existing inputs are compatible.
+Use the task named in `params.to`; its existing inputs are compatible.
 
 ## Example
 
@@ -37,17 +37,25 @@ Diagnostic output:
 {
   "code": "TRL-MOD-0001",
   "severity": "warning",
-  "path": "azure-pipelines.yml",
-  "line": 2,
-  "column": 9,
-  "retiredTask": "CopyFiles@1",
-  "class": "A",
-  "replacements": [
-    "CopyFiles@2"
-  ],
-  "action": "Replace CopyFiles@1 with CopyFiles@2.",
-  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
-  "help": "https://harnageagabriel.github.io/trasloco/tasks/copyfiles-1/"
+  "fidelity": "exact",
+  "provenance": "deterministic",
+  "message": "Retired task with a drop-in replacement",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 20,
+    "offset": 15,
+    "endOffset": 26
+  },
+  "resource": null,
+  "remediation": "Use the task named in `params.to`; its existing inputs are compatible.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0001.md",
+  "params": {
+    "from": "CopyFiles@1",
+    "to": "CopyFiles@2"
+  }
 }
 
 ```

@@ -45,11 +45,20 @@ Diagnostic output:
 {
   "code": "TRL-MOD-0005",
   "severity": "warning",
-  "path": "azure-pipelines.yml",
-  "line": 4,
-  "column": 12,
-  "retiredTask": "CopyFiles@1",
-  "action": "Cannot determine the task version; replace the retired task reference by hand."
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Task reference is not static or names a retired task as a string",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 4,
+    "col": 12
+  },
+  "resource": null,
+  "remediation": "Resolve the task reference to a supported task name and replace the value by hand; dynamic references cannot be rewritten safely.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0005.md",
+  "params": {
+    "value": "CopyFiles@1"
+  }
 }
 
 ```

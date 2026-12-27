@@ -11,7 +11,7 @@
 
 ## Remediation
 
-Remove or manually reimplement the task according to the `action` guidance, then rerun modernization.
+Remove or manually reimplement the task according to the `params.guidance`, then rerun modernization.
 
 ## Example
 
@@ -37,14 +37,25 @@ Diagnostic output:
 {
   "code": "TRL-MOD-0004",
   "severity": "error",
-  "path": "azure-pipelines.yml",
-  "line": 2,
-  "column": 9,
-  "retiredTask": "AppCenterDistribute@2",
-  "class": "D",
-  "action": "Move app distribution to the App Store/TestFlight or Google Play Azure Pipelines extensions.",
-  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
-  "help": "https://harnageagabriel.github.io/trasloco/tasks/appcenterdistribute-2/"
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Retired task has no replacement task",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 30,
+    "offset": 15,
+    "endOffset": 36
+  },
+  "resource": null,
+  "remediation": "Remove or manually reimplement the task according to the `params.guidance`, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0004.md",
+  "params": {
+    "from": "AppCenterDistribute@2",
+    "guidance": "As row 4."
+  }
 }
 
 ```

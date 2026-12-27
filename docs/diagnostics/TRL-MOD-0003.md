@@ -11,7 +11,7 @@
 
 ## Remediation
 
-Manually replace the task using the `replacements` and `action` values, then rerun modernization.
+Manually replace the task using the `params.replacements`, then rerun modernization.
 
 ## Example
 
@@ -37,17 +37,28 @@ Diagnostic output:
 {
   "code": "TRL-MOD-0003",
   "severity": "warning",
-  "path": "azure-pipelines.yml",
-  "line": 2,
-  "column": 9,
-  "retiredTask": "CmdLine@1",
-  "class": "C",
-  "replacements": [
-    "CmdLine@2"
-  ],
-  "action": "Migrate this step manually to CmdLine@2, reviewing the documented behavior and input differences.",
-  "sourceUrl": "https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement",
-  "help": "https://harnageagabriel.github.io/trasloco/tasks/cmdline-1/"
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Retired task needs a manual migration",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 18,
+    "offset": 15,
+    "endOffset": 24
+  },
+  "resource": null,
+  "remediation": "Manually replace the task using the `params.replacements`, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0003.md",
+  "params": {
+    "from": "CmdLine@1",
+    "reason": "V1 runs a program (filename, arguments, workingFolder, failOnStandardError); V2 runs a script (script, workingDirectory, failOnStderr). Joining a program and its arguments into a script changes quoting.",
+    "replacements": [
+      "CmdLine@2"
+    ]
+  }
 }
 
 ```
