@@ -10,10 +10,45 @@
 
 ## Remediation
 
-Add the required key at the reported position.
+Add the missing key named in `params.key` (alternatives are separated by `|`) to the `params.context` mapping.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- displayName: no keyword
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0011", "severity": "error", "params": {"key": "<key>", "context": "<context>"}}
+{
+  "code": "TRL-PARSE-0011",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "step: one of task, script, bash, pwsh, powershell, checkout, download, downloadBuild, getPackage, publish, template, reviewApp, upload is required",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 3,
+    "endLine": 2,
+    "endCol": 26,
+    "offset": 9,
+    "endOffset": 32
+  },
+  "resource": null,
+  "remediation": "Add the missing key named in `params.key` (alternatives are separated by `|`) to the `params.context` mapping.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0011.md",
+  "params": {
+    "context": "step",
+    "key": "task|script|bash|pwsh|powershell|checkout|download|downloadBuild|getPackage|publish|template|reviewApp|upload"
+  }
+}
+
 ```

@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Reduce aliases or raise the trusted-input expansion limit.
-
-## Example
-
-```json
-{"code": "TRL-PARSE-0007", "severity": "error", "params": {"expanded": "<expanded>", "limit": "<limit>"}}
-```
+Reduce aliases so the expansion stays within `params.limit` nodes; the input expanded to `params.expanded` nodes.

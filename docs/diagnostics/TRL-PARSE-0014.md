@@ -10,10 +10,48 @@
 
 ## Remediation
 
-Keep exactly one selecting key, such as one step keyword or one pipeline shape.
+Resolve the conflicting keys in `params.keys`: keep a single selecting key per mapping, and remove `maxParallel` unless `matrix` is set.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo a
+jobs:
+- job: j
+  steps:
+  - script: echo b
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0014", "severity": "error", "params": {"keys": "<keys>"}}
+{
+  "code": "TRL-PARSE-0014",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "pipeline: steps and jobs select different pipeline shapes; only one is allowed",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 3,
+    "col": 1,
+    "endLine": 3,
+    "endCol": 5,
+    "offset": 24,
+    "endOffset": 28
+  },
+  "resource": null,
+  "remediation": "Resolve the conflicting keys in `params.keys`: keep a single selecting key per mapping, and remove `maxParallel` unless `matrix` is set.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0014.md",
+  "params": {
+    "keys": "steps, jobs"
+  }
+}
+
 ```

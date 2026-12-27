@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Re-save the file as UTF-8. Lossy decoding is reported, never silent.
-
-## Example
-
-```json
-{"code": "TRL-PARSE-0004", "severity": "warning", "params": {}}
-```
+Re-save the file as UTF-8; invalid bytes are replaced with U+FFFD before parsing.

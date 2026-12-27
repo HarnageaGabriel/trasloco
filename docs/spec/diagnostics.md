@@ -173,21 +173,22 @@ Validation rules: unique `code`; `area` matches code; `status != active` require
 
 | Code | Sev | Fid | Exit | Title | Remediation |
 |---|---|---|---|---|---|
-| TRL-PARSE-0001 | error | - | E | YAML syntax error | Fix the syntax at the reported line/column. |
-| TRL-PARSE-0002 | warning | - | - | Unknown key preserved as extension | Check for typos; the key is carried in `x-<provider>` extensions. |
-| TRL-PARSE-0003 | error | - | E | Duplicate mapping key | Remove the duplicate key. |
-| TRL-PARSE-0004 | warning | - | - | Invalid UTF-8 replaced | Re-save the file as UTF-8. Lossy decoding is reported, never silent. |
-| TRL-PARSE-0005 | error | - | E | File exceeds size limit | Split the file; limit is 20 MiB per file. |
-| TRL-PARSE-0006 | error | - | E | YAML value has unexpected type | Use the value type required by the dialect at this position. |
-| TRL-PARSE-0007 | error | - | E | YAML alias expansion limit exceeded | Reduce aliases or raise the trusted-input expansion limit. |
-| TRL-PARSE-0008 | error | - | E | YAML anchors and aliases are not allowed | Remove the anchor or alias for this YAML dialect. |
-| TRL-PARSE-0009 | error | - | E | YAML merge keys are not allowed | Replace the merge key with explicit mapping entries. |
-| TRL-PARSE-0010 | error | - | E | YAML nesting depth limit exceeded | Reduce nesting or raise the trusted-input depth limit. |
-| TRL-PARSE-0011 | error | - | E | Required key is missing | Add the required key at the reported position. |
-| TRL-PARSE-0012 | error | - | E | Value is not one of the allowed values | Use one of the documented values for this key. |
-| TRL-PARSE-0013 | error | - | E | Insertion directive is out of place | Place elseif and else directly after an if or elseif directive, and give each directive a body. |
-| TRL-PARSE-0014 | error | - | E | Mapping selects more than one alternative | Keep exactly one selecting key, such as one step keyword or one pipeline shape. |
-| TRL-PARSE-0015 | error | - | E | Task reference is malformed | Write the task as Name@MajorVersion, Name@Major.Minor.Patch, or GUID@MajorVersion. |
+| TRL-PARSE-0001 | error | - | E | YAML syntax error | Fix the YAML syntax error at the reported line and column, then rerun the conversion. |
+| TRL-PARSE-0002 | warning | - | - | Unknown key preserved as extension | Correct or remove the unknown key; it is preserved unchanged in `x-azure-pipelines` extensions and not converted. |
+| TRL-PARSE-0003 | error | - | E | Duplicate mapping key | Remove the duplicate key at the reported position; keys are case-insensitive and the first definition wins. |
+| TRL-PARSE-0004 | warning | - | - | Invalid UTF-8 replaced | Re-save the file as UTF-8; invalid bytes are replaced with U+FFFD before parsing. |
+| TRL-PARSE-0005 | error | - | E | File exceeds size limit | Split the pipeline file so it is at most `params.limit` bytes (the file is `params.size` bytes). |
+| TRL-PARSE-0006 | error | - | E | YAML value has unexpected type | Replace the value with the YAML kind named in `params.expected` (found `params.actual`), then rerun the conversion. |
+| TRL-PARSE-0007 | error | - | E | YAML alias expansion limit exceeded | Reduce aliases so the expansion stays within `params.limit` nodes; the input expanded to `params.expanded` nodes. |
+| TRL-PARSE-0008 | error | - | E | YAML anchors and aliases are not allowed | Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases. |
+| TRL-PARSE-0009 | error | - | E | YAML merge keys are not allowed | Replace the `<<` merge key at the reported position with explicit mapping entries. |
+| TRL-PARSE-0010 | error | - | E | YAML nesting depth limit exceeded | Reduce nesting to at most `params.limit` levels, then rerun the conversion. |
+| TRL-PARSE-0011 | error | - | E | Required key is missing | Add the missing key named in `params.key` (alternatives are separated by `|`) to the `params.context` mapping. |
+| TRL-PARSE-0012 | error | - | E | Value is not one of the allowed values | Replace the reported value with one the field accepts: `true` or `false` for a boolean field, otherwise one of the documented values for that key. |
+| TRL-PARSE-0013 | error | - | E | Insertion directive is out of place | Write the `params.directive` directive directly after an `if` or `elseif` in the same block, and give each directive a non-empty body. |
+| TRL-PARSE-0014 | error | - | E | Mapping selects more than one alternative | Resolve the conflicting keys in `params.keys`: keep a single selecting key per mapping, and remove `maxParallel` unless `matrix` is set. |
+| TRL-PARSE-0015 | error | - | E | Task reference is malformed | Rewrite the task reference in `params.reference` as `Name@MajorVersion`, `Name@Major.Minor.Patch`, or `GUID@MajorVersion`. |
+| TRL-PARSE-0016 | error | - | E | Stage, job, or deployment identifier is malformed | Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`. |
 
 ### EXPR
 

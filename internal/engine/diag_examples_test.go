@@ -117,7 +117,7 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 				updates[entry.Code] = string(block)
 				return
 			}
-			if !strings.HasSuffix(entry.Example.GitHub, "\n") {
+			if entry.Example.GitHub != "" && !strings.HasSuffix(entry.Example.GitHub, "\n") {
 				t.Errorf("example.github must end with LF")
 			}
 			if string(github) != entry.Example.GitHub {

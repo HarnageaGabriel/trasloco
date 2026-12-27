@@ -10,10 +10,45 @@
 
 ## Remediation
 
-Use letters, digits, and underscores, starting with a letter or underscore.
+Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+jobs:
+- job: 1bad
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0016", "severity": "error", "params": {"kind": "<kind>", "identifier": "<identifier>"}}
+{
+  "code": "TRL-PARSE-0016",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "job identifier \"1bad\" must contain only letters, digits, and underscores and must not start with a digit",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 8,
+    "endLine": 2,
+    "endCol": 12,
+    "offset": 13,
+    "endOffset": 17
+  },
+  "resource": null,
+  "remediation": "Rename the `params.kind` identifier in `params.identifier` to use only letters, digits and underscores (hyphens also allowed for resource and step names), starting with a letter or underscore, and do not name a deployment `deploy`.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0016.md",
+  "params": {
+    "identifier": "1bad",
+    "kind": "job"
+  }
+}
+
 ```

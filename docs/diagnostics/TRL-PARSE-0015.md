@@ -10,10 +10,44 @@
 
 ## Remediation
 
-Write the task as Name@MajorVersion, Name@Major.Minor.Patch, or GUID@MajorVersion.
+Rewrite the task reference in `params.reference` as `Name@MajorVersion`, `Name@Major.Minor.Patch`, or `GUID@MajorVersion`.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CopyFiles
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0015", "severity": "error", "params": {"reference": "<reference>"}}
+{
+  "code": "TRL-PARSE-0015",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "task reference \"CopyFiles\" is not Name@Version or GUID@Version",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 18,
+    "offset": 15,
+    "endOffset": 24
+  },
+  "resource": null,
+  "remediation": "Rewrite the task reference in `params.reference` as `Name@MajorVersion`, `Name@Major.Minor.Patch`, or `GUID@MajorVersion`.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0015.md",
+  "params": {
+    "reference": "CopyFiles"
+  }
+}
+
 ```

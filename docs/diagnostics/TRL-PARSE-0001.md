@@ -10,10 +10,36 @@
 
 ## Remediation
 
-Fix the syntax at the reported line/column.
+Fix the YAML syntax error at the reported line and column, then rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps: [
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0001", "severity": "error", "params": {}}
+{
+  "code": "TRL-PARSE-0001",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "yaml: line 1: did not find expected node content",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 1,
+    "col": 1
+  },
+  "resource": null,
+  "remediation": "Fix the YAML syntax error at the reported line and column, then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0001.md"
+}
+
 ```

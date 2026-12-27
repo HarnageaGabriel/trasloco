@@ -10,10 +10,47 @@
 
 ## Remediation
 
-Use one of the documented values for this key.
+Replace the reported value with one the field accepts: `true` or `false` for a boolean field, otherwise one of the documented values for that key.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo hi
+  continueOnError: maybe
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PARSE-0012", "severity": "error", "params": {"key": "<key>", "value": "<value>", "allowed": "<allowed>"}}
+{
+  "code": "TRL-PARSE-0012",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "continueOnError: \"maybe\" is not a boolean",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 3,
+    "col": 20,
+    "endLine": 3,
+    "endCol": 25,
+    "offset": 44,
+    "endOffset": 49
+  },
+  "resource": null,
+  "remediation": "Replace the reported value with one the field accepts: `true` or `false` for a boolean field, otherwise one of the documented values for that key.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0012.md",
+  "params": {
+    "allowed": "true, false",
+    "key": "continueOnError",
+    "value": "maybe"
+  }
+}
+
 ```

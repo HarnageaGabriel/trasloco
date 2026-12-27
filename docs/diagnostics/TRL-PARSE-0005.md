@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Split the file; limit is 20 MiB per file.
-
-## Example
-
-```json
-{"code": "TRL-PARSE-0005", "severity": "error", "params": {}}
-```
+Split the pipeline file so it is at most `params.limit` bytes (the file is `params.size` bytes).

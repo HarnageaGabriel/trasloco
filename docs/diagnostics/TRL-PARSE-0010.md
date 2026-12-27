@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Reduce nesting or raise the trusted-input depth limit.
-
-## Example
-
-```json
-{"code": "TRL-PARSE-0010", "severity": "error", "params": {"limit": "<limit>"}}
-```
+Reduce nesting to at most `params.limit` levels, then rerun the conversion.
