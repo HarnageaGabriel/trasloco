@@ -136,7 +136,7 @@ tasks:
       - AzureMonitor@1
     action: "Migrate this step manually to AzureMonitor@1, reviewing the documented behavior and input differences."
     class: C
-    program: "manual \"The input sets are disjoint: ResourceType, resourceName, alertRules against filterType, resource, alertRule, severity, timeRange, alertState, monitorCondition. The task.json message points at the migration of classic alerts.\""
+    program: "manual \"Apart from the shared connectedServiceNameARM and ResourceGroupName, the inputs are disjoint: ResourceType, resourceName, alertRules against filterType, resource, alertRule, severity, timeRange, alertState, monitorCondition.\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureMonitorV0/task.json
@@ -148,7 +148,7 @@ tasks:
       - AzureCLI@3
     action: "Migrate this step manually to either AzurePowerShell@5 or AzureCLI@3, and write the replacement script."
     class: C
-    program: "manual \"No equivalent task: both replacements run a script, which a person must write; the old inputs have no counterpart.\""
+    program: "manual \"No equivalent task: both replacements run a script, which a person must write; the NLB-specific inputs (ResourceGroupName, LoadBalancer, Action) have no counterpart and the connection maps to azureSubscription.\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/AzureNLBManagementV1/task.json
@@ -586,7 +586,7 @@ tasks:
       - PowerShellOnTargetMachines@3
     action: "Migrate this step manually to PowerShellOnTargetMachines@3, reviewing the documented behavior and input differences."
     class: C
-    program: "manual \"The input sets differ wholesale (EnvironmentName, AdminUserName, AdminPassword, Protocol, ResourceFilteringMethod, MachineNames against Machines, UserName, UserPassword, CommunicationProtocol, ScriptType, InlineScript, ...).\""
+    program: "manual \"Most inputs are renamed or reworked (EnvironmentName, AdminUserName, AdminPassword, Protocol, ResourceFilteringMethod, MachineNames against Machines, UserName, UserPassword, CommunicationProtocol, ScriptType, InlineScript, ...), while ScriptPath, ScriptArguments, SessionVariables and RunPowershellInParallel are shared and InitializationScriptPath maps to InitializationScript.\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/f1962f12fac2899b5d689967dda0d25523cc3ec4/Tasks/PowerShellOnTargetMachinesV1/task.json
@@ -799,7 +799,7 @@ tasks:
       - Xcode@5
     action: "Migrate this step manually to Xcode@5, reviewing the documented behavior and input differences."
     class: C
-    program: "manual \"A packaging-only task (appName, ipaName, provisioningProfile, appPath, ipaPath) against a build task whose packaging is packageApp/exportOptions; no input maps one to one.\""
+    program: "manual \"A packaging-only task against a build task whose packaging is packageApp/exportOptions; appName, ipaName, provisioningProfile, appPath and ipaPath have no one-to-one mapping; sdk is shared (default changes from iphoneos to $(SDK)).\""
     sources:
       - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/task-retirement
       - https://github.com/microsoft/azure-pipelines-tasks/blob/cc4b3496fd41883b1d17bd1368b942c79e3e6a4d/Tasks/XcodePackageiOS/task.json
