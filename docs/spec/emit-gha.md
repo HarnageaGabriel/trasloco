@@ -1399,7 +1399,7 @@ jobs:
 | EMITV-084 | `UsePythonVersion@0`: literal version with supported options; macro version | pinned setup-python with inputs; second step placeholder | `TRL-CONV-0003` | AZ-PY, GH-PY |
 | EMITV-085 | `PublishPipelineArtifact@1`: literal relative path; macro path | pinned upload-artifact with error-on-empty; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
 | EMITV-086 | `PublishBuildArtifacts@1`: Container; FilePath location | pinned upload-artifact with `drop` default; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
-| EMITV-087 | `DownloadPipelineArtifact@1/@2`: current run; specific source | pinned download-artifact with name/path/pattern; second step placeholder | `TRL-CONV-0003` | AZ-ART, GH-ART |
+| EMITV-087 | `DownloadPipelineArtifact@1/@2`: non-default pattern; specific source | both steps placeholders | `TRL-CONV-0003` | AZ-ART, GH-ART |
 
 #### EMITV-036
 
@@ -1948,11 +1948,7 @@ jobs:
   __default:
     steps:
       - {}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: release
-          path: downloaded
-          pattern: '**/*.zip'
+      - placeholder: TRL-CONV-0003
       - placeholder: TRL-CONV-0003
 ```
 

@@ -97,6 +97,44 @@ func TestArtifactActions(t *testing.T) {
 	}
 }
 
+func TestArtifactActionAliasesAndConflicts(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
+		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: strings.Repeat("a", 40), RunsUsing: "node24"},
+		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: strings.Repeat("b", 40), RunsUsing: "node24"},
+	}}
+	cases := []struct {
+		name, task, version string
+		inputs              [][2]string
+		want                string
+	}{
+		{"download v1 name", "DownloadPipelineArtifact", "1", [][2]string{{"artifactName", "release"}, {"targetPath", "dist"}}, "emitted"},
+		{"download v2 name", "DownloadPipelineArtifact", "2", [][2]string{{"artifactName", "release"}, {"path", "dist"}}, "emitted"},
+		{"pipeline upload aliases", "PublishPipelineArtifact", "1", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"artifactType", "pipeline"}, {"publishLocation", "pipeline"}}, "emitted"},
+		{"build upload control aliases", "PublishBuildArtifacts", "1", [][2]string{{"ArtifactName", "release"}, {"PathtoPublish", "dist"}, {"ArtifactType", "Container"}, {"publishLocation", "Container"}}, "emitted"},
+		{"conflicting names", "DownloadPipelineArtifact", "2", [][2]string{{"artifact", "release"}, {"artifactName", "other"}, {"path", "dist"}}, "placeholder"},
+		{"conflicting paths", "DownloadPipelineArtifact", "2", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"targetPath", "other"}}, "placeholder"},
+		{"dynamic control alias", "DownloadPipelineArtifact", "2", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"source", "current"}, {"buildType", "$(source)"}}, "placeholder"},
+		{"conflicting upload control aliases", "PublishPipelineArtifact", "1", [][2]string{{"artifact", "release"}, {"path", "dist"}, {"artifactType", "pipeline"}, {"publishLocation", "filepath"}}, "placeholder"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			for _, input := range tc.inputs {
+				inputs.Set(input[0], ir.StringLiteral(input[1]))
+			}
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "artifact", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.task, Version: tc.version, With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.Outcomes[0].Disposition.Kind; got != tc.want {
+				t.Fatalf("outcome=%+v", out.Outcomes[0])
+			}
+		})
+	}
+}
+
 func TestArtifactActionFallbacks(t *testing.T) {
 	for _, input := range []struct{ key, value string }{{"targetPath", "$(Build.ArtifactStagingDirectory)"}, {"artifact", "bad/name"}, {"source", "specific"}, {"source", "$(source)"}, {"patterns", "**/*.zip"}, {"targetPath", "../outside"}, {"targetPath", "dist/../../outside"}, {"targetPath", "C:/outside"}, {"targetPath", "//server/share"}, {"targetPath", "~/x"}} {
 		t.Run(input.key, func(t *testing.T) {

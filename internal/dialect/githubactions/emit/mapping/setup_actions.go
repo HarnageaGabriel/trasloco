@@ -123,14 +123,14 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 	if !strings.EqualFold(action.Provider, "azure-pipelines") {
 		return Outcome{}, nil, false
 	}
-	name, target, upload, download := "", "", false, false
+	upload, download := false, false
 	switch {
 	case strings.EqualFold(action.Name, "PublishPipelineArtifact") && action.Version == "1":
-		upload, name, target = true, "artifactName", "targetPath"
+		upload = true
 	case strings.EqualFold(action.Name, "PublishBuildArtifacts") && action.Version == "1":
-		upload, name, target = true, "ArtifactName", "PathtoPublish"
+		upload = true
 	case strings.EqualFold(action.Name, "DownloadPipelineArtifact") && (action.Version == "1" || action.Version == "2"):
-		download, name, target = true, "artifact", "targetPath"
+		download = true
 	default:
 		return Outcome{}, nil, false
 	}
@@ -160,31 +160,44 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 		return ir.Expr{}, false
 	}
 	literal := func(keys ...string) (string, bool) {
-		v, ok := value(keys...)
-		if !ok {
-			return "", false
+		var text string
+		present := false
+		for _, key := range keys {
+			v, ok := action.With.Get(key)
+			if !ok {
+				continue
+			}
+			value, valid := setupLiteral(v)
+			if !valid || present && value != text {
+				return "", false
+			}
+			text, present = value, true
 		}
-		return setupLiteral(v)
+		return text, present
 	}
 	if strings.Contains(step.Name, "${{") {
 		finding(expressionDelimiterCode, map[string]any{"field": "name"})
 	}
 	allowed := map[string]bool{}
 	if upload {
-		allowed[name], allowed[target] = true, true
-		allowed["publishLocation"], allowed["artifactType"] = true, true
 		if strings.EqualFold(action.Name, "PublishPipelineArtifact") {
-			allowed["path"], allowed["artifact"] = true, true
-			if _, present := value("publishLocation", "artifactType"); present {
-				location, ok := literal("publishLocation", "artifactType")
+			allowed["path"], allowed["targetPath"] = true, true
+			allowed["artifact"], allowed["artifactName"] = true, true
+			allowed["publishLocation"], allowed["artifactType"] = true, true
+			if _, present := value("publishLocation", "artifactType", "ArtifactType"); present {
+				location, ok := literal("publishLocation", "artifactType", "ArtifactType")
 				if !ok || !strings.EqualFold(strings.TrimSpace(location), "pipeline") {
 					finding(manualConversionCode, map[string]any{"input": "publishLocation"})
 				}
 			}
-		} else if _, present := value("publishLocation", "artifactType"); present {
-			location, ok := literal("publishLocation", "artifactType")
-			if !ok || !strings.EqualFold(strings.TrimSpace(location), "Container") {
-				finding(manualConversionCode, map[string]any{"input": "publishLocation"})
+		} else {
+			allowed["PathtoPublish"], allowed["ArtifactName"] = true, true
+			allowed["publishLocation"], allowed["ArtifactType"] = true, true
+			if _, present := value("publishLocation", "ArtifactType"); present {
+				location, ok := literal("publishLocation", "ArtifactType")
+				if !ok || !strings.EqualFold(strings.TrimSpace(location), "Container") {
+					finding(manualConversionCode, map[string]any{"input": "publishLocation"})
+				}
 			}
 		}
 	} else {
@@ -203,11 +216,19 @@ func (m stepsMapper) mapArtifactAction(job ir.Job, step ir.Step, id string) (Out
 			finding(manualConversionCode, map[string]any{"input": input})
 		}
 	}
-	artifactName, nameOK := literal(name, map[string]string{"artifactName": "artifact", "ArtifactName": "artifactName"}[name])
+	nameAliases := []string{"artifact", "artifactName"}
+	if upload && strings.EqualFold(action.Name, "PublishBuildArtifacts") {
+		nameAliases = []string{"ArtifactName"}
+	}
+	artifactName, nameOK := literal(nameAliases...)
 	if !nameOK && strings.EqualFold(action.Name, "PublishBuildArtifacts") {
 		artifactName, nameOK = "drop", true
 	}
-	path, pathOK := literal(target, map[string]string{"targetPath": "path", "PathtoPublish": "path"}[target])
+	pathAliases := []string{"path", "targetPath", "downloadPath"}
+	if upload && strings.EqualFold(action.Name, "PublishBuildArtifacts") {
+		pathAliases = []string{"PathtoPublish"}
+	}
+	path, pathOK := literal(pathAliases...)
 	if !nameOK || !validArtifactName(artifactName) || !pathOK || !plainRelativePath(path) {
 		finding(manualConversionCode, nil)
 	}
