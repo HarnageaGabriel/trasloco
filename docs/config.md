@@ -18,3 +18,5 @@ Exit codes:
 - `0`: the file is valid.
 - `64`: the file is missing, cannot be parsed, or fails schema/semantic
   validation; this also covers invalid command syntax.
+
+Files larger than 20 MiB are rejected.
