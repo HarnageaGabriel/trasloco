@@ -1,0 +1,14 @@
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: PublishPipelineArtifact@1
+    displayName: Publish artifact
+    inputs:
+      targetPath: dist
+      artifact: release
+  - task: PublishPipelineArtifact@1
+    displayName: Publish artifact fallback
+    inputs:
+      targetPath: $(Pipeline.Workspace)
+      artifact: release

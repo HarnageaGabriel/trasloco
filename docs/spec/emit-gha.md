@@ -1396,6 +1396,9 @@ jobs:
 | EMITV-050 | `enabled: false` | `if: ${{ false }}` | none | GH-EX |
 | EMITV-083 | `NodeTool@0`: literal version with `checkLatest`; unsupported mirror | pinned setup-node with input; second step placeholder | `TRL-CONV-0003` | AZ-NODE, GH-NODE |
 | EMITV-084 | `UsePythonVersion@0`: literal version with supported options; macro version | pinned setup-python with inputs; second step placeholder | `TRL-CONV-0003` | AZ-PY, GH-PY |
+| EMITV-085 | `PublishPipelineArtifact@1`: literal relative path; macro path | pinned upload-artifact with error-on-empty; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
+| EMITV-086 | `PublishBuildArtifacts@1`: Container; FilePath location | pinned upload-artifact with `drop` default; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-ART, GH-ART |
+| EMITV-087 | `DownloadPipelineArtifact@1/@2`: current run; specific source | pinned download-artifact with name/path/pattern; second step placeholder | `TRL-CONV-0003` | AZ-ART, GH-ART |
 
 #### EMITV-036
 
@@ -1858,6 +1861,98 @@ steps:
   - task: UsePythonVersion@0
     inputs:
       versionSpec: $(MY_SECRET)
+```
+
+#### EMITV-085
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: dist
+      artifact: release
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: $(Pipeline.Workspace)
+      artifact: release
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-086
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: PublishBuildArtifacts@1
+    inputs:
+      PathtoPublish: dist
+  - task: PublishBuildArtifacts@1
+    inputs:
+      PathtoPublish: dist
+      publishLocation: FilePath
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: drop
+          path: dist
+          if-no-files-found: error
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-087
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: DownloadPipelineArtifact@2
+    inputs:
+      source: current
+      artifact: release
+      path: downloaded
+      patterns: '**/*.zip'
+  - task: DownloadPipelineArtifact@1
+    inputs:
+      buildType: specific
+      artifactName: release
+      targetPath: downloaded
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release
+          path: downloaded
+          pattern: '**/*.zip'
+      - placeholder: TRL-CONV-0003
 ```
 
 ```yaml gha fragment

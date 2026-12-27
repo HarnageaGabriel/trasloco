@@ -1,0 +1,17 @@
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: DownloadPipelineArtifact@2
+    displayName: Download artifact
+    inputs:
+      source: current
+      artifact: release
+      path: downloaded
+      patterns: '**/*.zip'
+  - task: DownloadPipelineArtifact@1
+    displayName: Download artifact fallback
+    inputs:
+      buildType: specific
+      artifactName: release
+      targetPath: downloaded

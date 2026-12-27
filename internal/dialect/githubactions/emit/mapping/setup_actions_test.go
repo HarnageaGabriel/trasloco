@@ -68,6 +68,55 @@ func TestSetupActionFallbackDoesNotLeakSecretLikeInputs(t *testing.T) {
 	}
 }
 
+func TestArtifactActions(t *testing.T) {
+	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
+		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: strings.Repeat("a", 40), RunsUsing: "node24"},
+		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: strings.Repeat("b", 40), RunsUsing: "node24"},
+	}}
+	cases := []struct{ name, version, pathKey, nameKey, action, want string }{
+		{"pipeline", "1", "targetPath", "artifact", "PublishPipelineArtifact", uploadArtifactAction},
+		{"build", "1", "PathtoPublish", "ArtifactName", "PublishBuildArtifacts", uploadArtifactAction},
+		{"download", "2", "path", "artifact", "DownloadPipelineArtifact", downloadArtifactAction},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set(tc.pathKey, ir.StringLiteral("dist"))
+			inputs.Set(tc.nameKey, ir.StringLiteral("release"))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "artifact", Name: "artifact", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: tc.action, Version: tc.version, With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{lock: lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if out.Outcomes[0].Disposition.Kind != "emitted" || !strings.HasPrefix(step.Step.Uses, tc.want+"@") || step.With[0].Value.Value != "release" || step.With[1].Value.Value != "dist" {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+		})
+	}
+}
+
+func TestArtifactActionFallbacks(t *testing.T) {
+	for _, input := range []struct{ key, value string }{{"targetPath", "$(Build.ArtifactStagingDirectory)"}, {"artifact", "bad/name"}, {"source", "specific"}} {
+		t.Run(input.key, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			inputs.Set("artifact", ir.StringLiteral("release"))
+			inputs.Set("targetPath", ir.StringLiteral("dist"))
+			inputs.Set(input.key, ir.StringLiteral(input.value))
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "artifact", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "DownloadPipelineArtifact", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Outcomes[0].Disposition.Kind != "placeholder" || len(out.Fragments[0].Steps[0].With) != 0 {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], out.Fragments[0].Steps[0])
+			}
+		})
+	}
+}
+
 func TestSetupActionSpecVectors(t *testing.T) {
 	data, err := os.ReadFile(emitSpecPath)
 	if err != nil {
@@ -76,8 +125,10 @@ func TestSetupActionSpecVectors(t *testing.T) {
 	lock := catalog.ActionsLock{Actions: []catalog.LockedAction{
 		{Name: setupNodeAction, Version: "v7.1.0", SHA: "949feb2413d6458794dcd2491c4babbbce0c15c1", RunsUsing: "node24"},
 		{Name: setupPythonAction, Version: "v7.0.0", SHA: "5fda3b95a4ea91299a34e894583c3862153e4b97", RunsUsing: "node24"},
+		{Name: uploadArtifactAction, Version: "v7.0.2", SHA: "cf430e030ddbb5b0abf93d22962f4752f3646cd9", RunsUsing: "node24"},
+		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: "9000827ccba6bdab643e8b6fd33ac0654aef8333", RunsUsing: "node24"},
 	}}
-	for _, id := range []string{"EMITV-083", "EMITV-084"} {
+	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087"} {
 		t.Run(id, func(t *testing.T) {
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {
