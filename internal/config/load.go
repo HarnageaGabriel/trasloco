@@ -126,14 +126,14 @@ func loadFile(k *koanf.Koanf, path string) error {
 	if !explicit {
 		path = DefaultFile
 	}
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:gosec // the config path is given by the user on purpose.
 	if err != nil {
 		if !explicit && errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return fmt.Errorf("read config %s: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, yamlx.DefaultSizeLimit+1))
 	if err != nil {
 		return fmt.Errorf("read config %s: %w", path, err)

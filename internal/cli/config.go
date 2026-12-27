@@ -59,7 +59,8 @@ Diagnostics identify field paths and never print values from the file.`,
 func safeConfigValidationError(path string, err error) error {
 	var ve *config.ValidationError
 	if errors.As(err, &ve) {
-		lines := []string{fmt.Sprintf("%s: invalid configuration", pathOrDefault(path))}
+		lines := make([]string, 0, 1+len(ve.Problems))
+		lines = append(lines, fmt.Sprintf("%s: invalid configuration", pathOrDefault(path)))
 		for _, problem := range ve.Problems {
 			lines = append(lines, fmt.Sprintf("  %s", problem.Error()))
 		}
