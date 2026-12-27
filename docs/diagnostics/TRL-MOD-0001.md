@@ -11,10 +11,51 @@
 
 ## Remediation
 
-Use the replacement task named in the report; the inputs are identical.
+Use the task named in `params.to`; its existing inputs are compatible.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CopyFiles@1
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CopyFiles@2
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0001", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0001",
+  "severity": "warning",
+  "fidelity": "exact",
+  "provenance": "deterministic",
+  "message": "Retired task with a drop-in replacement",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 20,
+    "offset": 15,
+    "endOffset": 26
+  },
+  "resource": null,
+  "remediation": "Use the task named in `params.to`; its existing inputs are compatible.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0001.md",
+  "params": {
+    "from": "CopyFiles@1",
+    "to": "CopyFiles@2"
+  }
+}
+
 ```

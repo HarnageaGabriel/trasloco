@@ -11,10 +11,58 @@
 
 ## Remediation
 
-Change the input named in `params.input` by hand, then re-run.
+Change or remove the input named in `params.input` as required by the replacement, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: InstallAppleCertificate@1
+  inputs:
+    certSecureFile: cert.p12
+    keychain: default
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: InstallAppleCertificate@1
+  inputs:
+    certSecureFile: cert.p12
+    keychain: default
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0006", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0006",
+  "severity": "warning",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Input cannot be migrated automatically",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 5,
+    "col": 5,
+    "endLine": 5,
+    "endCol": 13,
+    "offset": 84,
+    "endOffset": 92
+  },
+  "resource": null,
+  "remediation": "Change or remove the input named in `params.input` as required by the replacement, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0006.md",
+  "params": {
+    "from": "InstallAppleCertificate@1",
+    "input": "keychain",
+    "reason": "required-input"
+  }
+}
+
 ```

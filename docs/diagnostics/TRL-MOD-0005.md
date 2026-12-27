@@ -11,10 +11,54 @@
 
 ## Remediation
 
-Replace the retired task by hand where the value is used.
+Resolve the task reference to a supported task name and replace the value by hand; dynamic references cannot be rewritten safely.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+parameters:
+- name: taskName
+  type: string
+  default: CopyFiles@1
+steps:
+- task: ${{ parameters.taskName }}
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+parameters:
+- name: taskName
+  type: string
+  default: CopyFiles@1
+steps:
+- task: ${{ parameters.taskName }}
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0005", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0005",
+  "severity": "warning",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Task reference is not static or names a retired task as a string",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 4,
+    "col": 12
+  },
+  "resource": null,
+  "remediation": "Resolve the task reference to a supported task name and replace the value by hand; dynamic references cannot be rewritten safely.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0005.md",
+  "params": {
+    "value": "CopyFiles@1"
+  }
+}
+
 ```

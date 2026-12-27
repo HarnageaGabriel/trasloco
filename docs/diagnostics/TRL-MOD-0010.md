@@ -10,10 +10,46 @@
 
 ## Remediation
 
-None; check that the extension task is not retired by its publisher.
+Confirm with the extension publisher that the namespaced task is supported; trasloco does not rewrite it as a built-in task.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: acme.CopyFiles@1
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: acme.CopyFiles@1
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0010", "severity": "info", "params": {}}
+{
+  "code": "TRL-MOD-0010",
+  "severity": "info",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "Extension task with a retired built-in name not rewritten",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9
+  },
+  "resource": null,
+  "remediation": "Confirm with the extension publisher that the namespaced task is supported; trasloco does not rewrite it as a built-in task.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0010.md",
+  "params": {
+    "value": "acme.CopyFiles@1"
+  }
+}
+
 ```

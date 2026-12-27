@@ -11,10 +11,51 @@
 
 ## Remediation
 
-Follow the official guidance in `action`.
+Remove or manually reimplement the task according to the `params.guidance`, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: AppCenterDistribute@2
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: AppCenterDistribute@2
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0004", "severity": "error", "params": {}}
+{
+  "code": "TRL-MOD-0004",
+  "severity": "error",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Retired task has no replacement task",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 30,
+    "offset": 15,
+    "endOffset": 36
+  },
+  "resource": null,
+  "remediation": "Remove or manually reimplement the task according to the `params.guidance`, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0004.md",
+  "params": {
+    "from": "AppCenterDistribute@2",
+    "guidance": "As row 4."
+  }
+}
+
 ```

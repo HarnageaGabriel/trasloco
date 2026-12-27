@@ -71,7 +71,15 @@ func page(entry diag.Entry) string {
 	b.WriteString(entry.Remediation)
 	if entry.Example != nil {
 		b.WriteString("\n\n## Example\n\n")
-		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\nGitHub Actions output:\n\n```yaml\n%s\n```\n\nDiagnostic output:\n\n```json\n%s\n```\n", entry.Example.ADO, entry.Example.GitHub, entry.Example.Output)
+		outputLabel := "GitHub Actions output"
+		if entry.Area == "MOD" {
+			outputLabel = "Modernized Azure Pipelines output"
+		}
+		diagnosticLabel := "Diagnostic output"
+		if entry.Example.ReportFinding {
+			diagnosticLabel = "Report finding"
+		}
+		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\n%s:\n\n```yaml\n%s\n```\n\n%s:\n\n```json\n%s\n```\n", entry.Example.ADO, outputLabel, entry.Example.GitHub, diagnosticLabel, entry.Example.Output)
 	} else if !entry.OmitExample {
 		b.WriteString("\n\n## Example\n\n")
 		fmt.Fprintf(&b, "```json\n%s\n```\n", example(entry))

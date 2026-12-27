@@ -11,10 +11,55 @@
 
 ## Remediation
 
-Check the input name for typos.
+Verify the preserved input name against the task documentation and remove or rename it if it is not supported.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CopyFiles@1
+  inputs:
+    unexpectedInput: value
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CopyFiles@2
+  inputs:
+    unexpectedInput: value
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0007", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0007",
+  "severity": "warning",
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Input unknown to the retired task preserved",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 4,
+    "col": 5,
+    "endLine": 4,
+    "endCol": 20,
+    "offset": 41,
+    "endOffset": 56
+  },
+  "resource": null,
+  "remediation": "Verify the preserved input name against the task documentation and remove or rename it if it is not supported.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0007.md",
+  "params": {
+    "from": "CopyFiles@1",
+    "input": "unexpectedInput"
+  }
+}
+
 ```

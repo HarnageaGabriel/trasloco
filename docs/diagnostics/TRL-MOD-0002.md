@@ -11,10 +11,66 @@
 
 ## Remediation
 
-Use the replacement task and change its inputs as described in the report; test the pipeline.
+Use the task named in `params.to`, apply `params.changes`, review `params.review`, and test the pipeline.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: ServiceFabricUpdateAppVersions@1
+  inputs:
+    applicationPackagePath: pkg
+    versionSuffix: .$(Build.BuildNumber)
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: ServiceFabricUpdateManifests@2
+  inputs:
+    applicationPackagePath: pkg
+    versionSuffix: .$(Build.BuildNumber)
+    updateType: 'Manifest versions'
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0002", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0002",
+  "severity": "warning",
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Retired task whose replacement needs input changes",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 39,
+    "offset": 15,
+    "endOffset": 45
+  },
+  "resource": null,
+  "remediation": "Use the task named in `params.to`, apply `params.changes`, review `params.review`, and test the pipeline.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0002.md",
+  "params": {
+    "changes": [
+      {
+        "input": "updateType",
+        "op": "pin",
+        "value": "Manifest versions"
+      }
+    ],
+    "from": "ServiceFabricUpdateAppVersions@1",
+    "review": [],
+    "to": "ServiceFabricUpdateManifests@2"
+  }
+}
+
 ```

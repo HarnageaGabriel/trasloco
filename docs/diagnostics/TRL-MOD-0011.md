@@ -11,10 +11,51 @@
 
 ## Remediation
 
-None.
+Review the recommended major-version replacement and confirm that dropping the minor and patch pin is acceptable.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CopyFiles@1.1.4
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CopyFiles@2
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0011", "severity": "info", "params": {}}
+{
+  "code": "TRL-MOD-0011",
+  "severity": "info",
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Full task version replaced by a major version",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 20,
+    "offset": 15,
+    "endOffset": 26
+  },
+  "resource": null,
+  "remediation": "Review the recommended major-version replacement and confirm that dropping the minor and patch pin is acceptable.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0011.md",
+  "params": {
+    "from": "CopyFiles@1.1.4",
+    "to": "CopyFiles@2"
+  }
+}
+
 ```

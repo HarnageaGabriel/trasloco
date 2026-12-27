@@ -11,10 +11,54 @@
 
 ## Remediation
 
-Use `replacements` and follow `action`; no automatic mapping is documented.
+Manually replace the task using the `params.replacements`, then rerun modernization.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- task: CmdLine@1
+
+```
+
+Modernized Azure Pipelines output:
+
+```yaml
+steps:
+- task: CmdLine@1
+
+```
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-MOD-0003", "severity": "warning", "params": {}}
+{
+  "code": "TRL-MOD-0003",
+  "severity": "warning",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Retired task needs a manual migration",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 9,
+    "endLine": 2,
+    "endCol": 18,
+    "offset": 15,
+    "endOffset": 24
+  },
+  "resource": null,
+  "remediation": "Manually replace the task using the `params.replacements`, then rerun modernization.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-MOD-0003.md",
+  "params": {
+    "from": "CmdLine@1",
+    "reason": "V1 runs a program (filename, arguments, workingFolder, failOnStandardError); V2 runs a script (script, workingDirectory, failOnStderr). Joining a program and its arguments into a script changes quoting.",
+    "replacements": [
+      "CmdLine@2"
+    ]
+  }
+}
+
 ```
