@@ -137,12 +137,16 @@ func mapRunStep(inventory stepSecrets, job ir.Job, step ir.Step, id string) (Out
 		}, nil
 	}
 
-	run := step.Run
+	run := *step.Run
 	if len(run.Operations) > 0 {
 		problem(manualConversionCode, nil)
 	}
 	if len(run.MacroRefs) > 0 {
-		problem(manualConversionCode, nil)
+		var ok bool
+		run.Script, ok = matrixMacroScript(job, run)
+		if !ok {
+			problem(manualConversionCode, nil)
+		}
 	}
 	if strings.Contains(run.Script, "${{") {
 		problem(expressionDelimiterCode, map[string]any{"field": "script"})
@@ -153,7 +157,7 @@ func mapRunStep(inventory stepSecrets, job ir.Job, step ir.Step, id string) (Out
 	if strings.Contains(run.WorkingDirectory, "${{") {
 		problem(expressionDelimiterCode, map[string]any{"field": "workingDirectory"})
 	}
-	shell, shellOK := githubShell(run, job.Runner)
+	shell, shellOK := githubShell(&run, job.Runner)
 	if !shellOK {
 		problem(manualConversionCode, nil)
 	}
@@ -236,6 +240,41 @@ func mapRunStep(inventory stepSecrets, job ir.Job, step ir.Step, id string) (Out
 		Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity},
 		Diagnostics: findings,
 	}, fragment, required
+}
+
+func matrixMacroScript(job ir.Job, run ir.RunStep) (string, bool) {
+	if job.Matrix == nil || job.Matrix.Opaque != nil || len(job.Matrix.Legs) == 0 {
+		return "", false
+	}
+	script := run.Script
+	for _, ref := range run.MacroRefs {
+		if ref.Secret {
+			return "", false
+		}
+		key := ""
+		for name := range job.Matrix.Legs[0].Values.All() {
+			if strings.EqualFold(name, ref.Name) {
+				key = name
+				break
+			}
+		}
+		if key == "" {
+			return "", false
+		}
+		envKey, _ := projectMatrixName(key)
+		replacement := "$" + envKey
+		switch run.Shell {
+		case "pwsh", "powershell":
+			replacement = "$env:" + envKey
+		case "cmd":
+			replacement = "%" + envKey + "%"
+		case "bash":
+		default:
+			return "", false
+		}
+		script = strings.ReplaceAll(script, "$("+ref.Name+")", replacement)
+	}
+	return script, true
 }
 
 // githubShell maps the explicit IR shell to the GitHub shell value

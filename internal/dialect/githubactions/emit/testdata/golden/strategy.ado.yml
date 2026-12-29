@@ -1,0 +1,15 @@
+trigger:
+  - main
+pool:
+  vmImage: ubuntu-22.04
+jobs:
+  - job: test
+    strategy:
+      maxParallel: 1
+      matrix:
+        one:
+          mode: a
+        two:
+          mode: b
+    steps:
+      - script: echo $(mode)

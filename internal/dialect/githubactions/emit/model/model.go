@@ -42,10 +42,18 @@ type Job struct {
 	Needs           []string     `yaml:"needs,omitempty"`
 	If              string       `yaml:"if,omitempty"`
 	RunsOn          string       `yaml:"runs-on,omitempty"`
+	Strategy        *Strategy    `yaml:"strategy,omitempty"`
 	TimeoutMinutes  int          `yaml:"timeout-minutes,omitempty"`
 	ContinueOnError bool         `yaml:"continue-on-error,omitempty"`
 	Env             *goyaml.Node `yaml:"env,omitempty"`
 	Steps           *goyaml.Node `yaml:"steps,omitempty"`
+}
+
+// Strategy is the safe subset of a GitHub Actions job strategy.
+type Strategy struct {
+	FailFast    *bool        `yaml:"fail-fast,omitempty"`
+	MaxParallel int          `yaml:"max-parallel,omitempty"`
+	Matrix      *goyaml.Node `yaml:"matrix,omitempty"`
 }
 
 // Step is one step. The key order of its yaml tags is emit-gha.md 4.1 step

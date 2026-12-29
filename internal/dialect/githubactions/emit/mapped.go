@@ -15,7 +15,7 @@ import (
 // Fixed key order of the model structs (emit-gha.md 4.1); the writer records
 // output elements in this order. The owner maps below are only looked up.
 var (
-	jobKeyOrder  = []string{"name", "permissions", "needs", "if", "runs-on", "timeout-minutes", "continue-on-error", "env"}
+	jobKeyOrder  = []string{"name", "permissions", "needs", "if", "runs-on", "strategy", "timeout-minutes", "continue-on-error", "env"}
 	stepKeyOrder = []string{"name", "if", "uses", "with", "shell", "working-directory", "env", "timeout-minutes", "continue-on-error", "run"}
 )
 
@@ -76,11 +76,13 @@ type mergedStep struct {
 }
 
 type mergedJob struct {
-	job         model.Job
-	owner       owned
-	permissions mergedMap
-	env         mergedMap
-	steps       map[string]*mergedStep
+	job          model.Job
+	owner        owned
+	permissions  mergedMap
+	env          mergedMap
+	strategy     *model.Strategy
+	strategyNode string
+	steps        map[string]*mergedStep
 }
 
 type mergedWorkflow struct {
@@ -160,6 +162,12 @@ func mergeFragments(fragments []mapping.Fragment) (mergedFragments, error) {
 			}
 			if err := putEntries(&target.env, f.Env); err != nil {
 				return mergedFragments{}, err
+			}
+			if f.Strategy != nil {
+				if target.strategy != nil && target.strategyNode != f.Node {
+					return mergedFragments{}, fmt.Errorf("mapping: strategy written by %q and %q", target.strategyNode, f.Node)
+				}
+				target.strategy, target.strategyNode = f.Strategy, f.Node
 			}
 			put, j, dst := target.owner, f.Job, &target.job
 			if err := putScalar(put, f.Node, "if", j.If != "", func() { dst.If = j.If }); err != nil {
@@ -349,6 +357,9 @@ func (w *fileWriter) writeMappedJob(nodeID, jobKey string, job ir.Job, base mode
 	if len(merged.env.keys) > 0 {
 		out.Env = merged.env.node()
 	}
+	if merged.strategy != nil {
+		out.Strategy = merged.strategy
+	}
 	owner := owned{}
 	for key, id := range merged.owner { //trasloco:unordered-ok only copied into a lookup map
 		owner[key] = id
@@ -365,6 +376,9 @@ func (w *fileWriter) writeMappedJob(nodeID, jobKey string, job ir.Job, base mode
 	}
 	if len(merged.env.keys) > 0 {
 		owner["env"] = nodeID
+	}
+	if merged.strategy != nil {
+		owner["strategy"] = merged.strategyNode
 	}
 	path := "/jobs/" + pointerEscape(jobKey)
 	w.record(nodeID, path)
