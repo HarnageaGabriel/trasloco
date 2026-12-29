@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 
 	"github.com/spf13/cobra"
 
 	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
 )
 
 func newCatalogLintCmd(a *app) *cobra.Command {
@@ -103,6 +105,54 @@ func runCatalogCoverageFS(ctx context.Context, a *app, fsys fs.FS) error {
 		}
 	}
 	return nil
+}
+
+func newCatalogTestCmd(a *app) *cobra.Command {
+	return &cobra.Command{Use: "test", Short: "Run the catalog modernization vectors", Args: usageArgs(cobra.NoArgs), RunE: func(cmd *cobra.Command, _ []string) error { return runCatalogTest(cmd.Context(), a) }}
+}
+
+func runCatalogTest(ctx context.Context, a *app) error {
+	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
+	cat, err := catalog.LoadRequired(ctx, catalogdata.FS, collector)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		return WithExitCode(ExitError, errors.New("catalog validation failed"))
+	}
+	data, err := os.ReadFile("docs/spec/modernize-ado.md")
+	if err != nil {
+		return WithExitCode(ExitError, errors.New("catalog test: modernization specification unavailable"))
+	}
+	vectors, err := modernize.LoadVectors(data)
+	if err != nil {
+		return WithExitCode(ExitError, fmt.Errorf("catalog test: %w", err))
+	}
+	report := modernize.RunVectors(ctx, cat, vectors)
+	switch a.output {
+	case OutputJSON, OutputJSONL:
+		if err := json.NewEncoder(a.io.Out).Encode(report); err != nil {
+			return err
+		}
+	case OutputText:
+		if report.Valid {
+			if _, err := fmt.Fprintf(a.io.Out, "catalog tests passed: %d\n", report.Total); err != nil {
+				return err
+			}
+		} else {
+			_, _ = fmt.Fprintf(a.io.Out, "catalog tests failed: %d/%d passed\n", report.Passed, report.Total)
+			for _, failure := range report.Failures {
+				_, _ = fmt.Fprintf(a.io.Out, "%s: %s: %s\n", failure.Task, failure.Vector, failure.Message)
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if report.Valid {
+		return nil
+	}
+	return WithExitCode(ResolveExitCode(OutcomeSummary{Succeeded: report.Passed, Failed: len(report.Failures), Command: "catalog"}), errors.New("catalog tests failed"))
 }
 
 type catalogSearchResult struct {

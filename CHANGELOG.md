@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added `trasloco catalog test` to run the modernization catalog vectors with
+  stable text and JSON/JSONL reports.
 - Added `trasloco catalog coverage`, with stable text and JSON reports for
   conversion mappers and modernization support per task major.
 - Added deterministic `trasloco catalog search` lookup by task name, major, or GUID alias with text and JSON output.
