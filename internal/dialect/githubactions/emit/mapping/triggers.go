@@ -1,6 +1,8 @@
 package mapping
 
 import (
+	"encoding/json"
+	"strconv"
 	"strings"
 
 	goyaml "go.yaml.in/yaml/v3"
@@ -75,12 +77,98 @@ func triggerOutcome(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outc
 func emittedSchedule(trigger *ir.Trigger, id string) (Outcome, *Entry) {
 	if trigger.Schedule == nil || trigger.Schedule.Cron == "" ||
 		trigger.Schedule.Timezone != "Etc/UTC" || trigger.Schedule.OnlyIfChanged ||
+		scheduleBatch(trigger) || !validGitHubCron(trigger.Schedule.Cron) ||
 		len(trigger.Filters.Branches) != 0 || len(trigger.Filters.Tags) != 0 || len(trigger.Filters.Paths) != 0 {
 		return droppedTrigger(trigger, id, codeManualConversion, diag.FidelityNeedsManual), nil
 	}
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityExact}}, &Entry{
 		Node: id, Key: "schedule", Value: model.Map(model.Pair{Key: "cron", Value: model.String(trigger.Schedule.Cron)}),
 	}
+}
+
+func scheduleBatch(trigger *ir.Trigger) bool {
+	raw, ok := trigger.Extensions["x-azure-pipelines"]
+	if !ok {
+		return false
+	}
+	var bag struct {
+		Values map[string]any `json:"values"`
+	}
+	if json.Unmarshal(raw, &bag) != nil {
+		return false
+	}
+	value, ok := bag.Values["batch"].(bool)
+	return ok && value
+}
+
+var cronNames = [...]map[string]int{
+	{},
+	{},
+	{},
+	{"JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6, "JUL": 7, "AUG": 8, "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12},
+	{"SUN": 0, "MON": 1, "TUE": 2, "WED": 3, "THU": 4, "FRI": 5, "SAT": 6},
+}
+
+func validGitHubCron(expression string) bool {
+	fields := strings.Fields(expression)
+	if len(fields) != 5 {
+		return false
+	}
+	ranges := [][2]int{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 7}}
+	for i, field := range fields {
+		if !validCronField(field, ranges[i][0], ranges[i][1], cronNames[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func validCronField(field string, low, high int, names map[string]int) bool {
+	for _, item := range strings.Split(field, ",") {
+		if item == "" {
+			return false
+		}
+		base, stepText, hasStep := strings.Cut(item, "/")
+		if hasStep {
+			step, err := strconv.Atoi(stepText)
+			if err != nil || step < 1 || (base != "*" && !strings.Contains(base, "-")) {
+				return false
+			}
+		}
+		parts := strings.Split(base, "-")
+		if len(parts) > 2 || parts[0] == "" || (len(parts) == 2 && parts[1] == "") {
+			return false
+		}
+		if parts[0] == "*" {
+			if len(parts) != 1 {
+				return false
+			}
+			continue
+		}
+		first, ok := cronValue(parts[0], low, high, names)
+		if !ok {
+			return false
+		}
+		if len(parts) == 1 {
+			continue
+		}
+		last, ok := cronValue(parts[1], low, high, names)
+		if !ok || first > last {
+			return false
+		}
+	}
+	return true
+}
+
+func cronValue(value string, low, high int, names map[string]int) (int, bool) {
+	if value == "*" {
+		return 0, true
+	}
+	if named, ok := names[strings.ToUpper(value)]; ok {
+		return named, named >= low && named <= high
+	}
+	number, err := strconv.Atoi(value)
+	return number, err == nil && number >= low && number <= high
 }
 
 func emittedManual(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {

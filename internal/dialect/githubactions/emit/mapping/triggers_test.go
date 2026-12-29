@@ -2,6 +2,7 @@ package mapping
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"runtime"
 	"strings"
@@ -395,6 +396,7 @@ func TestScheduleWithChangesOrTimezoneStaysUnsupported(t *testing.T) {
 	}{
 		{name: "changes", schedule: &ir.Schedule{Cron: "0 3 * * *", Timezone: "Etc/UTC", OnlyIfChanged: true}},
 		{name: "timezone", schedule: &ir.Schedule{Cron: "0 3 * * *", Timezone: "Europe/Rome"}},
+		{name: "invalid cron", schedule: &ir.Schedule{Cron: "60 3 * * *", Timezone: "Etc/UTC"}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -441,6 +443,29 @@ func TestSyntheticTriggerCarriesReaderDefault(t *testing.T) {
 			t.Fatalf("findings = %v, want one TRL-CONV-0004", findings)
 		}
 	})
+}
+
+func TestScheduleCronGrammar(t *testing.T) {
+	for _, cron := range []string{"*/15 0 1,15 * 1-5", "0 12 * JAN,MAR MON-FRI", "0 0 1-31/2 * 0"} {
+		t.Run(cron, func(t *testing.T) {
+			out := runTriggers(t, triggerPipeline(ir.Trigger{ID: "s1", Kind: ir.TriggerSchedule, Schedule: &ir.Schedule{Cron: cron, Timezone: "Etc/UTC"}}))
+			if out.Outcomes[0].Disposition.Kind != "emitted" {
+				t.Fatalf("outcome = %+v, want emitted", out.Outcomes[0])
+			}
+		})
+	}
+}
+
+func TestScheduleBatchStaysUnsupported(t *testing.T) {
+	raw, _ := json.Marshal(map[string]any{"values": map[string]any{"batch": true}})
+	out := runTriggers(t, triggerPipeline(ir.Trigger{
+		ID: "s1", Kind: ir.TriggerSchedule,
+		Metadata: ir.Metadata{Extensions: ir.Extensions{"x-azure-pipelines": raw}},
+		Schedule: &ir.Schedule{Cron: "0 3 * * *", Timezone: "Etc/UTC"},
+	}))
+	if out.Outcomes[0].Disposition.Kind != "dropped" || out.Outcomes[0].Diagnostics[0].Code != "TRL-CONV-0003" {
+		t.Fatalf("outcome = %+v, want unsupported schedule", out.Outcomes[0])
+	}
 }
 
 func TestExternalTriggerMaterialized(t *testing.T) {
