@@ -11,10 +11,4 @@
 
 ## Remediation
 
-Grant read access or provide the repo via `--template-repo`; pipeline is blocked.
-
-## Example
-
-```json
-{"code": "TRL-TPL-0004", "severity": "warning", "params": {}}
-```
+Grant the converter read access to the referenced repository and provide its contents at the mapped source root, then rerun the conversion; the pipeline stays blocked until the cross-repository template resolves.

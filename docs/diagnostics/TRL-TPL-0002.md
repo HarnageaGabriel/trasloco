@@ -10,10 +10,47 @@
 
 ## Remediation
 
-Remove the circular `template:` reference.
+Remove the circular `template:` reference shown in `params.chain` so no template includes itself directly or indirectly, then rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- template: azure-pipelines.yml
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-TPL-0002", "severity": "error", "params": {}}
+{
+  "code": "TRL-TPL-0002",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "template cycle: @azure-pipelines.yml -\u003e @azure-pipelines.yml",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 13,
+    "endLine": 2,
+    "endCol": 32,
+    "offset": 19,
+    "endOffset": 38
+  },
+  "resource": null,
+  "remediation": "Remove the circular `template:` reference shown in `params.chain` so no template includes itself directly or indirectly, then rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-TPL-0002.md",
+  "params": {
+    "chain": [
+      "@azure-pipelines.yml",
+      "@azure-pipelines.yml"
+    ]
+  }
+}
+
 ```

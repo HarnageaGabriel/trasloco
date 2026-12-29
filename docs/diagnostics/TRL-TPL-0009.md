@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Reference a template whose top-level key matches the place it is used (steps, jobs, stages or variables).
-
-## Example
-
-```json
-{"code": "TRL-TPL-0009", "severity": "error", "params": {}}
-```
+Make the referenced template define the top-level section matching the place it is used (the plural of `params.kind`: `steps`, `jobs`, or `stages`), then rerun the conversion.

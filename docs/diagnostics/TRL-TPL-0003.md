@@ -10,10 +10,4 @@
 
 ## Remediation
 
-Reduce nesting/size; limits: 100 files, 100 levels, 20 MiB.
-
-## Example
-
-```json
-{"code": "TRL-TPL-0003", "severity": "error", "params": {}}
-```
+Reduce template nesting, included file count, or expansion size so it stays within the limit reported in `params.limit` (defaults: 100 levels, 100 files, 20 MiB), then rerun the conversion.

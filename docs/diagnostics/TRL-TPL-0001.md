@@ -10,10 +10,45 @@
 
 ## Remediation
 
-Check the path, `@alias` and `ref`.
+Use a repository-relative path that exists, stays inside the repository root, and parses as YAML; check any `@alias` and `ref` on the `template:` reference and rerun the conversion.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- template: missing.yml
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-TPL-0001", "severity": "error", "params": {}}
+{
+  "code": "TRL-TPL-0001",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "cannot open template missing.yml: template loading is not available",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 13,
+    "endLine": 2,
+    "endCol": 24,
+    "offset": 19,
+    "endOffset": 30
+  },
+  "resource": null,
+  "remediation": "Use a repository-relative path that exists, stays inside the repository root, and parses as YAML; check any `@alias` and `ref` on the `template:` reference and rerun the conversion.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-TPL-0001.md",
+  "params": {
+    "alias": "",
+    "path": "missing.yml"
+  }
+}
+
 ```
