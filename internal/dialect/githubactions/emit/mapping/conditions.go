@@ -33,6 +33,22 @@ func (conditionsMapper) Concern() Concern { return Conditions }
 
 func (conditionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Result {
 	var result Result
+	for _, stage := range pipeline.Stages {
+		if !stageConditionIsExplicit(stage.If) {
+			continue
+		}
+		// GitHub has no stage equivalent. The stage feature remains a single
+		// diagnosed requirement; every job in that stage must fail closed.
+		for _, jobID := range stage.Jobs {
+			id := QualifyID("job", jobID)
+			if claimed(id) {
+				result.NodeDiagnostics = append(result.NodeDiagnostics, NodeDiagnostics{
+					Node:        id,
+					Placeholder: true,
+				})
+			}
+		}
+	}
 	for _, job := range pipeline.Jobs {
 		jobID := QualifyID("job", job.ID)
 		failed := false
@@ -56,6 +72,17 @@ func (conditionsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Re
 		}
 	}
 	return result
+}
+
+func stageConditionIsExplicit(cond *ir.Cond) bool {
+	if cond == nil {
+		return false
+	}
+	if cond.Opaque != nil || cond.Expr == nil {
+		return true
+	}
+	return cond.Expr.Kind != ir.ExprCall || cond.Expr.Call == nil ||
+		cond.Expr.Call.Function != ir.FunctionSuccess || len(cond.Expr.Call.Args) != 0
 }
 
 // mapJobCondition renders the job `if` or, outside the subset, makes the job

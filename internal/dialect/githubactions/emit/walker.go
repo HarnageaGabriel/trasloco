@@ -179,10 +179,24 @@ func pipelineFeatureNames(pipeline *ir.Pipeline) []string {
 // subset does not render. A non-default stage condition is one (emit-gha.md
 // section 5.1, stage row): its jobs become placeholders.
 func stageFeatureNames(stage *ir.Stage) []string {
-	if stage.If != nil {
+	if stageConditionIsExplicit(stage.If) {
 		return []string{"if"}
 	}
 	return nil
+}
+
+// stageConditionIsExplicit mirrors the condition default in section 5.10:
+// an omitted or exact success() condition is GitHub's default and needs no
+// stage-loss diagnostic.
+func stageConditionIsExplicit(cond *ir.Cond) bool {
+	if cond == nil {
+		return false
+	}
+	if cond.Opaque != nil || cond.Expr == nil {
+		return true
+	}
+	return cond.Expr.Kind != ir.ExprCall || cond.Expr.Call == nil ||
+		cond.Expr.Call.Function != ir.FunctionSuccess || len(cond.Expr.Call.Args) != 0
 }
 
 // jobFeatureNames returns the present out-of-scope features of a job
