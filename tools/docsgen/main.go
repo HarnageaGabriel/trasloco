@@ -79,11 +79,7 @@ func page(entry diag.Entry) string {
 		if entry.Example.ReportFinding {
 			diagnosticLabel = "Report finding"
 		}
-		inputLabel, inputFence := "Azure Pipelines input", "yaml"
-		if entry.Area == "SEL" {
-			// A selector is a command-line value or selection-file line, not YAML.
-			inputLabel, inputFence = "Selector input", "text"
-		}
+		inputLabel, inputFence := exampleInput(entry)
 		fmt.Fprintf(&b, "%s:\n\n```%s\n%s\n```\n\n", inputLabel, inputFence, entry.Example.ADO)
 		if entry.Example.GitHub != "" {
 			fmt.Fprintf(&b, "%s:\n\n```yaml\n%s\n```\n\n", outputLabel, entry.Example.GitHub)
@@ -102,6 +98,24 @@ func page(entry diag.Entry) string {
 		}
 	}
 	return b.String()
+}
+
+func exampleInput(entry diag.Entry) (string, string) {
+	if entry.InputKind != "" {
+		switch entry.InputKind {
+		case "github-actions-lock":
+			return "GitHub Actions lock input", "yaml"
+		case "identities":
+			return "Identities input", "yaml"
+		case "plan":
+			return "Plan input", "json"
+		}
+	}
+	if entry.Area == "SEL" {
+		// A selector is a command-line value or selection-file line, not YAML.
+		return "Selector input", "text"
+	}
+	return "Azure Pipelines input", "yaml"
 }
 
 func example(entry diag.Entry) string {

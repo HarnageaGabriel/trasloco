@@ -14,9 +14,9 @@ Re-generate the plan with this version.
 
 ## Example
 
-Azure Pipelines input:
+Plan input:
 
-```yaml
+```json
 {"schemaVersion":2,"toolVersion":"1.4.2","catalogVersion":"2026.10.0","namePolicyVersion":"trasloco-name-v1","configurationDigest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","sourceSnapshot":{"algorithm":"sha256","digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","objects":[{"resourceRef":"s","stableId":"1","revision":"r","contentDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"targetPreconditions":[{"resourceRef":"t","existence":"present"}]}
 
 ```

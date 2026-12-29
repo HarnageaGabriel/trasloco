@@ -1168,6 +1168,7 @@
                       "remediation":  "Only `node24`, composite and docker actions are allowed.",
                       "since":  "0.1.0",
                       "status":  "active",
+                      "inputKind":  "github-actions-lock",
                       "params":  ["action", "runtime"],
                       "example":  {"ado":"schemaVersion: 1\nkind: actions-lock\nactions:\n  - name: actions/old\n    version: v1.0.0\n    sha: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    runsUsing: node20\n","github":"","output":"{\n  \"code\": \"TRL-CAT-0004\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"action actions/old uses disallowed runtime node20\",\n  \"source\": {\n    \"file\": \"github-actions/actions.lock.yaml\"\n  },\n  \"resource\": null,\n  \"remediation\": \"Only `node24`, composite and docker actions are allowed.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CAT-0004.md\"\n}\n"},
                   },
@@ -1472,6 +1473,7 @@
                       "remediation":  "Re-generate the plan with this version.",
                       "since":  "0.1.0",
                       "status":  "active",
+                      "inputKind":  "plan",
                       "example":  {"ado":"{\"schemaVersion\":2,\"toolVersion\":\"1.4.2\",\"catalogVersion\":\"2026.10.0\",\"namePolicyVersion\":\"trasloco-name-v1\",\"configurationDigest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"sourceSnapshot\":{\"algorithm\":\"sha256\",\"digest\":\"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"objects\":[{\"resourceRef\":\"s\",\"stableId\":\"1\",\"revision\":\"r\",\"contentDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]},\"targetPreconditions\":[{\"resourceRef\":\"t\",\"existence\":\"present\"}]}\n","github":"","output":"TRL-PLAN-0004: unsupported schemaVersion 2; re-create the plan with this version of trasloco\n"},
                   },
                   {
@@ -1493,7 +1495,8 @@
                       "remediation":  "Internal invariant: a secret-like value reached the plan; report immediately.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "example":  {"ado":"{\"secret\":\"top-secret\"}\n","github":"","output":"TRL-PLAN-0006: plan contains forbidden content\n"},
+                      "inputKind":  "plan",
+                      "example":  {"ado":"{\"schemaVersion\":1,\"toolVersion\":\"1.4.2\",\"catalogVersion\":\"2026.10.0\",\"namePolicyVersion\":\"trasloco-name-v1\",\"configurationDigest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"sourceSnapshot\":{\"algorithm\":\"sha256\",\"digest\":\"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"objects\":[{\"resourceRef\":\"s\",\"stableId\":\"1\",\"revision\":\"r\",\"contentDigest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]},\"targetPreconditions\":[{\"resourceRef\":\"t\",\"existence\":\"present\",\"etag\":\"top-secret\"}]}\n","github":"","output":"TRL-PLAN-0006: plan contains forbidden content\n"},
                   },
                   {
                       "code":  "TRL-APPLY-0001",
@@ -1677,6 +1680,7 @@
                       "remediation":  "Fix per `identities.md`.",
                       "since":  "0.1.0",
                       "status":  "active",
+                      "inputKind":  "identities",
                       "example":  {"ado":"schemaVersion: [\n","github":"","output":"{\n  \"code\": \"TRL-IDENT-0003\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"identities.yaml invalid\",\n  \"source\": {\n    \"file\": \"identities.yaml\",\n    \"line\": 1,\n    \"col\": 1\n  },\n  \"resource\": null,\n  \"remediation\": \"Fix per `identities.md`.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-IDENT-0003.md\"\n}\n"},
                   },
                   {

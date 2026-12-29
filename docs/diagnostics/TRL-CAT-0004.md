@@ -14,7 +14,7 @@ Only `node24`, composite and docker actions are allowed.
 
 ## Example
 
-Azure Pipelines input:
+GitHub Actions lock input:
 
 ```yaml
 schemaVersion: 1

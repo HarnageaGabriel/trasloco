@@ -14,10 +14,10 @@ Internal invariant: a secret-like value reached the plan; report immediately.
 
 ## Example
 
-Azure Pipelines input:
+Plan input:
 
-```yaml
-{"secret":"top-secret"}
+```json
+{"schemaVersion":1,"toolVersion":"1.4.2","catalogVersion":"2026.10.0","namePolicyVersion":"trasloco-name-v1","configurationDigest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","sourceSnapshot":{"algorithm":"sha256","digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","objects":[{"resourceRef":"s","stableId":"1","revision":"r","contentDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"targetPreconditions":[{"resourceRef":"t","existence":"present","etag":"top-secret"}]}
 
 ```
 

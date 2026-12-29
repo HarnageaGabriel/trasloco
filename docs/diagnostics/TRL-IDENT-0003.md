@@ -14,7 +14,7 @@ Fix per `identities.md`.
 
 ## Example
 
-Azure Pipelines input:
+Identities input:
 
 ```yaml
 schemaVersion: [
