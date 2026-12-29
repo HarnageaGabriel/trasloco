@@ -132,6 +132,12 @@ func TestLoadAndQueries(t *testing.T) {
 			t.Errorf("ResolveTask(%q) not found", ref)
 		}
 	}
+	if task, version, ok := got.ResolveTaskVersion("BUILD@1"); !ok || task.Name != "Build" || version.Major != 1 {
+		t.Fatalf("ResolveTaskVersion() = %#v, %#v, %v", task, version, ok)
+	}
+	if _, _, ok := got.ResolveTaskVersion("Build@9"); ok {
+		t.Fatal("ResolveTaskVersion(Build@9) found a missing major")
+	}
 	version, ok := got.Tasks[0].Version(1)
 	if !ok {
 		t.Fatal("Version(1) not found")

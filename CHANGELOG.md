@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added deterministic `trasloco catalog search` lookup by task name, major, or GUID alias with text and JSON output.
 - Diagnostic pages for TRL-CONV-0001, 0003, 0004 and 0005 plus the applicable TRL-MOD, TRL-PARSE, TRL-EXPR and TRL-TPL codes now include test-verified real examples (#75).
 
 ### Added

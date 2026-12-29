@@ -72,3 +72,45 @@ func runCatalogLintFS(ctx context.Context, a *app, fsys fs.FS) error {
 		return writeErr
 	}
 }
+
+type catalogSearchResult struct {
+	Name  string `json:"name"`
+	ID    string `json:"id"`
+	Major int    `json:"major"`
+}
+
+func newCatalogSearchCmd(a *app) *cobra.Command {
+	return &cobra.Command{
+		Use:   "search <name|name@version|alias>",
+		Short: "Find a task in the embedded catalog",
+		Args:  usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runCatalogSearch(cmd.Context(), a, args[0])
+		},
+	}
+}
+
+func runCatalogSearch(ctx context.Context, a *app, ref string) error {
+	return runCatalogSearchFS(ctx, a, catalogdata.FS, ref)
+}
+
+func runCatalogSearchFS(ctx context.Context, a *app, fsys fs.FS, ref string) error {
+	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
+	catalog, err := catalog.LoadRequired(ctx, fsys, collector)
+	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		return WithExitCode(ExitError, errors.New("catalog validation failed"))
+	}
+	task, version, found := catalog.ResolveTaskVersion(ref)
+	if !found {
+		return WithExitCode(ExitError, fmt.Errorf("catalog search: no task matched %q", ref))
+	}
+	result := catalogSearchResult{Name: task.Name, ID: task.ID, Major: version.Major}
+	if a.output == OutputJSON || a.output == OutputJSONL {
+		return json.NewEncoder(a.io.Out).Encode(result)
+	}
+	_, err = fmt.Fprintf(a.io.Out, "%s@%d (%s)\n", result.Name, result.Major, result.ID)
+	return err
+}
