@@ -78,11 +78,32 @@ func TestConvertEndToEnd(t *testing.T) {
 	if hex.EncodeToString(sum[:]) != report.Files[0].SHA256 {
 		t.Fatal("workflow bytes do not match the report sha256")
 	}
-	if !strings.Contains(out, "converted") || strings.Contains(out, "TRL-") {
+	if !strings.Contains(out, "coverage:") || !strings.Contains(out, "placeholder") || strings.Contains(out, "TRL-") {
 		t.Fatalf("stdout must carry the summary, not diagnostics:\n%s", out)
 	}
 	if !strings.Contains(errOut, "TRL-") {
 		t.Fatalf("stderr must carry the diagnostics:\n%s", errOut)
+	}
+}
+
+func TestConvertSummaryReportsFidelityAndDispositionKinds(t *testing.T) {
+	var out bytes.Buffer
+	report := convert.Report{
+		Totals: convert.Totals{Converted: 4, Approximated: 2, Manual: 3},
+		Dispositions: []convert.DispositionSummary{
+			{Kind: "carried", Count: 1},
+			{Kind: "default", Count: 2},
+			{Kind: "dropped", Count: 1},
+			{Kind: "emitted", Count: 5},
+			{Kind: "placeholder", Count: 2},
+		},
+	}
+	if err := writeConvertSummary(&out, report, "out/workflow.yml", "out/report.json"); err != nil {
+		t.Fatal(err)
+	}
+	want := "coverage: 4 converted, 2 approximated, 3 manual; 5 emitted, 2 default, 2 placeholder, 1 dropped, 1 carried\n"
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("summary = %q, want coverage line %q", out.String(), want)
 	}
 }
 

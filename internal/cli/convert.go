@@ -298,7 +298,18 @@ func writeConvertSummary(out io.Writer, report convert.Report, workflowPath, rep
 		line = "converted -> " + filepath.ToSlash(workflowPath)
 	}
 	totals := report.Totals
-	_, err := fmt.Fprintf(out, "%s\n%d converted, %d approximated, %d manual\nreport: %s\n",
-		line, totals.Converted, totals.Approximated, totals.Manual, filepath.ToSlash(reportPath))
+	kindCount := func(kind string) int {
+		for _, disposition := range report.Dispositions {
+			if disposition.Kind == kind {
+				return disposition.Count
+			}
+		}
+		return 0
+	}
+	_, err := fmt.Fprintf(out, "%s\ncoverage: %d converted, %d approximated, %d manual; %d emitted, %d default, %d placeholder, %d dropped, %d carried\nreport: %s\n",
+		line, totals.Converted, totals.Approximated, totals.Manual,
+		kindCount(string(emit.DispositionEmitted)), kindCount(string(emit.DispositionDefault)),
+		kindCount(string(emit.DispositionPlaceholder)), kindCount(string(emit.DispositionDropped)),
+		kindCount(string(emit.DispositionCarried)), filepath.ToSlash(reportPath))
 	return err
 }
