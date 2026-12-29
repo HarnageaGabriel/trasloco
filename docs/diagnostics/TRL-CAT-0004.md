@@ -14,6 +14,36 @@ Only `node24`, composite and docker actions are allowed.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+schemaVersion: 1
+kind: actions-lock
+actions:
+  - name: actions/old
+    version: v1.0.0
+    sha: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    runsUsing: node20
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-CAT-0004", "severity": "error", "params": {"action": "<action>", "runtime": "<runtime>"}}
+{
+  "code": "TRL-CAT-0004",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "action actions/old uses disallowed runtime node20",
+  "source": {
+    "file": "github-actions/actions.lock.yaml"
+  },
+  "resource": null,
+  "remediation": "Only `node24`, composite and docker actions are allowed.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CAT-0004.md"
+}
+
 ```

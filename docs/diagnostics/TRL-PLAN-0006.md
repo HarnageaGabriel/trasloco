@@ -14,6 +14,18 @@ Internal invariant: a secret-like value reached the plan; report immediately.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+{"secret":"top-secret"}
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-PLAN-0006", "severity": "error", "params": {}}
+TRL-PLAN-0006: plan contains forbidden content
+
 ```
