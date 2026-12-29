@@ -46,7 +46,7 @@ func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 	var result Result
 	uploadNames := make(map[string]bool)
 	for _, job := range pipeline.Jobs {
-		for _, step := range job.Steps {
+		for stepIndex, step := range job.Steps {
 			id := QualifyID("step", job.ID, step.ID)
 			if claimed(id) {
 				continue
@@ -58,7 +58,7 @@ func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 			case step.Kind == ir.StepRun && step.Run != nil:
 				outcome, fragment, required = mapRunStep(inventory, job, step, id)
 			case step.Kind == ir.StepAction && step.Action != nil:
-				outcome, fragment = m.mapSetupAction(job, step, id)
+				outcome, fragment = m.mapSetupAction(job, step, stepIndex, id)
 				if outcome.Disposition.ID == "" {
 					continue
 				}
