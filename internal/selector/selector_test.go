@@ -116,9 +116,16 @@ func TestEndpointContainmentAndADOAliases(t *testing.T) {
 	if !errors.As(err, &finding) || finding.Finding.Code != "TRL-SEL-0008" {
 		t.Fatalf("containment err=%v", err)
 	}
-	_, err = Resolve([]string{"ghes://GIT.ACME.TEST/Core/API"}, nil, nil, Endpoint{Platform: "ghes", URL: "https://git.acme.test:443"})
-	if err != nil {
-		t.Fatalf("default GHES port rejected: %v", err)
+	result, err = Resolve([]string{"ghes://GIT.ACME.TEST:443/Core/API"}, nil, []Repository{{Platform: "ghes", Host: "GIT.ACME.TEST:443", Organization: "Core", Name: "API", ID: "1"}}, Endpoint{Platform: "ghes", URL: "https://git.acme.test:443"})
+	if err != nil || len(result.Units) != 1 || result.Units[0].Repository.Host != "git.acme.test" {
+		t.Fatalf("default GHES port result=%+v err=%v", result, err)
+	}
+}
+
+func TestParseCanonicalizesGHESHost(t *testing.T) {
+	selector, err := Parse("ghes://GIT.ACME.TEST:443/Core/API")
+	if err != nil || selector.Host != "git.acme.test" {
+		t.Fatalf("selector=%+v err=%v", selector, err)
 	}
 }
 

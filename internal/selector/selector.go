@@ -81,6 +81,12 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 		selector.ID = i + 1
 		selectors = append(selectors, selector)
 	}
+	normalizedInventory := append([]Repository(nil), inventory...)
+	for i := range normalizedInventory {
+		if normalizedInventory[i].Platform == "ghes" {
+			normalizedInventory[i].Host = canonicalGHESHost(normalizedInventory[i].Host)
+		}
+	}
 	if len(endpoints) > 0 {
 		for i, selector := range selectors {
 			if !contained(selector, endpoints[0]) {
@@ -102,7 +108,7 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 	positiveRepos := make(map[string][]int)
 	var diagnostics []diag.Diagnostic
 	for _, selector := range selectors {
-		matches := match(selector, inventory)
+		matches := match(selector, normalizedInventory)
 		if len(matches) == 0 {
 			if selector.Exclude {
 				continue
@@ -164,7 +170,7 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 			}
 		}
 		if !found {
-			for _, repository := range inventory {
+			for _, repository := range normalizedInventory {
 				if repoKey(repository) == rkey {
 					selected[rkey+"\x00"] = Unit{Repository: repository, SelectorIDs: ids}
 					break
@@ -229,7 +235,7 @@ func Parse(input string) (Selector, error) {
 		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid selector segments")
 	}
 	if selector.Platform == "ghes" {
-		selector.Host = parts[0]
+		selector.Host = canonicalGHESHost(parts[0])
 		parts = parts[1:]
 	}
 	selector.Organization = parts[0]
@@ -579,7 +585,15 @@ func contained(s Selector, endpoint Endpoint) bool {
 
 func effectiveHost(host, scheme string) string {
 	host = asciiLower(host)
-	if strings.HasSuffix(host, ":443") && scheme == "https" || strings.HasSuffix(host, ":80") && scheme == "http" {
+	if strings.HasSuffix(host, ":80") && scheme == "http" {
+		return host[:len(host)-4]
+	}
+	return canonicalGHESHost(host)
+}
+
+func canonicalGHESHost(host string) string {
+	host = asciiLower(host)
+	if strings.HasSuffix(host, ":443") {
 		return host[:len(host)-4]
 	}
 	return host
