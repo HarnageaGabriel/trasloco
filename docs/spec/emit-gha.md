@@ -242,6 +242,8 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 10. A schedule is emitted only when its cron is non-empty, its time zone is `Etc/UTC`, `always` was true (`onlyIfChanged` is false), and it has no filters. GitHub schedules run on the default branch and do not support Azure's change-only or branch-filtered schedule semantics. All other schedules are dropped with `TRL-CONV-0003`.
 11. `manual` maps to the empty `workflow_dispatch` event. Resource triggers have no exact equivalent in GitHub Actions and remain diagnostics; a repository resource trigger must never become the workflow repository's `push` event.
 
+12. Credentialed Docker@2 login, push, build and buildAndPush steps use the combined step condition `github.event_name != 'pull_request' && github.event_name != 'pull_request_target'`, preserving any translated source condition. The generated registry variable and credential secret names are entries in the collision-aware naming inventory with declared secrets.
+
 ### 5.3 Glob translation
 
 The IR glob dialect is gitignore-style ([ir.md](ir.md) section 4): `/` separator, `*` excludes `/`, `**` crosses it, `?` is one non-`/` character, `[abc]` and `[!abc]` are classes, leading `!` negates, `\` escapes. GitHub's dialect differs (GH-WS, "Filter pattern cheat sheet"): `*` and `**` as in the IR; `?` means zero or one of the preceding character and `+` one or more; `[]` ranges cover only `a-z`, `A-Z`, `0-9`; a leading `!` negates; `\` escapes. Translation of one positive or negative pattern, applied before the sign handling of 5.2:
@@ -1434,7 +1436,7 @@ jobs:
 | EMITV-088 | `UseDotNet@2`: literal SDK version; runtime package | pinned setup-dotnet; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-DOTNET |
 | EMITV-089 | `DotNetCoreCLI@2`: build with a literal project and safe flags; test default result publishing | `dotnet build` run step; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
 | EMITV-091 | `NuGetCommand@2` restore on a Windows runner: literal solution with flags or a nuget.config; internal feed | two `nuget restore` run steps; third step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
-| EMITV-092 | `Docker@2` build without a logged-in registry: literal repository, Dockerfile, context, tags and arguments; build with a service connection | `docker build` run step; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOCKER, GH-RUN |
+| EMITV-092 | `Docker@2` build without a logged-in registry; literal service connection for `build`, `login`, `push` and `buildAndPush` | `docker build` run step; service connection emits a password-stdin login followed by a registry-qualified operation | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOCKER, GH-RUN |
 
 #### EMITV-036
 
@@ -2159,7 +2161,15 @@ jobs:
       - {}
       - shell: bash
         run: docker build -f src/Dockerfile --build-arg CONFIG=Release -t contoso/web:1.0 -t contoso/web:latest src
-      - placeholder: TRL-CONV-0003
+      - name: Login to container registry
+        env:
+          DOCKER_REGISTRY: ${{ vars.CONTOSO_ACR_REGISTRY }}
+          DOCKER_USERNAME: ${{ secrets.CONTOSO_ACR_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.CONTOSO_ACR_PASSWORD }}
+        shell: bash
+        run: printf '%s' "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" --username "$DOCKER_USERNAME" --password-stdin
+      - shell: bash
+        run: docker build -f Dockerfile -t $DOCKER_REGISTRY/contoso/web:$GITHUB_RUN_ID .
 ```
 
 ### 7.5 Variables, environment and secrets

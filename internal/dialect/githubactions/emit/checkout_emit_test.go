@@ -219,6 +219,35 @@ func checkoutEmitRun(t *testing.T, ado string, lock catalog.ActionsLock, options
 	return emitMapped(pipeline, stubNaming{}, options, nil, dispatch), pipeline
 }
 
+func TestEmitDockerCredentialedCommandsFinalWorkflow(t *testing.T) {
+	dockerStep := func(id, command string) ir.Step {
+		var inputs ir.OrderedMapBuilder[ir.Expr]
+		for _, input := range [][2]string{{"command", command}, {"containerRegistry", "acr-service-connection"}, {"repository", "contoso/web"}, {"Dockerfile", "Dockerfile"}, {"tags", "latest"}} {
+			inputs.Set(input[0], ir.StringLiteral(input[1]))
+		}
+		return ir.Step{ID: id, Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2", With: inputs.Build()}}
+	}
+	pipeline := &ir.Pipeline{
+		ID: "ci", Name: "ci", SchemaVersion: ir.SchemaVersion,
+		Triggers: []ir.Trigger{{ID: "push", Kind: ir.TriggerPush}}, Stages: []ir.Stage{{ID: "build", Jobs: []string{"build"}}}, Jobs: []ir.Job{{ID: "build", Name: "build", Runner: ir.RunnerReq{Image: "ubuntu-24.04"}, Steps: []ir.Step{
+			dockerStep("login", "login"), dockerStep("push", "push"), dockerStep("build-and-push", "buildAndPush"),
+		}}},
+	}
+	result := Emit(pipeline, loadCheckoutEmitLock(t), stubNaming{}, Options{}, nil)
+	if len(result.Files) != 1 {
+		t.Fatalf("files = %d (diagnostics: %v)", len(result.Files), result.Diagnostics)
+	}
+	workflow := string(result.Files[0].Data)
+	for _, want := range []string{"docker login", "docker push", "docker build", "github.event_name != 'pull_request' && github.event_name != 'pull_request_target'", "DOCKER_PASSWORD: '${{ secrets.", "DOCKER_USERNAME: '${{ secrets."} {
+		if !strings.Contains(workflow, want) {
+			t.Errorf("final workflow missing %q:\n%s", want, workflow)
+		}
+	}
+	if strings.Contains(workflow, "run: secrets.") || strings.Contains(workflow, "docker login secrets.") {
+		t.Errorf("final workflow exposes a secret in run:\n%s", workflow)
+	}
+}
+
 // TestEmitCheckoutMissingLock covers the EMITV-081 property: a lock without
 // actions/checkout turns the checkout step into a TRL-CAT-0003 placeholder, so
 // no uses line is written, and the file is still produced unless Strict.

@@ -141,10 +141,25 @@ func mapStepCondition(result *Result, job ir.Job, step ir.Step, id string, looku
 		})
 		return
 	}
+	condition := conditionIf(translated.expr)
+	if dockerCredentialedStep(step) {
+		condition = dockerCredentialGuard + " && (" + condition + ")"
+	}
 	result.Fragment.Steps = append(result.Fragment.Steps, StepFragment{
 		Node: id, JobID: job.ID, StepID: step.ID,
-		Step: model.Step{If: conditionIf(translated.expr)},
+		Step: model.Step{If: condition},
 	})
+}
+
+func dockerCredentialedStep(step ir.Step) bool {
+	if step.Action == nil || !strings.EqualFold(step.Action.Provider, "azure-pipelines") || !strings.EqualFold(step.Action.Name, "Docker") || step.Action.Version != "2" {
+		return false
+	}
+	command, commandOK := step.Action.With.Get("command")
+	registry, registryOK := step.Action.With.Get("containerRegistry")
+	return commandOK && registryOK && command.Kind == ir.ExprLiteral && command.Literal != nil &&
+		registry.Kind == ir.ExprLiteral && registry.Literal != nil && registry.Literal.Type == ir.LiteralString && registry.Literal.String != "" &&
+		(command.Literal.Type == ir.LiteralString && (strings.EqualFold(command.Literal.String, "login") || strings.EqualFold(command.Literal.String, "push") || strings.EqualFold(command.Literal.String, "build") || strings.EqualFold(command.Literal.String, "buildAndPush")))
 }
 
 // alwaysDifference is the params.difference text of the job approximation of
