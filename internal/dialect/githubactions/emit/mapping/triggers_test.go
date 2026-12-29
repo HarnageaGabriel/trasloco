@@ -456,6 +456,25 @@ func TestScheduleCronGrammar(t *testing.T) {
 	}
 }
 
+func TestScheduleCronFullNamesBecomeNumbers(t *testing.T) {
+	out := runTriggers(t, triggerPipeline(ir.Trigger{ID: "s1", Kind: ir.TriggerSchedule, Schedule: &ir.Schedule{
+		Cron: "0 12 * January,March Monday-Friday", Timezone: "Etc/UTC",
+	}}))
+	if out.Outcomes[0].Disposition.Kind != "emitted" {
+		t.Fatalf("outcome = %+v, want emitted", out.Outcomes[0])
+	}
+	assertYAML(t, onMapping(out), "schedule:\n  - cron: '0 12 * 1,3 1-5'\n")
+}
+
+func TestScheduleCronRejectsWeekdaySeven(t *testing.T) {
+	out := runTriggers(t, triggerPipeline(ir.Trigger{ID: "s1", Kind: ir.TriggerSchedule, Schedule: &ir.Schedule{
+		Cron: "0 12 * * 7", Timezone: "Etc/UTC",
+	}}))
+	if out.Outcomes[0].Disposition.Kind != "dropped" {
+		t.Fatalf("outcome = %+v, want dropped", out.Outcomes[0])
+	}
+}
+
 func TestScheduleBatchStaysUnsupported(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{"values": map[string]any{"batch": true}})
 	out := runTriggers(t, triggerPipeline(ir.Trigger{

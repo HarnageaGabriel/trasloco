@@ -75,14 +75,18 @@ func triggerOutcome(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outc
 }
 
 func emittedSchedule(trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	cron, valid := "", false
+	if trigger.Schedule != nil {
+		cron, valid = normalizedGitHubCron(trigger.Schedule.Cron)
+	}
 	if trigger.Schedule == nil || trigger.Schedule.Cron == "" ||
 		trigger.Schedule.Timezone != "Etc/UTC" || trigger.Schedule.OnlyIfChanged ||
-		scheduleBatch(trigger) || !validGitHubCron(trigger.Schedule.Cron) ||
+		scheduleBatch(trigger) || !valid ||
 		len(trigger.Filters.Branches) != 0 || len(trigger.Filters.Tags) != 0 || len(trigger.Filters.Paths) != 0 {
 		return droppedTrigger(trigger, id, codeManualConversion, diag.FidelityNeedsManual), nil
 	}
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityExact}}, &Entry{
-		Node: id, Key: "schedule", Value: model.Map(model.Pair{Key: "cron", Value: model.String(trigger.Schedule.Cron)}),
+		Node: id, Key: "schedule", Value: model.Map(model.Pair{Key: "cron", Value: model.String(cron)}),
 	}
 }
 
@@ -105,59 +109,75 @@ var cronNames = [...]map[string]int{
 	{},
 	{},
 	{},
-	{"JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6, "JUL": 7, "AUG": 8, "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12},
-	{"SUN": 0, "MON": 1, "TUE": 2, "WED": 3, "THU": 4, "FRI": 5, "SAT": 6},
+	{"JAN": 1, "JANUARY": 1, "FEB": 2, "FEBRUARY": 2, "MAR": 3, "MARCH": 3, "APR": 4, "APRIL": 4, "MAY": 5, "JUN": 6, "JUNE": 6, "JUL": 7, "JULY": 7, "AUG": 8, "AUGUST": 8, "SEP": 9, "SEPTEMBER": 9, "OCT": 10, "OCTOBER": 10, "NOV": 11, "NOVEMBER": 11, "DEC": 12, "DECEMBER": 12},
+	{"SUN": 0, "SUNDAY": 0, "MON": 1, "MONDAY": 1, "TUE": 2, "TUESDAY": 2, "WED": 3, "WEDNESDAY": 3, "THU": 4, "THURSDAY": 4, "FRI": 5, "FRIDAY": 5, "SAT": 6, "SATURDAY": 6},
 }
 
-func validGitHubCron(expression string) bool {
+func normalizedGitHubCron(expression string) (string, bool) {
 	fields := strings.Fields(expression)
 	if len(fields) != 5 {
-		return false
+		return "", false
 	}
-	ranges := [][2]int{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 7}}
+	ranges := [][2]int{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 6}}
 	for i, field := range fields {
-		if !validCronField(field, ranges[i][0], ranges[i][1], cronNames[i]) {
-			return false
+		normalized, ok := normalizeCronField(field, ranges[i][0], ranges[i][1], cronNames[i])
+		if !ok {
+			return "", false
 		}
+		fields[i] = normalized
 	}
-	return true
+	return strings.Join(fields, " "), true
 }
 
-func validCronField(field string, low, high int, names map[string]int) bool {
+func normalizeCronField(field string, low, high int, names map[string]int) (string, bool) {
+	var normalized []string
 	for _, item := range strings.Split(field, ",") {
 		if item == "" {
-			return false
+			return "", false
 		}
 		base, stepText, hasStep := strings.Cut(item, "/")
 		if hasStep {
 			step, err := strconv.Atoi(stepText)
 			if err != nil || step < 1 || (base != "*" && !strings.Contains(base, "-")) {
-				return false
+				return "", false
 			}
 		}
 		parts := strings.Split(base, "-")
 		if len(parts) > 2 || parts[0] == "" || (len(parts) == 2 && parts[1] == "") {
-			return false
+			return "", false
 		}
 		if parts[0] == "*" {
 			if len(parts) != 1 {
-				return false
+				return "", false
 			}
+			normalized = append(normalized, item)
 			continue
 		}
 		first, ok := cronValue(parts[0], low, high, names)
 		if !ok {
-			return false
+			return "", false
 		}
+		normalizedParts := make([]string, 1, 2)
+		normalizedParts[0] = strconv.Itoa(first)
 		if len(parts) == 1 {
+			if hasStep {
+				normalizedParts[0] += "/" + stepText
+			}
+			normalized = append(normalized, normalizedParts[0])
 			continue
 		}
 		last, ok := cronValue(parts[1], low, high, names)
 		if !ok || first > last {
-			return false
+			return "", false
 		}
+		normalizedParts = append(normalizedParts, strconv.Itoa(last))
+		normalizedItem := strings.Join(normalizedParts, "-")
+		if hasStep {
+			normalizedItem += "/" + stepText
+		}
+		normalized = append(normalized, normalizedItem)
 	}
-	return true
+	return strings.Join(normalized, ","), true
 }
 
 func cronValue(value string, low, high int, names map[string]int) (int, bool) {
