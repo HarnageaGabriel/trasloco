@@ -197,6 +197,7 @@ func Parse(input string) (Selector, error) {
 	if s[0] == '!' {
 		selector.Exclude, s = true, s[1:]
 	}
+	s = uppercasePercentEscapes(s)
 	if s == "" || strings.ContainsAny(s, " \t\r\n?@") {
 		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid selector")
 	}
@@ -291,6 +292,9 @@ func validatePart(value string, host bool) error {
 func validateEncoded(value string, host bool) error {
 	for i := 0; i < len(value); {
 		if value[i] == '%' {
+			if host {
+				return diagnosticError("TRL-SEL-0001", "percent escapes are not valid in a host")
+			}
 			if i+2 >= len(value) || !isHex(value[i+1]) || !isHex(value[i+2]) {
 				return diagnosticError("TRL-SEL-0001", "malformed percent escape")
 			}
@@ -345,6 +349,22 @@ func isUnreserved(b byte) bool {
 }
 
 func isHex(b byte) bool { return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
+
+func uppercasePercentEscapes(value string) string {
+	bytes := []byte(value)
+	for i := 0; i+2 < len(bytes); i++ {
+		if bytes[i] == '%' {
+			if bytes[i+1] >= 'a' && bytes[i+1] <= 'f' {
+				bytes[i+1] -= 'a' - 'A'
+			}
+			if bytes[i+2] >= 'a' && bytes[i+2] <= 'f' {
+				bytes[i+2] -= 'a' - 'A'
+			}
+			i += 2
+		}
+	}
+	return string(bytes)
+}
 
 func diagnosticError(code, message string) error {
 	d, err := diag.New(code, diag.WithMessage(message))
@@ -466,10 +486,9 @@ func glob(pattern, name, id string, ado bool) bool {
 	}
 	p, n := decode(pattern), norm.NFC.String(name)
 	if ado {
-		p, n = strings.ToLower(p), strings.ToLower(n)
-	} else {
-		p, n = asciiLower(p), asciiLower(n)
+		return globEqualFold(p, n)
 	}
+	p, n = asciiLower(p), asciiLower(n)
 	parts := strings.Split(p, "*")
 	if len(parts) == 1 {
 		return p == n
@@ -486,6 +505,32 @@ func glob(pattern, name, id string, ado bool) bool {
 		pos += i + len(part)
 	}
 	return true
+}
+
+func globEqualFold(pattern, name string) bool {
+	pat, text := []rune(pattern), []rune(name)
+	star, mark := -1, 0
+	pi, ni := 0, 0
+	for ni < len(text) {
+		switch {
+		case pi < len(pat) && pat[pi] != '*' && strings.EqualFold(string(pat[pi]), string(text[ni])):
+			pi++
+			ni++
+		case pi < len(pat) && pat[pi] == '*':
+			star, mark = pi, ni
+			pi++
+		case star >= 0:
+			pi = star + 1
+			mark++
+			ni = mark
+		default:
+			return false
+		}
+	}
+	for pi < len(pat) && pat[pi] == '*' {
+		pi++
+	}
+	return pi == len(pat)
 }
 
 func asciiEqualFold(a, b string) bool { return asciiLower(a) == asciiLower(b) }

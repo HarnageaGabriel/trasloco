@@ -43,6 +43,27 @@ func TestParseRejectsInvalidGlobAndDecodes(t *testing.T) {
 	}
 }
 
+func TestParseRejectsPercentEscapesInGHESHost(t *testing.T) {
+	if _, err := Parse("ghes://git%2Eacme.test/Core/API"); err == nil {
+		t.Fatal("percent escape accepted in GHES host")
+	}
+}
+
+func TestParseCanonicalizesPercentEscapeHex(t *testing.T) {
+	s, err := Parse("github://Acme/caf%c3%a9#Build%2f42")
+	if err != nil || s.Repository != "caf%C3%A9" || s.Pipeline != "Build%2F42" {
+		t.Fatalf("selector=%+v err=%v", s, err)
+	}
+}
+
+func TestADOMatchingUsesUnicodeSimpleCaseFoldInGlobs(t *testing.T) {
+	inventory := []Repository{{Platform: "ado", Organization: "Acme", Project: "Payments", Name: "API", ID: "1", Pipelines: []Pipeline{{ID: "p", Name: "Σigma"}}}}
+	result, err := Resolve([]string{"ado://acme/pay*/api#%CF%82*"}, nil, inventory)
+	if err != nil || len(result.Units) != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
 func TestSelectionFileLimitDiagnostic(t *testing.T) {
 	_, err := Resolve(nil, []string{"missing-selection-file"}, nil)
 	var finding *diag.Error
