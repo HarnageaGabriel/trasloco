@@ -49,12 +49,13 @@ func (m runnersMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Res
 			continue
 		}
 		label, ok := m.mapRunner(job.Runner)
+		deployment, deploymentOK := mapDeployment(job)
 		strategy, strategyEnv, strategyOK := mapStrategy(job)
 		matrixID := id + "#matrix"
 		var outcome Outcome
-		if !ok || !strategyOK {
-			// The runner itself is the problem: no fragment, so the emitter
-			// writes the job placeholder on ubuntu-24.04 (section 2.5).
+		if !ok || !strategyOK || !deploymentOK {
+			// A runner, matrix or deployment guard failed: no fragment, so the
+			// emitter writes the job placeholder on ubuntu-24.04 (section 2.5).
 			outcome = Outcome{
 				Disposition: Disposition{ID: id, Kind: "placeholder", Fidelity: diag.FidelityNeedsManual},
 				Diagnostics: []diag.Diagnostic{runnerFinding(job, manualConversionCode, nil)},
@@ -69,7 +70,7 @@ func (m runnersMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Res
 				outcome.Diagnostics = append(outcome.Diagnostics, runnerFinding(job, code, params))
 			}
 			result.Fragment.Jobs = append(result.Fragment.Jobs, JobFragment{
-				Node: id, JobID: job.ID, Job: model.Job{RunsOn: label.label}, Strategy: strategy, Env: strategyEnv,
+				Node: id, JobID: job.ID, Job: model.Job{RunsOn: label.label, Environment: deployment}, Strategy: strategy, Env: strategyEnv,
 			})
 		}
 		if job.Matrix != nil {
@@ -87,6 +88,33 @@ func (m runnersMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Res
 		result.Outcomes = append(result.Outcomes, outcome)
 	}
 	return result
+}
+
+// mapDeployment maps only the deployment shape whose guards and ordering are
+// preserved by a GitHub job environment. Other strategies, hooks, dynamic
+// environments and non-run steps remain job placeholders.
+func mapDeployment(job ir.Job) (string, bool) {
+	if job.Deployment == nil {
+		return "", true
+	}
+	deployment := job.Deployment
+	if deployment.Environment == "" || strings.ContainsAny(deployment.Environment, "$[") ||
+		strings.Contains(deployment.Environment, "${{") || deployment.Strategy != "runOnce" || deployment.Hook != "deploy" {
+		return "", false
+	}
+	for _, step := range job.Steps {
+		if step.Kind != ir.StepRun || step.Run == nil || len(step.Run.Operations) > 0 || len(step.Run.MacroRefs) > 0 {
+			return "", false
+		}
+	}
+	return deployment.Environment, true
+}
+
+// DeploymentSupported reports whether the emitter can preserve this
+// deployment's environment and plain deploy-step ordering.
+func DeploymentSupported(job ir.Job) bool {
+	_, ok := mapDeployment(job)
+	return ok
 }
 
 func boolPtr(value bool) *bool { return &value }

@@ -116,6 +116,45 @@ func TestRunnersMap(t *testing.T) {
 	}
 }
 
+func TestRunnersMapSimpleDeploymentEnvironment(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("deploy", "run").build()
+	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-22.04"}
+	pipeline.Jobs[0].Deployment = &ir.DeploymentIntent{
+		Environment: "production",
+		Strategy:    "runOnce",
+		Hook:        "deploy",
+	}
+	pipeline.Jobs[0].Steps[0].Run = &ir.RunStep{Script: "echo deploy"}
+
+	out, err := Run(pipeline, runnersMapper{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := out.Outcomes[0].Disposition.Kind; got != "emitted" {
+		t.Fatalf("disposition = %q, want emitted", got)
+	}
+	if got := out.Fragments[0].Jobs[0].Job.Environment; got != "production" {
+		t.Fatalf("environment = %q, want production", got)
+	}
+}
+
+func TestRunnersKeepUnsupportedDeploymentAsPlaceholder(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("deploy", "run").build()
+	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-22.04"}
+	pipeline.Jobs[0].Deployment = &ir.DeploymentIntent{Environment: "production", Strategy: "rolling", Hook: "deploy"}
+
+	out, err := Run(pipeline, runnersMapper{})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := out.Outcomes[0].Disposition.Kind; got != "placeholder" {
+		t.Fatalf("disposition = %q, want placeholder", got)
+	}
+	if len(out.Fragments) != 1 || len(out.Fragments[0].Jobs) != 0 {
+		t.Fatalf("unsupported deployment contributed fragments: %+v", out.Fragments)
+	}
+}
+
 func TestRunnersDiagnosticParamsAndAttribution(t *testing.T) {
 	pipeline := newPipeline("ci").withJob("build").build()
 	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-latest"}
