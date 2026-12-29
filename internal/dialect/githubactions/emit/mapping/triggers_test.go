@@ -351,7 +351,6 @@ func TestUnsupportedTriggerKinds(t *testing.T) {
 		fidelity diag.Fidelity
 	}{
 		{ir.TriggerSchedule, "TRL-CONV-0003", diag.FidelityNeedsManual},
-		{ir.TriggerManual, "TRL-CONV-0003", diag.FidelityNeedsManual},
 		{ir.TriggerUpstream, "TRL-CONV-0005", diag.FidelityUnsupported},
 		{ir.TriggerWebhook, "TRL-CONV-0005", diag.FidelityUnsupported},
 		{ir.TriggerOther, "TRL-CONV-0005", diag.FidelityUnsupported},
@@ -375,6 +374,43 @@ func TestUnsupportedTriggerKinds(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestExactScheduleAndManualTriggers(t *testing.T) {
+	out := runTriggers(t, triggerPipeline(
+		ir.Trigger{ID: "s1", Kind: ir.TriggerSchedule, Binding: ir.TriggerBinding{InYAML: true}, Schedule: &ir.Schedule{Cron: "0 3 * * *", Timezone: "Etc/UTC"}},
+		ir.Trigger{ID: "m1", Kind: ir.TriggerManual, Binding: ir.TriggerBinding{InYAML: true}},
+	))
+	if len(out.Outcomes) != 2 || len(out.Fragments) != 1 {
+		t.Fatalf("out = %+v, want two outcomes and one fragment", out)
+	}
+	assertYAML(t, onMapping(out), "schedule:\n  - cron: '0 3 * * *'\nworkflow_dispatch:\n")
+}
+
+func TestScheduleWithChangesOrTimezoneStaysUnsupported(t *testing.T) {
+	cases := []struct {
+		name     string
+		schedule *ir.Schedule
+	}{
+		{name: "changes", schedule: &ir.Schedule{Cron: "0 3 * * *", Timezone: "Etc/UTC", OnlyIfChanged: true}},
+		{name: "timezone", schedule: &ir.Schedule{Cron: "0 3 * * *", Timezone: "Europe/Rome"}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			schedule := testCase.schedule
+			out := runTriggers(t, triggerPipeline(ir.Trigger{ID: "s1", Kind: ir.TriggerSchedule, Schedule: schedule}))
+			if out.Outcomes[0].Disposition.Kind != "dropped" || out.Outcomes[0].Diagnostics[0].Code != "TRL-CONV-0003" {
+				t.Fatalf("outcome = %+v, want unsupported schedule", out.Outcomes[0])
+			}
+		})
+	}
+}
+
+func TestRepositoryResourcePushStaysUnsupported(t *testing.T) {
+	out := runTriggers(t, triggerPipeline(ir.Trigger{ID: "repository-tools", Kind: ir.TriggerPush}))
+	if out.Outcomes[0].Disposition.Kind != "dropped" || out.Outcomes[0].Disposition.Fidelity != diag.FidelityUnsupported {
+		t.Fatalf("outcome = %+v, want unsupported resource trigger", out.Outcomes[0])
 	}
 }
 

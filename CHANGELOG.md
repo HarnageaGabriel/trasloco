@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub Actions emission now maps exact UTC `always: true` schedules and manual dispatch triggers, while retaining diagnostics for filtered/change-only schedules and unsupported resource triggers.
 - `trasloco convert` text output now includes deterministic fidelity and
   disposition coverage counts for each run.
 - Added `trasloco catalog test` to run the modernization catalog vectors with

@@ -40,6 +40,12 @@ func (triggerMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 			entries = append(entries, *entry)
 		}
 	}
+	entries = coalesceEvents(entries, "schedule", func(values []*goyaml.Node) *goyaml.Node {
+		return model.Seq(values...)
+	})
+	entries = coalesceEvents(entries, "workflow_dispatch", func(_ []*goyaml.Node) *goyaml.Node {
+		return model.Null()
+	})
 	if len(entries) > 0 {
 		result.Fragment.Workflow = []WorkflowFragment{{On: entries}}
 	}
@@ -51,14 +57,74 @@ func (triggerMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 // push/pr event remains the emitter renders the workflow_dispatch fallback
 // itself (5.2 rule 2), so the mapper contributes no entry for it.
 func triggerOutcome(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	if trigger.Kind == ir.TriggerPush && strings.HasPrefix(trigger.ID, "repository-") {
+		return droppedTrigger(trigger, id, codeTriggerWithoutTarget, diag.FidelityUnsupported), nil
+	}
 	switch trigger.Kind {
 	case ir.TriggerPush, ir.TriggerPR:
 		return emittedTrigger(pipeline, trigger, id)
-	case ir.TriggerSchedule, ir.TriggerManual:
-		return droppedTrigger(trigger, id, codeManualConversion, diag.FidelityNeedsManual), nil
+	case ir.TriggerSchedule:
+		return emittedSchedule(trigger, id)
+	case ir.TriggerManual:
+		return emittedManual(pipeline, trigger, id)
 	default:
 		return droppedTrigger(trigger, id, codeTriggerWithoutTarget, diag.FidelityUnsupported), nil
 	}
+}
+
+func emittedSchedule(trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	if trigger.Schedule == nil || trigger.Schedule.Cron == "" ||
+		trigger.Schedule.Timezone != "Etc/UTC" || trigger.Schedule.OnlyIfChanged ||
+		len(trigger.Filters.Branches) != 0 || len(trigger.Filters.Tags) != 0 || len(trigger.Filters.Paths) != 0 {
+		return droppedTrigger(trigger, id, codeManualConversion, diag.FidelityNeedsManual), nil
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityExact}}, &Entry{
+		Node: id, Key: "schedule", Value: model.Map(model.Pair{Key: "cron", Value: model.String(trigger.Schedule.Cron)}),
+	}
+}
+
+func emittedManual(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	builder := eventBuilder{trigger: trigger, id: id}
+	fidelity := trigger.Fidelity
+	if !validFidelity(fidelity) {
+		fidelity = diag.FidelityExact
+	}
+	if trigger.Binding.Synthetic {
+		if !synthesisRecorded(pipeline, trigger.Kind) {
+			builder.finding(codeSyntheticDefault)
+		}
+	} else if !trigger.Binding.InYAML {
+		builder.finding(codeEmitterAdjustment)
+		fidelity = worstFidelity(fidelity, diag.FidelityApproximated)
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}, Diagnostics: builder.diagnostics}, &Entry{
+		Node: id, Key: "workflow_dispatch", Value: model.Null(),
+	}
+}
+
+func coalesceEvents(entries []Entry, key string, combine func([]*goyaml.Node) *goyaml.Node) []Entry {
+	var values []*goyaml.Node
+	first := -1
+	node := ""
+	kept := make([]Entry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Key == key {
+			if first < 0 {
+				first, node = len(kept), entry.Node
+			}
+			values = append(values, entry.Value)
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	if first < 0 {
+		return entries
+	}
+	entry := Entry{Node: node, Key: key, Value: combine(values)}
+	kept = append(kept, Entry{})
+	copy(kept[first+1:], kept[first:])
+	kept[first] = entry
+	return kept
 }
 
 func emittedTrigger(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {
