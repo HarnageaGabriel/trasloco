@@ -44,6 +44,8 @@ const (
 	KindStepID Kind = "github-step"
 	// KindSecret is a GitHub Actions secret name.
 	KindSecret Kind = "github-secret"
+	// KindVariable is a GitHub Actions configuration-variable name.
+	KindVariable Kind = "github-variable"
 )
 
 // Policy supplies endpoint limits. Limits are byte lengths and a non-positive
@@ -810,12 +812,52 @@ func New(pipeline *ir.Pipeline, policy Policy) (*Namer, error) {
 	for _, secret := range expressionSecretRefs(pipeline, declared) {
 		entries = append(entries, secretEntry(secret))
 	}
+	for _, generated := range generatedServiceConnectionNames(pipeline) {
+		entries = append(entries, generated...)
+	}
 
 	resolver, err := NewResolver(entries, policy)
 	if err != nil {
 		return nil, err
 	}
 	return &Namer{pipelineID: pipeline.ID, resolver: resolver}, nil
+}
+
+// generatedServiceConnectionNames adds Docker@2's derived names to the same
+// resolver as declared secrets, so generated credentials cannot silently
+// collide with user-provided names.
+func generatedServiceConnectionNames(pipeline *ir.Pipeline) [][]Entry {
+	var result [][]Entry
+	seen := make(map[string]bool)
+	for _, job := range pipeline.Jobs {
+		for _, step := range job.Steps {
+			if step.Action == nil || !strings.EqualFold(step.Action.Provider, "azure-pipelines") ||
+				!strings.EqualFold(step.Action.Name, "Docker") || step.Action.Version != "2" {
+				continue
+			}
+			value, ok := step.Action.With.Get("containerRegistry")
+			if !ok || value.Kind != ir.ExprLiteral || value.Literal == nil || value.Literal.Type != ir.LiteralString || value.Literal.String == "" {
+				continue
+			}
+			base := value.Literal.String
+			connection := base
+			if seen[base] {
+				continue
+			}
+			seen[base] = true
+			baseDecision, err := normalize(KindSecret, "docker-service-connection:"+base, base, 0)
+			if err != nil {
+				continue
+			}
+			base = baseDecision.TargetName
+			result = append(result, []Entry{
+				{Kind: KindVariable, Platform: "ado", StableID: "docker-service-connection:" + connection + ":registry", SourceName: base + "_REGISTRY", ScopeKey: workflowScopeKey},
+				{Kind: KindSecret, Platform: "ado", StableID: "docker-service-connection:" + connection + ":username", SourceName: base + "_USERNAME", ScopeKey: workflowScopeKey},
+				{Kind: KindSecret, Platform: "ado", StableID: "docker-service-connection:" + connection + ":password", SourceName: base + "_PASSWORD", ScopeKey: workflowScopeKey},
+			})
+		}
+	}
+	return result
 }
 
 // declaredSecretRefs collects every SecretRef that the IR stores directly:
@@ -992,6 +1034,32 @@ func (n *Namer) SecretName(secret ir.SecretRef) (string, error) {
 		return decision.TargetName, nil
 	}
 	return "", fmt.Errorf("secret %q is not in the naming inventory", secret.Name)
+}
+
+// ServiceConnectionNames returns the collision-resolved names derived from a
+// literal Docker@2 service connection.
+func (n *Namer) ServiceConnectionNames(serviceConnection string) (registry, username, password string, err error) {
+	if n == nil {
+		return "", "", "", fmt.Errorf("nil namer")
+	}
+	lookup := func(kind Kind, suffix string) (string, error) {
+		stableID := "docker-service-connection:" + serviceConnection + ":" + strings.ToLower(suffix)
+		decision, ok := n.resolver.Lookup(kind, workflowScopeKey, stableID)
+		if !ok {
+			return "", fmt.Errorf("service connection name %q is not in the naming inventory", serviceConnection)
+		}
+		return decision.TargetName, nil
+	}
+	registry, err = lookup(KindVariable, "registry")
+	if err != nil {
+		return "", "", "", err
+	}
+	username, err = lookup(KindSecret, "username")
+	if err != nil {
+		return "", "", "", err
+	}
+	password, err = lookup(KindSecret, "password")
+	return registry, username, password, err
 }
 
 func secretEntry(secret ir.SecretRef) Entry {

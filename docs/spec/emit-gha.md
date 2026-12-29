@@ -242,6 +242,8 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 10. A schedule is emitted only when its cron is non-empty, its time zone is `Etc/UTC`, `always` was true (`onlyIfChanged` is false), and it has no filters. GitHub schedules run on the default branch and do not support Azure's change-only or branch-filtered schedule semantics. All other schedules are dropped with `TRL-CONV-0003`.
 11. `manual` maps to the empty `workflow_dispatch` event. Resource triggers have no exact equivalent in GitHub Actions and remain diagnostics; a repository resource trigger must never become the workflow repository's `push` event.
 
+12. Credentialed Docker@2 login, push, build and buildAndPush steps use the combined step condition `github.event_name != 'pull_request' && github.event_name != 'pull_request_target'`, preserving any translated source condition. The generated registry variable and credential secret names are entries in the collision-aware naming inventory with declared secrets.
+
 ### 5.3 Glob translation
 
 The IR glob dialect is gitignore-style ([ir.md](ir.md) section 4): `/` separator, `*` excludes `/`, `**` crosses it, `?` is one non-`/` character, `[abc]` and `[!abc]` are classes, leading `!` negates, `\` escapes. GitHub's dialect differs (GH-WS, "Filter pattern cheat sheet"): `*` and `**` as in the IR; `?` means zero or one of the preceding character and `+` one or more; `[]` ranges cover only `a-z`, `A-Z`, `0-9`; a leading `!` negates; `\` escapes. Translation of one positive or negative pattern, applied before the sign handling of 5.2:

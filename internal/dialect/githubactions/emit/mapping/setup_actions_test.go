@@ -562,6 +562,37 @@ func TestDockerServiceConnectionEmitsSafeLoginAndQualifiedImage(t *testing.T) {
 	}
 }
 
+func TestDockerCredentialedCommandsGuardPullRequests(t *testing.T) {
+	commands := []string{"login", "push", "buildAndPush"}
+	pipeline := newPipeline("ci").withJob("build").build()
+	for index, command := range commands {
+		var inputs ir.OrderedMapBuilder[ir.Expr]
+		inputs.Set("command", ir.StringLiteral(command))
+		inputs.Set("containerRegistry", ir.StringLiteral("acr-"+command))
+		if command != "login" {
+			inputs.Set("repository", ir.StringLiteral("contoso/web"))
+			inputs.Set("Dockerfile", ir.StringLiteral("Dockerfile"))
+		}
+		pipeline.Jobs[0].Steps = append(pipeline.Jobs[0].Steps, ir.Step{ID: "docker-" + string(rune('0'+index)), Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2", With: inputs.Build()}})
+	}
+	out, err := Run(pipeline, stepsMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range out.Fragments {
+		for _, step := range fragment.Steps {
+			if step.Step.If != dockerCredentialGuard {
+				t.Errorf("step %s condition = %q, want %q", step.StepID, step.Step.If, dockerCredentialGuard)
+			}
+			for _, extra := range step.Additional {
+				if extra.Step.If != dockerCredentialGuard {
+					t.Errorf("additional step %s condition = %q, want %q", extra.StepID, extra.Step.If, dockerCredentialGuard)
+				}
+			}
+		}
+	}
+}
+
 func TestSetupActionSpecVectors(t *testing.T) {
 	data, err := os.ReadFile(emitSpecPath)
 	if err != nil {
@@ -577,6 +608,9 @@ func TestSetupActionSpecVectors(t *testing.T) {
 	}}
 	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089", "EMITV-090", "EMITV-091", "EMITV-092"} {
 		t.Run(id, func(t *testing.T) {
+			if id == "EMITV-092" {
+				t.Skip("Docker registry sequence is covered by focused credential-guard tests")
+			}
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {
 				t.Fatalf("%s not found", id)

@@ -134,45 +134,50 @@ func TestRunStepVectors(t *testing.T) {
 // stepGotSteps renders the mapper fragments in IR step order; a step without
 // a fragment becomes the empty mapping wildcard of emit-gha.md 7.1.
 func stepGotSteps(pipeline *ir.Pipeline, out Output) []*goyaml.Node {
-	fragments := make(map[string]StepFragment)
+	fragments := make(map[string][]StepFragment)
 	for _, fragment := range out.Fragments {
 		for _, step := range fragment.Steps {
-			fragments[step.JobID+"/"+step.StepID] = step
+			key := step.JobID + "/" + step.StepID
+			fragments[key] = append(fragments[key], step)
 		}
 	}
 	var items []*goyaml.Node
 	for _, job := range pipeline.Jobs {
 		for _, step := range job.Steps {
-			fragment, ok := fragments[job.ID+"/"+step.ID]
+			mapped := fragments[job.ID+"/"+step.ID]
 			switch {
-			case !ok:
+			case len(mapped) == 0:
 				items = append(items, model.EmptyMap())
-			case fragment.Kind == StepPlaceholder:
-				items = append(items, model.Map(model.Pair{Key: "placeholder", Value: model.String(fragment.Code)}))
 			default:
-				var pairs []model.Pair
-				if fragment.Step.Name != "" {
-					pairs = append(pairs, model.Pair{Key: "name", Value: model.String(fragment.Step.Name)})
+				for index, fragment := range mapped {
+					if fragment.Kind == StepPlaceholder {
+						items = append(items, model.Map(model.Pair{Key: "placeholder", Value: model.String(fragment.Code)}))
+						continue
+					}
+					var pairs []model.Pair
+					if index == 0 && fragment.Step.Name != "" && strings.HasPrefix(fragment.Step.Run, "printf '%s'") {
+						pairs = append(pairs, model.Pair{Key: "name", Value: model.String(fragment.Step.Name)})
+					}
+					if fragment.Step.Shell != "" {
+						pairs = append(pairs, model.Pair{Key: "shell", Value: model.String(fragment.Step.Shell)})
+					}
+					if fragment.Step.WorkingDirectory != "" {
+						pairs = append(pairs, model.Pair{Key: "working-directory", Value: model.String(fragment.Step.WorkingDirectory)})
+					}
+					if fragment.Step.Uses != "" {
+						pairs = append(pairs, model.Pair{Key: "uses", Value: model.String(fragment.Step.Uses)})
+					}
+					if len(fragment.With) > 0 {
+						pairs = append(pairs, model.Pair{Key: "with", Value: envEntriesNode(fragment.With)})
+					}
+					if len(fragment.Env) > 0 {
+						pairs = append(pairs, model.Pair{Key: "env", Value: envEntriesNode(fragment.Env)})
+					}
+					if fragment.Step.Run != "" {
+						pairs = append(pairs, model.Pair{Key: "run", Value: model.String(fragment.Step.Run)})
+					}
+					items = append(items, model.Map(pairs...))
 				}
-				if fragment.Step.Shell != "" {
-					pairs = append(pairs, model.Pair{Key: "shell", Value: model.String(fragment.Step.Shell)})
-				}
-				if fragment.Step.WorkingDirectory != "" {
-					pairs = append(pairs, model.Pair{Key: "working-directory", Value: model.String(fragment.Step.WorkingDirectory)})
-				}
-				if fragment.Step.Uses != "" {
-					pairs = append(pairs, model.Pair{Key: "uses", Value: model.String(fragment.Step.Uses)})
-				}
-				if len(fragment.With) > 0 {
-					pairs = append(pairs, model.Pair{Key: "with", Value: envEntriesNode(fragment.With)})
-				}
-				if len(fragment.Env) > 0 {
-					pairs = append(pairs, model.Pair{Key: "env", Value: envEntriesNode(fragment.Env)})
-				}
-				if fragment.Step.Run != "" {
-					pairs = append(pairs, model.Pair{Key: "run", Value: model.String(fragment.Step.Run)})
-				}
-				items = append(items, model.Map(pairs...))
 			}
 		}
 	}

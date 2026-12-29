@@ -58,7 +58,7 @@ func (m stepsMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 			case step.Kind == ir.StepRun && step.Run != nil:
 				outcome, fragment, required = mapRunStep(inventory, job, step, id)
 			case step.Kind == ir.StepAction && step.Action != nil:
-				outcome, fragment = m.mapSetupAction(job, step, stepIndex, id)
+				outcome, fragment = m.mapSetupAction(job, step, stepIndex, id, namer)
 				if outcome.Disposition.ID == "" {
 					continue
 				}

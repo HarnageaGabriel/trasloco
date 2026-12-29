@@ -25,7 +25,7 @@ const (
 // inputs have directly equivalent setup-action fields. Every other task input
 // deliberately remains a placeholder: dropping it could change downloads or
 // the selected runtime.
-func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, stepIndex int, id string) (Outcome, *StepFragment) {
+func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, stepIndex int, id string, namer *naming.Namer) (Outcome, *StepFragment) {
 	if outcome, fragment, recognized := m.mapCacheAction(job, step, id); recognized {
 		return outcome, fragment
 	}
@@ -38,7 +38,7 @@ func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, stepIndex int, id 
 	if outcome, fragment, recognized := m.mapNuGetAction(job, step, id); recognized {
 		return outcome, fragment
 	}
-	if outcome, fragment, recognized := m.mapDockerAction(job, step, stepIndex, id); recognized {
+	if outcome, fragment, recognized := m.mapDockerAction(job, step, stepIndex, id, namer); recognized {
 		return outcome, fragment
 	}
 	action := step.Action
@@ -656,7 +656,7 @@ func isDockerCommand(command string) bool {
 
 // mapDockerAction maps the safe Docker@2 command subset. A literal service
 // connection is represented by GitHub vars/secrets; its host is never guessed.
-func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id string) (Outcome, *StepFragment, bool) {
+func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id string, namer *naming.Namer) (Outcome, *StepFragment, bool) {
 	action := step.Action
 	if !strings.EqualFold(action.Provider, "azure-pipelines") || !strings.EqualFold(action.Name, "Docker") || action.Version != "2" {
 		return Outcome{}, nil, false
@@ -789,13 +789,12 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 	}
 	registryVar, usernameSecret, passwordSecret := "", "", ""
 	if serviceConnection != "" {
-		decision, err := naming.NormalizeSecretName("docker-service-connection:"+serviceConnection, serviceConnection, 0)
-		if err != nil || decision.TargetName == "" {
+		var err error
+		registryVar, usernameSecret, passwordSecret, err = namer.ServiceConnectionNames(serviceConnection)
+		if err != nil || registryVar == "" {
 			finding(manualConversionCode, map[string]any{"input": "containerRegistry"})
 			return placeholder()
 		}
-		base := decision.TargetName
-		registryVar, usernameSecret, passwordSecret = base+"_REGISTRY", base+"_USERNAME", base+"_PASSWORD"
 	}
 	image := repository
 	if registryVar != "" {
@@ -846,6 +845,9 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 			{Node: id, Key: "DOCKER_USERNAME", Value: model.String("${{ secrets." + usernameSecret + " }}")},
 			{Node: id, Key: "DOCKER_PASSWORD", Value: model.String("${{ secrets." + passwordSecret + " }}")},
 		}, RequiredSecrets: []string{usernameSecret, passwordSecret}}
+		login.Step.If = dockerCredentialGuard
+		operation.Step.If = dockerCredentialGuard
+		fragment.Step.If = dockerCredentialGuard
 		fragment = &login
 		fragment.Additional = append(fragment.Additional, operation)
 		if command == "login" {
@@ -862,6 +864,9 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 	}
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityApproximated}, Diagnostics: findings}, fragment, true
 }
+
+//nolint:gosec // this is an event predicate, not a credential.
+const dockerCredentialGuard = "github.event_name != 'pull_request' && github.event_name != 'pull_request_target'"
 
 func dockerPriorLogin(job ir.Job, stepIndex int) bool {
 	if job.Container != nil {

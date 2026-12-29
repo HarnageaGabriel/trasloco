@@ -13,6 +13,8 @@
 
 When conversion cannot determine safe behavior, complete the manual task named in the report and rerun conversion to confirm the placeholder is gone.
 
+Credentialed Docker login and push steps generated from a service connection are guarded so they do not run for `pull_request` or `pull_request_target` events; preserve this guard when completing a manual conversion.
+
 ## Example
 
 Azure Pipelines input:
