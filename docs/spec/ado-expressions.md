@@ -187,7 +187,13 @@ Quotes are fragments (< 15 words) from the cited page.
     context names (`EQ`, `Variables`) and variable names are case-insensitive (reference-impl: `OrdinalIgnoreCase`
     dictionaries; agent variables `OrdinalIgnoreCase`). String comparison: "Ordinal ignore-case comparison" (expr#eq) --
     .NET OrdinalIgnoreCase folds to UPPER case, so `lt('_', 'a')` is **False** ('_' 0x5F > 'A' 0x41).
-21. **Type coercion direction.** "Converts right parameter to match type of left parameter" (expr#eq). Consequences:
+21. **Emitter condition handoff.** `Build.SourceBranch` is the fully qualified triggering ref (`refs/heads/...`,
+    `refs/pull/.../merge`, or `refs/tags/...`) (variables#Build.SourceBranch), so the emitter may compare it exactly
+    with GitHub's `github.ref` (https://docs.github.com/en/actions/reference/workflows-and-actions/contexts).
+    `startsWith` and `and`/`or`/`not` retain exact condition semantics in the
+    translated subset. `succeededOrFailed()` remains a placeholder: Azure recommends `not(canceled())` when skipped
+    dependencies matter (expr#succeededorfailed), so the GitHub status context is not an exact substitute.
+22. **Type coercion direction.** "Converts right parameter to match type of left parameter" (expr#eq). Consequences:
     `eq(true, 'false')` = True; `eq(0, variables.noSuch)` = True but `eq(variables.noSuch, 0)` = False;
     `gt(variables.n, 10)` with `n='5'` compares *strings* -> True. Conversion failure: `eq`/`in`/`containsValue` -> False,
     `ne`/`notIn` -> True, `gt`/`ge`/`lt`/`le` -> error. Arrays/objects compare equal only by reference.

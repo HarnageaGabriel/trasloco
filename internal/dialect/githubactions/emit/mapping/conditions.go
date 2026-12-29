@@ -244,10 +244,19 @@ func renderLiteral(literal *ir.Literal) (string, bool) {
 }
 
 // renderVariable renders a single-segment step-visible variable reference as
-// env.<PROJECTED> (emit-gha.md 5.10 rule 4). A job condition (nil lookup), a
-// predefined name, an undeclared or an unwritten variable is untranslatable.
+// env.<PROJECTED> (emit-gha.md 5.10 rule 4). A job condition (nil lookup), an
+// undeclared or an unwritten variable is untranslatable; Build.SourceBranch is
+// the explicit predefined exception below.
 func renderVariable(ref *ir.RefExpr, lookup map[string]string) (string, bool) {
-	if lookup == nil || ref == nil || ref.Context != ir.RefVariables || len(ref.Path) != 1 {
+	if ref == nil || ref.Context != ir.RefVariables || len(ref.Path) == 0 {
+		return "", false
+	}
+	// Azure's fully-qualified triggering ref is GitHub's github.ref. Accept
+	// both member and indexed spellings preserved by the Azure parser.
+	if strings.EqualFold(strings.Join(ref.Path, "."), "Build.SourceBranch") {
+		return "github.ref", true
+	}
+	if lookup == nil || len(ref.Path) != 1 {
 		return "", false
 	}
 	name := ref.Path[0]
