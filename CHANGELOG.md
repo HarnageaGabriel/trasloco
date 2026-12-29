@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added the internal v1 plan model with strict parsing, RFC 8785 JCS digests,
+  and deterministic source/target precondition comparison (#207).
+
 - Added the deterministic selector grammar package, including inclusion, exclusion,
   selection-file loading, stable-ID matching, and selector diagnostics (#208).
 - Added internal parsing and validation for directional `identities.yaml` mappings, including stable locators, purposes, endpoint aliases, and ambiguity checks.
