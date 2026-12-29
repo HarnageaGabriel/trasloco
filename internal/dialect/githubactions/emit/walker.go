@@ -211,7 +211,7 @@ func jobFeatureNames(job *ir.Job) []string {
 	}{
 		{"concurrency", job.Concurrency != nil},
 		{"container", job.Container != nil},
-		{"deployment", job.Deployment != nil},
+		{"deployment", job.Deployment != nil && !mapping.DeploymentSupported(*job)},
 		{"matrix", job.Matrix != nil},
 		{"outputs", len(job.Outputs) > 0},
 		{"permissions", job.Permissions.Len() > 0},

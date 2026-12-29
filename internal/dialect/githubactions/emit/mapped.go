@@ -15,7 +15,7 @@ import (
 // Fixed key order of the model structs (emit-gha.md 4.1); the writer records
 // output elements in this order. The owner maps below are only looked up.
 var (
-	jobKeyOrder  = []string{"name", "permissions", "needs", "if", "runs-on", "strategy", "timeout-minutes", "continue-on-error", "env"}
+	jobKeyOrder  = []string{"name", "permissions", "needs", "if", "runs-on", "environment", "strategy", "timeout-minutes", "continue-on-error", "env"}
 	stepKeyOrder = []string{"name", "if", "uses", "with", "shell", "working-directory", "env", "timeout-minutes", "continue-on-error", "run"}
 )
 
@@ -191,6 +191,9 @@ func mergeFragments(fragments []mapping.Fragment) (mergedFragments, error) {
 				return mergedFragments{}, err
 			}
 			if err := putScalar(put, f.Node, "runs-on", j.RunsOn != "", func() { dst.RunsOn = j.RunsOn }); err != nil {
+				return mergedFragments{}, err
+			}
+			if err := putScalar(put, f.Node, "environment", j.Environment != "", func() { dst.Environment = j.Environment }); err != nil {
 				return mergedFragments{}, err
 			}
 			if err := putScalar(put, f.Node, "timeout-minutes", j.TimeoutMinutes != 0, func() { dst.TimeoutMinutes = j.TimeoutMinutes }); err != nil {
@@ -390,6 +393,9 @@ func (w *fileWriter) writeMappedJob(nodeID, jobKey string, job ir.Job, base mode
 	owner["permissions"] = nodeID
 	if _, ok := owner["runs-on"]; !ok {
 		owner["runs-on"] = nodeID
+	}
+	if out.Environment != "" {
+		owner["environment"] = nodeID
 	}
 	if len(merged.env.keys) > 0 {
 		owner["env"] = nodeID

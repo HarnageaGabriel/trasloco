@@ -149,7 +149,7 @@ type WorkflowFragment struct {
 }
 
 // JobFragment sets the keys of one IR job. Only the scalar fields If,
-// RunsOn, TimeoutMinutes and ContinueOnError of Job are read; the emitter
+// RunsOn, Environment, TimeoutMinutes and ContinueOnError of Job are read; the emitter
 // owns name, needs and steps, and the map fields come from Permissions and
 // Env. Unset permissions stay deny-all (INV-02); read-all and write-all
 // entries are rejected.

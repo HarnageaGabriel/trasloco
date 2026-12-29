@@ -23,7 +23,7 @@ M2-A is a deliberately thin end-to-end subset. Anything outside it MUST become a
 
 ### 1.2 Out of scope (explicit disposition required)
 
-Scheduled, manual, upstream, webhook and other triggers; `pull_request_target`/`workflow_run` (never emitted, INV-09); unsupported task (`action`) steps; artifact/cache/raw/protocol-operation step kinds; `run` steps carrying `operations`; checkout of another repository, checkout `path`, sparse checkout; matrix and parallel strategies; job containers and services; deployment jobs and environments; job outputs and `OutputRef`; reusable-workflow calls (`Job.uses`); `concurrency`; job-level `permissions` (except behind approval, section 5.12); variable groups; macro expansion; pipeline inputs; relational comparisons and `format`/`join`; opaque conditions. Section 5 states the disposition of each.
+Scheduled, manual, upstream, webhook and other triggers; `pull_request_target`/`workflow_run` (never emitted, INV-09); unsupported task (`action`) steps; artifact/cache/raw/protocol-operation step kinds; `run` steps carrying `operations`; checkout of another repository, checkout `path`, sparse checkout; matrix and parallel strategies; job containers and services; non-simple deployment jobs and environments; job outputs and `OutputRef`; reusable-workflow calls (`Job.uses`); `concurrency`; job-level `permissions` (except behind approval, section 5.12); variable groups; macro expansion; pipeline inputs; relational comparisons and `format`/`join`; opaque conditions. Section 5 states the disposition of each.
 
 ### 1.3 Relationship to other specifications
 
@@ -205,7 +205,7 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Job.allowFailure` | `continue-on-error: true` | approximated | GH-WS, AZ-JOBS | GitHub reports dependent `needs.<id>.result` as `success`, versus Azure `succeededWithIssues`; record one `TRL-CONV-0001` per job. VERIFY-09. |
 | `Job.variables`, `Stage.variables`, `Pipeline.variables` | `env` (job, job, workflow) | exact | AZ-JOBS | Section 5.9. |
 | `Job.permissions` | none unless approved | approximated | GH-WS | Section 5.12. |
-| `Job.container`, `services`, `deployment`, `outputs`, `uses`, `concurrency` | job placeholder | needs-manual | n/a | `TRL-CONV-0003`; omitting them would change where, how often or how protected the job runs. |
+| `Job.container`, `services`, non-simple `deployment`, `outputs`, `uses`, `concurrency` | job placeholder | needs-manual | n/a | `TRL-CONV-0003`; omitting them would change where, how often or how protected the job runs. A deployment with a literal environment, `strategy: runOnce`, `hook: deploy`, and only plain run steps is emitted with job-level `environment:`. |
 | `Job.matrix` with explicit literal legs, optional literal `maxParallel`, or normalized `parallel` | `strategy.matrix.include`, `max-parallel`, `fail-fast: false`; matrix values are projected into job `env` | exact | AZ-JOBS, GH-WS | Runtime/opaque matrices, inconsistent legs, unsafe keys/values, and unsupported step macro references remain a job placeholder with `TRL-CONV-0003`. Azure continues other legs, so GitHub fail-fast is disabled. |
 | `Step` `run` | `run:` + `shell:` | exact | AZ-SCR, AZ-BASH, GH-WS | Section 5.7. |
 | `Step` `checkout` (self) | `uses: actions/checkout@<sha> # <version>` + `with:` | exact | AZ-CHK, GH-CHK | Section 5.8. |
@@ -265,6 +265,7 @@ VERIFY-01: Azure wildcard breadth across `/` remains unconfirmed (AZ-GH). The re
 3. **Stage conditions.** A stage `if` other than the default `success()` makes **every job of that stage** a placeholder (`TRL-CONV-0003`, one diagnostic on the stage). Stage `variables` are merged into each job's `env` (5.9). Stage display names are not emitted.
 4. `needs` is always a block sequence, even for one entry. A job without edges has no `needs` key.
 5. A job whose only problem is `if` or `runner` becomes a job placeholder as defined in 2.5.
+6. A deployment job is emitted as an ordinary GitHub job with `environment: <name>` only when its environment is literal, its strategy is `runOnce`, its hook is `deploy`, and every step is a plain run step without operations or macro references. Azure deployment jobs do not check out the repository by default and the deploy hook downloads artifacts automatically; the reader/emitter must preserve those behaviors or leave the job as a placeholder. Other strategies, lifecycle hooks, resource targets, output variables, and dynamic environments remain a job placeholder with `TRL-CONV-0003`. Approvals and checks do not transfer and are diagnostic only.
 
 ### 5.5 Runners
 
@@ -939,7 +940,8 @@ concurrency: !absent
 | EMITV-032 | job `displayName`, `timeoutInMinutes`, `continueOnError` | `name`, `timeout-minutes`, `continue-on-error` | `TRL-CONV-0001` | AZ-JOBS, GH-WS |
 | EMITV-033 | explicit matrix strategy | `strategy.matrix.include`, `max-parallel`, `fail-fast: false`, matrix values in job `env` | none | AZ-JOBS, GH-WS |
 | EMITV-034 | container job | job placeholder | `TRL-CONV-0003` | AZ-JOBS |
-| EMITV-035 | deployment job with environment | job placeholder, no `environment` | `TRL-CONV-0003` | AZ-JOBS |
+| EMITV-035 | unsupported deployment job with environment | job placeholder, no `environment` | `TRL-CONV-0003` | AZ-JOBS |
+| EMITV-036 | `runOnce` deploy with literal environment and plain run steps | ordinary job with `environment: production` | none | AZ-JOBS, GH-WS |
 
 #### EMITV-020
 

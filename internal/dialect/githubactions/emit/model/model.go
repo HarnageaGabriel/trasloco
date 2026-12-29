@@ -34,7 +34,7 @@ type Workflow struct {
 }
 
 // Job is one job. The key order of its yaml tags is emit-gha.md 4.1 job
-// order: name, permissions, needs, if, runs-on, timeout-minutes,
+// order: name, permissions, needs, if, runs-on, environment, timeout-minutes,
 // continue-on-error, env, steps.
 type Job struct {
 	Name            string       `yaml:"name,omitempty"`
@@ -42,6 +42,7 @@ type Job struct {
 	Needs           []string     `yaml:"needs,omitempty"`
 	If              string       `yaml:"if,omitempty"`
 	RunsOn          string       `yaml:"runs-on,omitempty"`
+	Environment     string       `yaml:"environment,omitempty"`
 	Strategy        *Strategy    `yaml:"strategy,omitempty"`
 	TimeoutMinutes  int          `yaml:"timeout-minutes,omitempty"`
 	ContinueOnError bool         `yaml:"continue-on-error,omitempty"`

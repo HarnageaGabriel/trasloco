@@ -122,6 +122,23 @@ func TestEmitRendersMapperFragments(t *testing.T) {
 	}
 }
 
+func TestEmitRendersDeploymentEnvironment(t *testing.T) {
+	jobNode := mapping.QualifyID("job", "Job A")
+	fragment := mapping.Fragment{Jobs: []mapping.JobFragment{{
+		Node: jobNode, JobID: "Job A", Job: model.Job{RunsOn: "ubuntu-24.04", Environment: "production"},
+	}}}
+	dispatch := func(*ir.Pipeline) (mapping.Output, error) {
+		return mapping.Output{Outcomes: []mapping.Outcome{claim(jobNode, "emitted")}, Fragments: []mapping.Fragment{fragment}}, nil
+	}
+	got := emitMapped(samplePipeline(), stubNaming{}, Options{}, nil, dispatch)
+	if len(got.Files) != 1 {
+		t.Fatalf("files = %d, want 1", len(got.Files))
+	}
+	if !strings.Contains(string(got.Files[0].Data), "runs-on: ubuntu-24.04\n    environment: production\n") {
+		t.Fatalf("deployment environment was not rendered:\n%s", got.Files[0].Data)
+	}
+}
+
 // elementOwners indexes the output elements by node ID and pointer.
 func elementOwners(t *testing.T, got Result) map[string]bool {
 	t.Helper()

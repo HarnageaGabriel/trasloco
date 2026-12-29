@@ -14,6 +14,27 @@ Check spelling/case and that the credential can see the resource. Use `--strict-
 
 ## Example
 
+Selector input:
+
+```text
+github://Acme/Missing
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0003", "severity": "warning", "params": {}}
+{
+  "code": "TRL-SEL-0003",
+  "severity": "warning",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "selector \"github://Acme/Missing\" matched nothing",
+  "source": null,
+  "resource": null,
+  "remediation": "Check spelling/case and that the credential can see the resource. Use `--strict-selectors` to make this an error.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0003.md"
+}
+
 ```
