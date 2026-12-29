@@ -37,8 +37,8 @@ func TestScanContinuesAfterFileError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 || files[0].Err != nil || string(files[0].Data) != "good" || files[1].Err == nil {
-		t.Fatalf("Scan() = %#v, want good.yml followed by an errored broken.yml", files)
+	if len(files) != 2 || files[0].Err == nil || files[1].Err != nil || string(files[1].Data) != "good" {
+		t.Fatalf("Scan() = %#v, want an errored broken.yml followed by good.yml", files)
 	}
 }
 
