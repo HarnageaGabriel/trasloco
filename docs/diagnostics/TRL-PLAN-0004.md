@@ -14,6 +14,18 @@ Re-generate the plan with this version.
 
 ## Example
 
+Plan input:
+
 ```json
-{"code": "TRL-PLAN-0004", "severity": "error", "params": {}}
+{"schemaVersion":2,"toolVersion":"1.4.2","catalogVersion":"2026.10.0","namePolicyVersion":"trasloco-name-v1","configurationDigest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","sourceSnapshot":{"algorithm":"sha256","digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","objects":[{"resourceRef":"s","stableId":"1","revision":"r","contentDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"targetPreconditions":[{"resourceRef":"t","existence":"present"}]}
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
+```json
+TRL-PLAN-0004: unsupported schemaVersion 2; re-create the plan with this version of trasloco
+
 ```

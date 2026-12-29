@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
@@ -15,6 +16,8 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/vars"
+	"github.com/HarnageaGabriel/trasloco/internal/identities"
+	"github.com/HarnageaGabriel/trasloco/internal/plan"
 	"github.com/HarnageaGabriel/trasloco/internal/selector"
 )
 
@@ -113,6 +116,19 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 				}
 				return
 			}
+			if entry.Area == "IDENT" || entry.Area == "CAT" || entry.Area == "PLAN" {
+				output := otherDiagnosticExample(t, entry.Code, entry.Example.ADO)
+				if *updateDiagExamples {
+					block, err := json.Marshal(map[string]string{"ado": entry.Example.ADO, "github": "", "output": output})
+					if err != nil {
+						t.Fatal(err)
+					}
+					updates[entry.Code] = string(block)
+				} else if entry.Example.Output != output {
+					t.Errorf("example.output differs from %s producer", entry.Area)
+				}
+				return
+			}
 			result, err := Convert(context.Background(), "azure-pipelines.yml", []byte(entry.Example.ADO), options)
 			if err != nil {
 				t.Fatal(err)
@@ -164,6 +180,53 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 		if err := rewriteRegistryExamples(updates); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func otherDiagnosticExample(t *testing.T, code, input string) string {
+	t.Helper()
+	switch code {
+	case "TRL-IDENT-0003":
+		findings := identities.Validate("identities.yaml", []byte(input))
+		if len(findings) != 1 || findings[0].Code != code {
+			t.Fatalf("identity parser did not produce %s: %#v", code, findings)
+		}
+		return marshalDiagnostic(t, findings[0])
+	case "TRL-CAT-0004", "TRL-CAT-0005":
+		lock := "schemaVersion: 1\nkind: actions-lock\nactions: []\n"
+		modernization := input
+		if code == "TRL-CAT-0004" {
+			lock = input
+			modernization = "schemaVersion: 1\nkind: task-modernization\nsource: {spec: docs/spec/modernize-ado.md, retirementUrl: https://example.com, retirementDate: 2026-01-01, removalDate: 2027-01-01}\ntasks: []\n"
+		}
+		fsys := fstest.MapFS{
+			"azure-pipelines/tasks.generated.yaml":  {Data: []byte("schemaVersion: 1\nkind: tasks-generated\nsource: {repo: https://example.com, commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, license: MIT}\ntasks: []\n")},
+			"azure-pipelines/tasks.retirement.yaml": {Data: []byte("schemaVersion: 1\nkind: task-retirement\nsource: {url: https://example.com}\nretirementDate: 2026-01-01\nremovalDate: 2027-01-01\ntasks: []\n")},
+			"azure-pipelines/modernize.yaml":        {Data: []byte(modernization)},
+			"azure-pipelines/mappings/build.yaml":   {Data: []byte("schemaVersion: 1\nkind: task-mapping\ntask: Build@1\nsource: https://example.com\nfidelity: exact\ntarget: {kind: uses, uses: actions/example@v1}\ninputs: []\ntests: []\n")},
+			"github-actions/actions.lock.yaml":      {Data: []byte(lock)},
+		}
+		collector := diag.NewCollector()
+		_, err := catalog.Load(context.Background(), fsys, collector)
+		for _, finding := range collector.List() {
+			if finding.Code == code {
+				return marshalDiagnostic(t, finding)
+			}
+		}
+		var diagnosticError *diag.Error
+		if !errors.As(err, &diagnosticError) || diagnosticError.Finding.Code != code {
+			t.Fatalf("catalog loader did not produce %s: %v", code, err)
+		}
+		return marshalDiagnostic(t, diagnosticError.Finding)
+	case "TRL-PLAN-0004", "TRL-PLAN-0006":
+		_, err := plan.Parse([]byte(input), "top-secret")
+		if err == nil || !strings.HasPrefix(err.Error(), code+":") {
+			t.Fatalf("plan parser did not produce %s: %v", code, err)
+		}
+		return err.Error() + "\n"
+	default:
+		t.Fatalf("no producer example for %s", code)
+		return ""
 	}
 }
 
@@ -256,12 +319,12 @@ func rewriteRegistryExamples(updates map[string]string) error {
 		for i, line := range lines {
 			if strings.Contains(line, `"code":`) && strings.Contains(line, `"`+code+`"`) {
 				if exampleIndex := strings.Index(line, `"example":`); exampleIndex >= 0 {
-					lines[i] = line[:exampleIndex] + `"example":  ` + example + "\n"
+					lines[i] = line[:exampleIndex] + `"example":  ` + example + ",\n"
 					break
 				}
 				for j := i + 1; j < len(lines) && !strings.Contains(lines[j], `"code":`); j++ {
 					if strings.Contains(lines[j], `"example":`) {
-						lines[j] = `                      "example":  ` + example + "\n"
+						lines[j] = `                      "example":  ` + example + ",\n"
 						break
 					}
 				}

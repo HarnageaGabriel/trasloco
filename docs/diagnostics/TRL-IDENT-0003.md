@@ -14,6 +14,32 @@ Fix per `identities.md`.
 
 ## Example
 
+Identities input:
+
+```yaml
+schemaVersion: [
+
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-IDENT-0003", "severity": "error", "params": {}}
+{
+  "code": "TRL-IDENT-0003",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "identities.yaml invalid",
+  "source": {
+    "file": "identities.yaml",
+    "line": 1,
+    "col": 1
+  },
+  "resource": null,
+  "remediation": "Fix per `identities.md`.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-IDENT-0003.md"
+}
+
 ```

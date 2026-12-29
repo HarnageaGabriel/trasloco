@@ -117,6 +117,7 @@ type Entry struct {
 	Remediation string         `json:"remediation" yaml:"remediation"`
 	Since       string         `json:"since" yaml:"since"`
 	Status      string         `json:"status" yaml:"status"`
+	InputKind   string         `json:"inputKind,omitempty" yaml:"inputKind,omitempty"`
 	ReplacedBy  *string        `json:"replacedBy,omitempty" yaml:"replacedBy,omitempty"`
 	Params      []string       `json:"params,omitempty" yaml:"params,omitempty"`
 	OmitExample bool           `json:"omitExample,omitempty" yaml:"omitExample,omitempty"`
