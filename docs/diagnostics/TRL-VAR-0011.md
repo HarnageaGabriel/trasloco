@@ -14,6 +14,33 @@ Authorize the pipeline to use the variable group.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+- group: secure
+steps:
+- script: echo hi
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0011", "severity": "error", "params": {"group": "<group>"}}
+{
+  "code": "TRL-VAR-0011",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "Variable group is not authorized",
+  "source": null,
+  "resource": null,
+  "remediation": "Authorize the pipeline to use the variable group.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0011.md",
+  "params": {
+    "group": "secure"
+  }
+}
+
 ```

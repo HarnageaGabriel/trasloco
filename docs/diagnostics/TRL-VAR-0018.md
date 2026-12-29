@@ -15,6 +15,41 @@ Microsoft restricts variable names to letters, numbers, periods and underscores,
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+  good-name: value
+steps:
+- bash: echo $(good-name)
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0018", "severity": "warning", "params": {"name": "<name>"}}
+{
+  "code": "TRL-VAR-0018",
+  "severity": "warning",
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Variable name contains a hyphen",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 3,
+    "endLine": 2,
+    "endCol": 12,
+    "offset": 13,
+    "endOffset": 22
+  },
+  "resource": null,
+  "remediation": "Microsoft restricts variable names to letters, numbers, periods and underscores, but its own variable-group example uses hyphenated names; the name is accepted, so verify it on a live run or rename it.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0018.md",
+  "params": {
+    "name": "good-name"
+  }
+}
+
 ```
