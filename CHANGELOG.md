@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Added test-verified diagnostic examples for selector syntax, matching, and endpoint errors.
+- GitHub Actions emission now converts the safe explicit Azure job strategy
+  subset (`matrix`, `maxParallel`, and normalized `parallel`) with fail-fast
+  disabled and matrix values projected into step-visible environment variables.
 - GitHub Actions emission now maps exact UTC `always: true` schedules and manual dispatch triggers, while retaining diagnostics for filtered/change-only schedules and unsupported resource triggers.
 - GitHub Actions emission now fails closed for explicit Azure stage conditions
   by placeholdering every job in the affected stage; job and step conditions

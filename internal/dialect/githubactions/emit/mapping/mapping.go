@@ -158,8 +158,9 @@ type JobFragment struct {
 	// attributed to.
 	Node string
 	// JobID is the IR job ID.
-	JobID string
-	Job   model.Job
+	JobID    string
+	Job      model.Job
+	Strategy *model.Strategy
 	// Permissions and Env hold the job-level mapping entries.
 	Permissions []Entry
 	Env         []Entry

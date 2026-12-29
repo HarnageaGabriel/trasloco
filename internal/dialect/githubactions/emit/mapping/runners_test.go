@@ -170,6 +170,27 @@ func TestRunnersSkipsClaimedJobs(t *testing.T) {
 	}
 }
 
+func TestRunnersMatrixActionMacroDowngradesJob(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("build", "s1").build()
+	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-22.04"}
+	var values ir.OrderedMapBuilder[ir.Literal]
+	values.Set("python_version", ir.Literal{Type: ir.LiteralString, String: "3.12"})
+	pipeline.Jobs[0].Matrix = &ir.Matrix{Legs: []ir.MatrixLeg{{Values: values.Build()}}}
+	var inputs ir.OrderedMapBuilder[ir.Expr]
+	inputs.Set("versionSpec", ir.Expr{Kind: ir.ExprMacro, Macro: &ir.MacroExpr{Name: "python_version"}})
+	pipeline.Jobs[0].Steps[0] = ir.Step{
+		ID: "setup", Name: "setup", Kind: ir.StepAction,
+		Action: &ir.ActionStep{With: inputs.Build()},
+	}
+	out, err := Run(pipeline, runnersMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Outcomes[0].Disposition.Kind != "placeholder" {
+		t.Fatalf("job disposition = %+v, want placeholder", out.Outcomes[0].Disposition)
+	}
+}
+
 func TestRunnersKeepJobOrder(t *testing.T) {
 	pipeline := newPipeline("ci").withJob("first").withJob("second").build()
 	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-22.04"}
@@ -206,5 +227,24 @@ func TestDispatchDefaultsToUnknownVisibility(t *testing.T) {
 	}
 	if diff := cmp.Diff(want, out.Outcomes[0].Disposition); diff != "" {
 		t.Errorf("disposition mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestRunnersMatrixMacroInWorkingDirectoryDowngradesJob(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("build", "s1").build()
+	pipeline.Jobs[0].Runner = ir.RunnerReq{Image: "ubuntu-22.04"}
+	var values ir.OrderedMapBuilder[ir.Literal]
+	values.Set("mode", ir.Literal{Type: ir.LiteralString, String: "src"})
+	pipeline.Jobs[0].Matrix = &ir.Matrix{Legs: []ir.MatrixLeg{{Values: values.Build()}}}
+	pipeline.Jobs[0].Steps[0] = ir.Step{
+		ID: "build", Kind: ir.StepRun,
+		Run: &ir.RunStep{Script: "make", WorkingDirectory: "$(Mode)"},
+	}
+	out, err := Run(pipeline, runnersMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Outcomes[0].Disposition.Kind != "placeholder" {
+		t.Fatalf("job disposition = %+v, want placeholder", out.Outcomes[0].Disposition)
 	}
 }
