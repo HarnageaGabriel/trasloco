@@ -152,6 +152,7 @@ func containsSecret(value any, redactor *redact.Redactor, secrets []string) bool
 			}
 		}
 	case map[string]any:
+		//trasloco:unordered-ok only a boolean result depends on it
 		for key, item := range v {
 			if containsSecret(key, redactor, secrets) || containsSecret(item, redactor, secrets) {
 				return true
@@ -207,24 +208,28 @@ func ComparePreconditions(planned, actual Plan) []Drift {
 		out = append(out, Drift{"TRL-PLAN-0001", "", "source snapshot"})
 	}
 	pm, am := sourceMap(planned.SourceSnapshot.Objects), sourceMap(actual.SourceSnapshot.Objects)
+	//trasloco:unordered-ok the drift list is sorted before return
 	for k, p := range pm {
 		a, ok := am[k]
 		if !ok || p != a {
 			out = append(out, Drift{"TRL-PLAN-0001", k, "source"})
 		}
 	}
+	//trasloco:unordered-ok the drift list is sorted before return
 	for k := range am {
 		if _, ok := pm[k]; !ok {
 			out = append(out, Drift{"TRL-PLAN-0001", k, "source"})
 		}
 	}
 	pt, at := targetMap(planned.TargetPreconditions), targetMap(actual.TargetPreconditions)
+	//trasloco:unordered-ok the drift list is sorted before return
 	for k, p := range pt {
 		a, ok := at[k]
 		if !ok || p != a {
 			out = append(out, Drift{"TRL-PLAN-0002", k, "target"})
 		}
 	}
+	//trasloco:unordered-ok the drift list is sorted before return
 	for k := range at {
 		if _, ok := pt[k]; !ok {
 			out = append(out, Drift{"TRL-PLAN-0002", k, "target"})

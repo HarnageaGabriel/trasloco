@@ -23,6 +23,7 @@ func TestCompareReportsSnapshotDigestDrift(t *testing.T) {
 
 func TestParseRejectsDuplicatesAndUnknownSchema(t *testing.T) {
 	object := validPlan[strings.Index(validPlan, `{"resourceRef":"s"`):strings.Index(validPlan, `]},"targetPreconditions"`)]
+	//trasloco:unordered-ok each case is independent
 	for name, tc := range map[string]struct{ input, want string }{
 		"duplicate source": {strings.Replace(validPlan, object, object+","+object, 1), "duplicate"},
 		"schema version":   {strings.Replace(validPlan, `"schemaVersion":1`, `"schemaVersion":2`, 1), "TRL-PLAN-0004"},
