@@ -4,17 +4,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"os"
 	"reflect"
 	"strings"
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env/v2"
-	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/posflag"
 	"github.com/knadh/koanf/v2"
 	"github.com/spf13/pflag"
+
+	"github.com/HarnageaGabriel/trasloco/internal/yamlx"
 )
 
 const (
@@ -52,6 +55,15 @@ type Options struct {
 	Flags *pflag.FlagSet
 	// FlagKeys maps a flag name to the dotted configuration key it overrides.
 	FlagKeys map[string]string
+}
+
+// ValidateFile validates one configuration file without applying environment
+// variables or command-line overrides.
+func ValidateFile(path string) (*Config, error) {
+	return Load(Options{
+		Path:    path,
+		Environ: func() []string { return nil },
+	})
 }
 
 // Load merges defaults, the configuration file, the environment and flags (in
@@ -114,13 +126,20 @@ func loadFile(k *koanf.Koanf, path string) error {
 	if !explicit {
 		path = DefaultFile
 	}
-	p := file.Provider(path)
-	data, err := p.ReadBytes()
+	f, err := os.Open(path) //nolint:gosec // the config path is given by the user on purpose.
 	if err != nil {
 		if !explicit && errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return fmt.Errorf("read config %s: %w", path, err)
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, yamlx.DefaultSizeLimit+1))
+	if err != nil {
+		return fmt.Errorf("read config %s: %w", path, err)
+	}
+	if int64(len(data)) > yamlx.DefaultSizeLimit {
+		return fmt.Errorf("read config %s: exceeds %d-byte size limit", path, yamlx.DefaultSizeLimit)
 	}
 	doc, err := yaml.Parser().Unmarshal(data)
 	if err != nil {

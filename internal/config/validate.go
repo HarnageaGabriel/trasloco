@@ -199,7 +199,7 @@ func semantic(cfg *Config) []FieldError {
 		c := &cfg.Credentials[i]
 		path := fmt.Sprintf("credentials.%d", i)
 		if prev, dup := names[c.Name]; dup && c.Name != "" {
-			add(path+".name", "duplicate credential name %q (also credentials.%d)", c.Name, prev)
+			add(path+".name", "duplicate credential (also credentials.%d)", prev)
 		}
 		names[c.Name] = i
 		if c.Auth.Method == "" {
@@ -229,7 +229,7 @@ func checkURL(raw, path string, add adder) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		add(path, "must be an absolute http(s) URL, got %q", raw)
+		add(path, "must be an absolute http(s) URL")
 	}
 }
 

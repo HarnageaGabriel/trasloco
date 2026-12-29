@@ -46,6 +46,22 @@ func TestValidateSemantic(t *testing.T) {
 	}
 }
 
+func TestDuplicateCredentialDiagnosticDoesNotLeakName(t *testing.T) {
+	const credentialName = "credential-name-must-not-leak"
+	cfg := Defaults()
+	cfg.Credentials = []Credential{
+		{Name: credentialName, Auth: Auth{Method: "oidc"}},
+		{Name: credentialName, Auth: Auth{Method: "oidc"}},
+	}
+	err := Validate(&cfg)
+	if err == nil || !strings.Contains(err.Error(), "credentials.1.name") {
+		t.Fatalf("Validate() error = %v, want duplicate field path", err)
+	}
+	if strings.Contains(err.Error(), credentialName) {
+		t.Fatalf("Validate() leaked credential name: %v", err)
+	}
+}
+
 func TestPooledCredentialRequiresIdentityFields(t *testing.T) {
 	doc := map[string]any{
 		"version": 1,
