@@ -1,6 +1,8 @@
 package mapping
 
 import (
+	"encoding/json"
+	"strconv"
 	"strings"
 
 	goyaml "go.yaml.in/yaml/v3"
@@ -40,6 +42,12 @@ func (triggerMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 			entries = append(entries, *entry)
 		}
 	}
+	entries = coalesceEvents(entries, "schedule", func(values []*goyaml.Node) *goyaml.Node {
+		return model.Seq(values...)
+	})
+	entries = coalesceEvents(entries, "workflow_dispatch", func(_ []*goyaml.Node) *goyaml.Node {
+		return model.Null()
+	})
 	if len(entries) > 0 {
 		result.Fragment.Workflow = []WorkflowFragment{{On: entries}}
 	}
@@ -51,14 +59,180 @@ func (triggerMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Resul
 // push/pr event remains the emitter renders the workflow_dispatch fallback
 // itself (5.2 rule 2), so the mapper contributes no entry for it.
 func triggerOutcome(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	if trigger.Kind == ir.TriggerPush && strings.HasPrefix(trigger.ID, "repository-") {
+		return droppedTrigger(trigger, id, codeTriggerWithoutTarget, diag.FidelityUnsupported), nil
+	}
 	switch trigger.Kind {
 	case ir.TriggerPush, ir.TriggerPR:
 		return emittedTrigger(pipeline, trigger, id)
-	case ir.TriggerSchedule, ir.TriggerManual:
-		return droppedTrigger(trigger, id, codeManualConversion, diag.FidelityNeedsManual), nil
+	case ir.TriggerSchedule:
+		return emittedSchedule(trigger, id)
+	case ir.TriggerManual:
+		return emittedManual(pipeline, trigger, id)
 	default:
 		return droppedTrigger(trigger, id, codeTriggerWithoutTarget, diag.FidelityUnsupported), nil
 	}
+}
+
+func emittedSchedule(trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	cron, valid := "", false
+	if trigger.Schedule != nil {
+		cron, valid = normalizedGitHubCron(trigger.Schedule.Cron)
+	}
+	if trigger.Schedule == nil || trigger.Schedule.Cron == "" ||
+		trigger.Schedule.Timezone != "Etc/UTC" || trigger.Schedule.OnlyIfChanged ||
+		scheduleBatch(trigger) || !valid ||
+		len(trigger.Filters.Branches) != 0 || len(trigger.Filters.Tags) != 0 || len(trigger.Filters.Paths) != 0 {
+		return droppedTrigger(trigger, id, codeManualConversion, diag.FidelityNeedsManual), nil
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityExact}}, &Entry{
+		Node: id, Key: "schedule", Value: model.Map(model.Pair{Key: "cron", Value: model.String(cron)}),
+	}
+}
+
+func scheduleBatch(trigger *ir.Trigger) bool {
+	raw, ok := trigger.Extensions["x-azure-pipelines"]
+	if !ok {
+		return false
+	}
+	var bag struct {
+		Values map[string]any `json:"values"`
+	}
+	if json.Unmarshal(raw, &bag) != nil {
+		return false
+	}
+	value, ok := bag.Values["batch"].(bool)
+	return ok && value
+}
+
+var cronNames = [...]map[string]int{
+	{},
+	{},
+	{},
+	{"JAN": 1, "JANUARY": 1, "FEB": 2, "FEBRUARY": 2, "MAR": 3, "MARCH": 3, "APR": 4, "APRIL": 4, "MAY": 5, "JUN": 6, "JUNE": 6, "JUL": 7, "JULY": 7, "AUG": 8, "AUGUST": 8, "SEP": 9, "SEPTEMBER": 9, "OCT": 10, "OCTOBER": 10, "NOV": 11, "NOVEMBER": 11, "DEC": 12, "DECEMBER": 12},
+	{"SUN": 0, "SUNDAY": 0, "MON": 1, "MONDAY": 1, "TUE": 2, "TUESDAY": 2, "WED": 3, "WEDNESDAY": 3, "THU": 4, "THURSDAY": 4, "FRI": 5, "FRIDAY": 5, "SAT": 6, "SATURDAY": 6},
+}
+
+func normalizedGitHubCron(expression string) (string, bool) {
+	fields := strings.Fields(expression)
+	if len(fields) != 5 {
+		return "", false
+	}
+	ranges := [][2]int{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 6}}
+	for i, field := range fields {
+		normalized, ok := normalizeCronField(field, ranges[i][0], ranges[i][1], cronNames[i])
+		if !ok {
+			return "", false
+		}
+		fields[i] = normalized
+	}
+	return strings.Join(fields, " "), true
+}
+
+func normalizeCronField(field string, low, high int, names map[string]int) (string, bool) {
+	var normalized []string
+	for _, item := range strings.Split(field, ",") {
+		if item == "" {
+			return "", false
+		}
+		base, stepText, hasStep := strings.Cut(item, "/")
+		if hasStep {
+			step, err := strconv.Atoi(stepText)
+			if err != nil || step < 1 || (base != "*" && !strings.Contains(base, "-")) {
+				return "", false
+			}
+		}
+		parts := strings.Split(base, "-")
+		if len(parts) > 2 || parts[0] == "" || (len(parts) == 2 && parts[1] == "") {
+			return "", false
+		}
+		if parts[0] == "*" {
+			if len(parts) != 1 {
+				return "", false
+			}
+			normalized = append(normalized, item)
+			continue
+		}
+		first, ok := cronValue(parts[0], low, high, names)
+		if !ok {
+			return "", false
+		}
+		normalizedParts := make([]string, 1, 2)
+		normalizedParts[0] = strconv.Itoa(first)
+		if len(parts) == 1 {
+			if hasStep {
+				normalizedParts[0] += "/" + stepText
+			}
+			normalized = append(normalized, normalizedParts[0])
+			continue
+		}
+		last, ok := cronValue(parts[1], low, high, names)
+		if !ok || first > last {
+			return "", false
+		}
+		normalizedParts = append(normalizedParts, strconv.Itoa(last))
+		normalizedItem := strings.Join(normalizedParts, "-")
+		if hasStep {
+			normalizedItem += "/" + stepText
+		}
+		normalized = append(normalized, normalizedItem)
+	}
+	return strings.Join(normalized, ","), true
+}
+
+func cronValue(value string, low, high int, names map[string]int) (int, bool) {
+	if value == "*" {
+		return 0, true
+	}
+	if named, ok := names[strings.ToUpper(value)]; ok {
+		return named, named >= low && named <= high
+	}
+	number, err := strconv.Atoi(value)
+	return number, err == nil && number >= low && number <= high
+}
+
+func emittedManual(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {
+	builder := eventBuilder{trigger: trigger, id: id}
+	fidelity := trigger.Fidelity
+	if !validFidelity(fidelity) {
+		fidelity = diag.FidelityExact
+	}
+	if trigger.Binding.Synthetic {
+		if !synthesisRecorded(pipeline, trigger.Kind) {
+			builder.finding(codeSyntheticDefault)
+		}
+	} else if !trigger.Binding.InYAML {
+		builder.finding(codeEmitterAdjustment)
+		fidelity = worstFidelity(fidelity, diag.FidelityApproximated)
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: fidelity}, Diagnostics: builder.diagnostics}, &Entry{
+		Node: id, Key: "workflow_dispatch", Value: model.Null(),
+	}
+}
+
+func coalesceEvents(entries []Entry, key string, combine func([]*goyaml.Node) *goyaml.Node) []Entry {
+	var values []*goyaml.Node
+	first := -1
+	node := ""
+	kept := make([]Entry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Key == key {
+			if first < 0 {
+				first, node = len(kept), entry.Node
+			}
+			values = append(values, entry.Value)
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	if first < 0 {
+		return entries
+	}
+	entry := Entry{Node: node, Key: key, Value: combine(values)}
+	kept = append(kept, Entry{})
+	copy(kept[first+1:], kept[first:])
+	kept[first] = entry
+	return kept
 }
 
 func emittedTrigger(pipeline *ir.Pipeline, trigger *ir.Trigger, id string) (Outcome, *Entry) {
