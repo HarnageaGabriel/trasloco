@@ -32,6 +32,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -43,6 +44,8 @@ import (
 
 const (
 	databaseName = "index.sqlite"
+	modeMarker   = ".mode"
+	modeLock     = ".mode.lock"
 	// accessBatch is the number of pending access-time updates that triggers a flush.
 	accessBatch = 256
 	// evictBatch is the number of entries examined per eviction round.
@@ -135,11 +138,18 @@ func Open(opts Options) (*Store, error) {
 			return nil, err
 		}
 	}
-	return &Store{
+	store := &Store{
 		dir: opts.Dir, maxBytes: opts.MaxBytes, clock: opts.Clock, onError: opts.OnError,
 		key: key, encrypt: opts.Encrypt,
 		pending: make(map[string]int64),
-	}, nil
+	}
+	if err := os.MkdirAll(store.dir, 0o700); err != nil {
+		return nil, fmt.Errorf("create cache directory: %w", err)
+	}
+	if err := store.ensureMode(); err != nil {
+		return nil, err
+	}
+	return store, nil
 }
 
 func (s *Store) report(err error) {
@@ -218,6 +228,9 @@ func (s *Store) ensure(ctx context.Context) (*sql.DB, error) {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create cache directory: %w", err)
 	}
+	if err := s.ensureMode(); err != nil {
+		return nil, err
+	}
 	path := filepath.Join(s.dir, databaseName)
 	if err := touch0600(path); err != nil {
 		return nil, err
@@ -258,6 +271,98 @@ func (s *Store) ensure(ctx context.Context) (*sql.DB, error) {
 	}
 	s.db = db
 	return db, nil
+}
+
+func (s *Store) ensureMode() error {
+	marker := filepath.Join(s.dir, modeMarker)
+	want := "plain"
+	if s.encrypt {
+		want = "encrypted"
+	}
+	raw, err := os.ReadFile(marker) // #nosec G304 -- marker is fixed inside the caller-owned cache directory.
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read cache mode: %w", err)
+	}
+	if err == nil && strings.TrimSpace(string(raw)) == want {
+		return nil
+	}
+
+	release, err := acquireModeLock(s.dir)
+	if err != nil {
+		return err
+	}
+	defer release()
+	// Another opener may have completed the transition while we waited.
+	raw, err = os.ReadFile(marker) // #nosec G304 -- marker is fixed inside the caller-owned cache directory.
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read cache mode: %w", err)
+	}
+	if err == nil && strings.TrimSpace(string(raw)) == want {
+		return nil
+	}
+	if err := writeModeMarker(marker, "purging:"+want); err != nil {
+		return err
+	}
+	if err := purgeOwnedCache(s.dir); err != nil {
+		return fmt.Errorf("purge cache for %s mode: %w", want, err)
+	}
+	return writeModeMarker(marker, want)
+}
+
+func acquireModeLock(dir string) (func(), error) {
+	path := filepath.Join(dir, modeLock)
+	for range 500 {
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- fixed lock file inside the caller-owned cache directory.
+		if err == nil {
+			_, _ = file.WriteString(strconv.Itoa(os.Getpid()))
+			_ = file.Close()
+			return func() { _ = os.Remove(path) }, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return nil, fmt.Errorf("lock cache mode: %w", err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return nil, errors.New("lock cache mode: another cache mode transition is still active")
+}
+
+func writeModeMarker(path, mode string) error {
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".mode-*")
+	if err != nil {
+		return fmt.Errorf("create cache mode marker: %w", err)
+	}
+	temporaryPath := temporary.Name()
+	defer func() { _ = os.Remove(temporaryPath) }()
+	if err := temporary.Chmod(0o600); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("secure cache mode marker: %w", err)
+	}
+	if _, err = temporary.WriteString(mode + "\n"); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("write cache mode marker: %w", err)
+	}
+	if closeErr := temporary.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return fmt.Errorf("write cache mode marker: %w", err)
+	}
+	if err := os.Rename(temporaryPath, path); err != nil {
+		return fmt.Errorf("publish cache mode marker: %w", err)
+	}
+	return nil
+}
+
+func purgeOwnedCache(dir string) error {
+	for _, name := range []string{databaseName, databaseName + "-wal", databaseName + "-shm"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove %s: %w", name, err)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "cas")); err != nil {
+		return fmt.Errorf("remove CAS: %w", err)
+	}
+	return nil
 }
 
 func touch0600(path string) error {
