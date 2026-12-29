@@ -31,6 +31,15 @@ type Repository struct {
 	Pipelines                                       []Pipeline
 }
 
+// Endpoint identifies the configured source endpoint. Aliases are additional
+// ADO organization names that resolve to Organization.
+type Endpoint struct {
+	Platform     string
+	URL          string
+	Organization string
+	Aliases      []string
+}
+
 // Selector is one parsed selector. ID is its one-based occurrence number.
 type Selector struct {
 	ID                                                              int
@@ -54,7 +63,7 @@ type Result struct {
 
 // Resolve reads selection files, parses all entries, and evaluates them.
 // Files are concatenated after entries; their order only affects provenance.
-func Resolve(entries, files []string, inventory []Repository) (Result, error) {
+func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpoint) (Result, error) {
 	all := append([]string(nil), entries...)
 	for _, path := range files {
 		loaded, err := readFile(path)
@@ -71,6 +80,17 @@ func Resolve(entries, files []string, inventory []Repository) (Result, error) {
 		}
 		selector.ID = i + 1
 		selectors = append(selectors, selector)
+	}
+	if len(endpoints) > 0 {
+		for i, selector := range selectors {
+			if !contained(selector, endpoints[0]) {
+				return Result{}, diagnosticError("TRL-SEL-0008", fmt.Sprintf("selector %q is outside the configured source endpoint", render(selector)))
+			}
+			if selector.Platform == "ado" && !same(selector.Organization, endpoints[0].Organization, false) {
+				selector.Organization = endpoints[0].Organization
+				selectors[i] = selector
+			}
+		}
 	}
 	if !hasInclude(selectors) {
 		return Result{}, diagnosticError("TRL-SEL-0004", "selection has no include entries")
@@ -179,6 +199,9 @@ func Parse(input string) (Selector, error) {
 	}
 	if s == "" || strings.ContainsAny(s, " \t\r\n?@") {
 		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid selector")
+	}
+	if strings.HasPrefix(s, "kind:") {
+		return Selector{}, diagnosticError("TRL-SEL-0001", "unsupported reserved selector prefix")
 	}
 	hash := strings.IndexByte(s, '#')
 	if hash >= 0 {
@@ -302,7 +325,7 @@ func validateEncoded(value string, host bool) error {
 
 func stableID(value string) string {
 	if strings.HasPrefix(value, "id:") {
-		return decode(value[3:])
+		return decodeID(value[3:])
 	}
 	return ""
 }
@@ -310,6 +333,11 @@ func stableID(value string) string {
 func decode(value string) string {
 	decoded, _ := url.PathUnescape(value)
 	return norm.NFC.String(decoded)
+}
+
+func decodeID(value string) string {
+	decoded, _ := url.PathUnescape(value)
+	return decoded
 }
 
 func isUnreserved(b byte) bool {
@@ -337,8 +365,10 @@ func readFile(path string) ([]string, error) {
 	scanner := bufio.NewScanner(strings.NewReader(string(data)))
 	scanner.Buffer(make([]byte, 4096), maxFileBytes+1)
 	var lines []string
+	physicalLines := 0
 	for scanner.Scan() {
-		if len(lines) == maxFileLines {
+		physicalLines++
+		if physicalLines > maxFileLines {
 			return nil, errors.New("exceeds 100000 physical lines")
 		}
 		line := strings.Trim(scanner.Text(), " \t")
@@ -397,7 +427,7 @@ func canonical(u Unit) string {
 func match(s Selector, inventory []Repository) []Unit {
 	var result []Unit
 	for _, r := range inventory {
-		if r.Platform != s.Platform || !same(r.Host, s.Host, r.Platform == "ghes") || !same(r.Organization, decode(s.Organization), r.Platform != "ado") || s.Platform == "ado" && !same(r.Project, decode(s.Project), false) || !glob(s.Repository, r.Name, r.ID, r.Platform == "ado") {
+		if r.Platform != s.Platform || !same(r.Host, s.Host, r.Platform == "ghes") || !glob(s.Organization, r.Organization, "", r.Platform == "ado") || s.Platform == "ado" && !glob(s.Project, r.Project, "", true) || !glob(s.Repository, r.Name, r.ID, r.Platform == "ado") {
 			continue
 		}
 		if s.RepositoryID != "" && s.RepositoryID != r.ID {
@@ -425,18 +455,20 @@ func match(s Selector, inventory []Repository) []Unit {
 
 func same(a, b string, ascii bool) bool {
 	if ascii {
-		return strings.EqualFold(a, b)
+		return asciiEqualFold(a, b)
 	}
 	return strings.EqualFold(a, b)
 }
 
 func glob(pattern, name, id string, ado bool) bool {
 	if strings.HasPrefix(pattern, "id:") {
-		return decode(pattern[3:]) == id
+		return decodeID(pattern[3:]) == id
 	}
 	p, n := decode(pattern), norm.NFC.String(name)
 	if ado {
 		p, n = strings.ToLower(p), strings.ToLower(n)
+	} else {
+		p, n = asciiLower(p), asciiLower(n)
 	}
 	parts := strings.Split(p, "*")
 	if len(parts) == 1 {
@@ -454,4 +486,56 @@ func glob(pattern, name, id string, ado bool) bool {
 		pos += i + len(part)
 	}
 	return true
+}
+
+func asciiEqualFold(a, b string) bool { return asciiLower(a) == asciiLower(b) }
+
+func asciiLower(value string) string {
+	bytes := []byte(value)
+	for i, b := range bytes {
+		if b >= 'A' && b <= 'Z' {
+			bytes[i] += 'a' - 'A'
+		}
+	}
+	return string(bytes)
+}
+
+func contained(s Selector, endpoint Endpoint) bool {
+	if endpoint.Platform == "" {
+		return true
+	}
+	if s.Platform != endpoint.Platform {
+		return false
+	}
+	parsed, err := url.Parse(endpoint.URL)
+	if err != nil {
+		return false
+	}
+	switch s.Platform {
+	case "github":
+		return parsed.Host == "" || asciiEqualFold(parsed.Host, "github.com")
+	case "ghes":
+		return parsed.Host == "" || asciiEqualFold(effectiveHost(parsed.Host, parsed.Scheme), effectiveHost(decode(s.Host), parsed.Scheme))
+	case "ado":
+		organization := decode(s.Organization)
+		if same(organization, endpoint.Organization, false) {
+			return true
+		}
+		for _, alias := range endpoint.Aliases {
+			if same(organization, alias, false) {
+				return true
+			}
+		}
+		return false
+	default:
+		return false
+	}
+}
+
+func effectiveHost(host, scheme string) string {
+	host = asciiLower(host)
+	if strings.HasSuffix(host, ":443") && scheme == "https" || strings.HasSuffix(host, ":80") && scheme == "http" {
+		return host[:len(host)-4]
+	}
+	return host
 }
