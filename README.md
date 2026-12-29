@@ -109,7 +109,7 @@ trasloco audit path/to/pipelines
 ```
 
 The audit reports conversion readiness, placeholders, approximations, retired
-tasks, and required secret names. Use `--output json` for the versioned report
+tasks, and how many secrets each needs. Use `--output json` for the secret names and the versioned report
 format described in [docs/spec/audit.md](docs/spec/audit.md). Online inventory
 is not implemented; `audit` reads only the directory you provide.
 
