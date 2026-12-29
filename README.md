@@ -57,7 +57,8 @@ other tools that edit the same files. Replacement preserves permission bits and
 attempts uid/gid preservation on Unix, but does not preserve ACLs, extended
 attributes or Windows alternate data streams. trasloco
 also has a preview `convert` command for the supported Azure Pipelines to
-GitHub Actions subset, plus offline reporting and catalog/config validation.
+GitHub Actions subset, plus the offline `audit` readiness report and
+catalog/config validation. Online inventory is not implemented.
 It is free software under Apache-2.0 and will stay free.
 
 > [!WARNING]
@@ -100,6 +101,17 @@ Check it (nothing is modified):
 ```sh
 trasloco modernize --check azure-pipelines.yml
 ```
+
+Audit a local directory of Azure Pipelines files without network access:
+
+```sh
+trasloco audit path/to/pipelines
+```
+
+The audit reports conversion readiness, placeholders, approximations, retired
+tasks, and how many secrets each needs. Use `--output json` for the secret names and the versioned report
+format described in [docs/spec/audit.md](docs/spec/audit.md). Online inventory
+is not implemented; `audit` reads only the directory you provide.
 
 Real output, exit status 5:
 
@@ -207,15 +219,19 @@ exists today.
 | Curated task -> action mappings | Planned | M2 |
 | Class A/B `modernize --write` with fail-closed guards; C/D never edited | Done | M2 |
 | GitHub Actions output and `convert` | [Preview](docs/convert.md): supported conversion slice, including selected schedules, matrices, deployment jobs and task mappings; unsupported constructs become explicit placeholders | M2 |
-| `audit` | Planned | M3 |
+| `audit` | Done: offline readiness audit; [spec](docs/spec/audit.md) | M2 |
 | `plan` / `apply` / `resume` / `rollback` (the ledger is done) | Planned | M4 |
 | GitHub -> Azure DevOps | Planned | M6 |
 | GitLab CI, Bitbucket Pipelines (both ways); Jenkins, Bamboo (as sources) | Planned | after 1.0 |
 
 In the CLI, `version`, `completion`, `help`, `init`, `config validate`, the
-catalog commands, `modernize`, `report`, and preview `convert` work today.
-Platform migration commands shown as planned are registered for discoverability
-but are not implemented.
+catalog commands, `modernize`, offline `audit`, `report`, and preview `convert`
+work today. Online inventory and platform migration commands shown as planned
+are not implemented.
+
+For Azure Pipelines conditions, `variables['Build.SourceBranch']` and
+`variables.Build.SourceBranch` map to GitHub Actions' `github.ref`; see the
+[condition mapping](docs/spec/emit-gha.md#510-conditions).
 
 ## trasloco and GitHub Actions Importer
 
@@ -333,7 +349,7 @@ make docs-check  # generated diagnostics docs are up to date
 | M0 (done) | Foundations: CLI, config, diagnostics, events, redaction, ledger, HTTP, rate limiting, credential pool, cache |
 | M1 (done) | Read Azure Pipelines: parser, expressions, templates, variables, packing into the trasloco format |
 | M2 (in progress) | Task catalog, `modernize`, preview `convert`, config validation, offline reports, and selected GitHub Actions mappings; unsupported constructs remain explicit placeholders |
-| M3 | Platform connections and `audit` |
+| M3 | Online platform connections and inventory |
 | M4 | `plan` / `apply` / `resume` / `rollback` to GitHub |
 | M5 | Remaining hard cases: OIDC and workload identity federation, classic pipelines, and unsupported deployment/matrix forms |
 | M6 | GitHub -> Azure DevOps |
