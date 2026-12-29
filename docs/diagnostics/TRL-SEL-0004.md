@@ -14,6 +14,27 @@ Add at least one non-excluded selector.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+!github://Acme/API
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0004", "severity": "error", "params": {}}
+{
+  "code": "TRL-SEL-0004",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "selection has no include entries",
+  "source": null,
+  "resource": null,
+  "remediation": "Add at least one non-excluded selector.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0004.md"
+}
+
 ```

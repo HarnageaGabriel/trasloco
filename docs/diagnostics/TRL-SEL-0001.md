@@ -14,6 +14,27 @@ Fix the selector per `selectors.md`; percent-encode special characters.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+github://Acme/
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0001", "severity": "error", "params": {}}
+{
+  "code": "TRL-SEL-0001",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "empty selector segment",
+  "source": null,
+  "resource": null,
+  "remediation": "Fix the selector per `selectors.md`; percent-encode special characters.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0001.md"
+}
+
 ```

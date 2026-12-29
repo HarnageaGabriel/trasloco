@@ -14,6 +14,27 @@ Use a supported scheme: `ado`, `github`, `ghes`.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+svn://Acme/API
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0002", "severity": "error", "params": {}}
+{
+  "code": "TRL-SEL-0002",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "unknown platform scheme",
+  "source": null,
+  "resource": null,
+  "remediation": "Use a supported scheme: `ado`, `github`, `ghes`.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0002.md"
+}
+
 ```

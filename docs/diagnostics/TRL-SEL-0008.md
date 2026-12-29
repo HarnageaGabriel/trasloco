@@ -14,6 +14,27 @@ Use selectors with the same platform and host as `--from`.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+ado://Other/Project/API
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0008", "severity": "error", "params": {}}
+{
+  "code": "TRL-SEL-0008",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "selector \"ado://Other/Project/API\" is outside the configured source endpoint",
+  "source": null,
+  "resource": null,
+  "remediation": "Use selectors with the same platform and host as `--from`.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0008.md"
+}
+
 ```

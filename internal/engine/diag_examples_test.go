@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"os"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
+	"github.com/HarnageaGabriel/trasloco/internal/selector"
 )
 
 var updateDiagExamples = flag.Bool("update", false, "rewrite registry examples from generated converter output")
@@ -29,6 +31,21 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 			continue
 		}
 		t.Run(entry.Code, func(t *testing.T) {
+			if entry.Area == "SEL" {
+				output := selectorExample(t, entry.Code, entry.Example.ADO)
+				if *updateDiagExamples {
+					block, err := json.Marshal(map[string]string{"ado": entry.Example.ADO, "github": "", "output": output})
+					if err != nil {
+						t.Fatal(err)
+					}
+					updates[entry.Code] = string(block)
+					return
+				}
+				if entry.Example.Output != output {
+					t.Errorf("example.output differs from selector diagnostic")
+				}
+				return
+			}
 			if entry.Area == "MOD" {
 				github, diagnostics, _, err := modernize.Rewrite(context.Background(), []byte(entry.Example.ADO), "azure-pipelines.yml", cat)
 				if err != nil {
@@ -133,6 +150,53 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func selectorExample(t *testing.T, code, input string) string {
+	t.Helper()
+	if code == "TRL-SEL-0007" {
+		_, err := selector.Resolve(nil, []string{input}, nil)
+		return selectorErrorOutput(t, err)
+	}
+	inventory := []selector.Repository(nil)
+	var endpoints []selector.Endpoint
+	switch code {
+	case "TRL-SEL-0005":
+		inventory = []selector.Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "repo", Pipelines: []selector.Pipeline{{ID: "build", Name: "Build"}}}}
+	case "TRL-SEL-0006":
+		inventory = []selector.Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "repo", Pipelines: []selector.Pipeline{{ID: "one", Name: "Build"}, {ID: "two", Name: "Build"}}}}
+	case "TRL-SEL-0008":
+		endpoints = []selector.Endpoint{{Platform: "github", URL: "https://github.com", Organization: "Acme"}}
+	}
+	result, err := selector.Resolve([]string{input}, nil, inventory, endpoints...)
+	if err != nil {
+		return selectorErrorOutput(t, err)
+	}
+	for _, finding := range result.Diagnostics {
+		if finding.Code == code {
+			return marshalDiagnostic(t, finding)
+		}
+	}
+	t.Fatalf("selector did not produce %s", code)
+	return ""
+}
+
+func selectorErrorOutput(t *testing.T, err error) string {
+	t.Helper()
+	var finding *diag.Error
+	if !errors.As(err, &finding) {
+		t.Fatalf("selector returned %T %v", err, err)
+	}
+	return marshalDiagnostic(t, finding.Finding)
+}
+
+func marshalDiagnostic(t *testing.T, finding diag.Diagnostic) string {
+	t.Helper()
+	output, err := json.MarshalIndent(finding, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(append(output, '\n'))
 }
 
 func rewriteRegistryExamples(updates map[string]string) error {
