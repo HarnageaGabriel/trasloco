@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added offline `trasloco audit <dir>` reporting conversion fidelity,
   placeholders, retired tasks, required secret names, totals, and readiness.
+- GitHub Actions conditions now translate Azure `Build.SourceBranch` comparisons
+  (including both member and indexed spellings) to the exact `github.ref`
+  context; unsupported status/dependency cases remain placeholders (#192).
 - Added producer-verified converter and variable-evaluator diagnostic examples and regenerated diagnostic documentation (#75).
 - GitHub Actions emission now maps the registry-free `Docker@2` `command: build`
   subset to `docker build` with diagnostics for omitted Azure image labels and

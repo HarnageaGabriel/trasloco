@@ -53,6 +53,7 @@ Every semantic vector and mapping row cites these pages. "Read" means read on 20
 | AZ-PR | https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/pr |
 | AZ-GH | https://learn.microsoft.com/en-us/azure/devops/pipelines/repos/github |
 | AZ-AG | https://learn.microsoft.com/en-us/azure/devops/pipelines/repos/azure-repos-git |
+| AZ-VAR | https://learn.microsoft.com/en-us/azure/devops/pipelines/build/variables |
 | AZ-COND | https://learn.microsoft.com/en-us/azure/devops/pipelines/process/conditions |
 | AZ-EXPR | https://learn.microsoft.com/en-us/azure/devops/pipelines/process/expressions |
 | AZ-HOST | https://learn.microsoft.com/en-us/azure/devops/pipelines/agents/hosted |
@@ -375,7 +376,8 @@ Input is `Job.if` or `Step.if` (a `Cond`). Output is `if: ${{ <E> }}` written un
 | `eq(a, b)`, `ne(a, b)` | `P(a) == P(b)`, `P(a) != P(b)` | Operand rules in rule 5. |
 | `contains(a, b)`, `startsWith(a, b)`, `endsWith(a, b)` | same function names | Both platforms compare as case-insensitive strings (AZ-EXPR, GH-EX). |
 | `lt`, `le`, `gt`, `ge`, `format`, `join` | not translated | `TRL-EXPR-0002`, placeholder. Azure converts the right operand to the left type, GitHub coerces both to numbers (AZ-EXPR, GH-EX); no safe common form exists in M2-A. |
-| `variables` reference `[N]` | `env.<P(N)>` | Rule 4. |
+| `variables['Build.SourceBranch']` or `variables.Build.SourceBranch` | `github.ref` | Exact: both platforms expose the fully-qualified ref that triggered the run (AZ-VAR, GH-CX); valid in step and job conditions. |
+| `variables` reference `[N]` | `env.<P(N)>` | Rule 4, except the predefined `Build.SourceBranch` mapping above. |
 | `MacroExpr` or other contexts (`parameters`, `secrets`, `matrix`, `runner`, `run`, `dependencyOutputs`, `env` reference) | not translated | `TRL-EXPR-0002`, placeholder. `secrets` is not available in `steps.if` (GH-CX). |
 | string literal | `'...'` with `'` doubled | GH-EX. A literal containing a control character, `$(` or `$[` is not translated (`TRL-EXPR-0002`): GitHub would not expand the Azure macro. |
 | bool literal | `true`, `false` | |
@@ -2515,8 +2517,8 @@ All vectors of this group use the header `trigger: [main]`, `pool: vmImage: ubun
 | EMITV-066 | `eq(variables.flag, true)` and `eq(variables.count, 1)` | literals written as strings | none | AZ-EXPR, GH-EX |
 | EMITV-067 | `contains` and `startsWith` | same functions over `env` | none | AZ-EXPR, GH-EX |
 | EMITV-068 | `lt(variables.count, 3)` | step placeholder | `TRL-EXPR-0002` | AZ-EXPR, GH-EX |
-| EMITV-069 | predefined `Build.SourceBranch`; undeclared variable | two step placeholders | `TRL-EXPR-0002` x2 | AZ-COND, GH-CX |
-| EMITV-070 | `in(...)`; `succeededOrFailed()` | two step placeholders | `TRL-EXPR-0004` x2 | AZ-EXPR |
+| EMITV-069 | `eq`/`ne` and `startsWith` over `Build.SourceBranch`; undeclared variable | `github.ref` comparisons; one step placeholder | `TRL-EXPR-0002` | AZ-VAR, GH-CX, GH-EX |
+| EMITV-070 | `in(...)`; `succeededOrFailed()` | two step placeholders | `TRL-EXPR-0004` x2 | AZ-EXPR, GH-EX |
 | EMITV-071 | string literal containing a quote | doubled quote inside a double-quoted scalar | none | GH-EX |
 | EMITV-072 | `condition: true`; `condition: false` | `always()`; `false` | none | AZ-COND, GH-EX |
 | EMITV-073 | job conditions `failed()`, `always()`, `succeeded()` | `failure()`, `always()`, no `if` | none | AZ-COND, GH-EX |
@@ -2734,6 +2736,10 @@ steps:
   - script: echo a
     condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
   - script: echo b
+    condition: ne(variables.Build.SourceBranch, 'refs/heads/develop')
+  - script: echo c
+    condition: startsWith(variables['Build.SourceBranch'], 'refs/heads/')
+  - script: echo d
     condition: and(succeeded(), eq(variables.nosuch, 'a'))
 ```
 
@@ -2742,7 +2748,9 @@ jobs:
   __default:
     steps:
       - {}
-      - placeholder: TRL-EXPR-0002
+      - if: "${{ always() && (github.ref == 'refs/heads/main') }}"
+      - if: "${{ always() && (github.ref != 'refs/heads/develop') }}"
+      - if: "${{ always() && startsWith(github.ref, 'refs/heads/') }}"
       - placeholder: TRL-EXPR-0002
 ```
 
