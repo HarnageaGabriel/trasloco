@@ -2463,6 +2463,12 @@ All vectors of this group use the header `trigger: [main]`, `pool: vmImage: ubun
 | EMITV-074 | job condition on a variable | job placeholder (`env` unavailable) | `TRL-EXPR-0002` | GH-CX |
 | EMITV-075 | job condition `failed('a')` | job placeholder | `TRL-EXPR-0002` | AZ-EXPR, GH-EX |
 
+Stage conditions have no GitHub stage equivalent. An explicit stage condition,
+including one that could otherwise be translated as a job expression, keeps
+the stage feature diagnostic and makes every job in that stage a placeholder;
+an omitted or exact `succeeded()` condition remains the default and does not
+placeholder the jobs.
+
 #### EMITV-061
 
 ```yaml ado

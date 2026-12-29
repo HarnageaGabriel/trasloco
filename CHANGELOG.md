@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub Actions emission now fails closed for explicit Azure stage conditions
+  by placeholdering every job in the affected stage; job and step conditions
+  continue to use only the documented exact expression subset.
 - `trasloco convert` text output now includes deterministic fidelity and
   disposition coverage counts for each run.
 - Added `trasloco catalog test` to run the modernization catalog vectors with

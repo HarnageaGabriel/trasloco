@@ -195,6 +195,30 @@ func TestConditionJobVectors(t *testing.T) {
 	}
 }
 
+func TestConditionStagePlaceholdersJobs(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("build", "run").withJob("test", "run").build()
+	for index := range pipeline.Jobs {
+		pipeline.Jobs[index].Runner.Image = "ubuntu-22.04"
+	}
+	cond := ir.Cond{Expr: &ir.Expr{Kind: ir.ExprCall, Call: &ir.CallExpr{Function: ir.FunctionAlways}}}
+	pipeline.Stages[0].If = &cond
+	pipeline.Stages[0].Jobs = []string{"build"}
+	pipeline.Stages[1].If = &ir.Cond{Expr: &ir.Expr{Kind: ir.ExprCall, Call: &ir.CallExpr{Function: ir.FunctionSuccess}}}
+
+	out, err := Run(pipeline, runnersMapper{}, stepsMapper{}, conditionsMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, outcome := range out.Outcomes {
+		if outcome.Disposition.ID == QualifyID("job", "build") && outcome.Disposition.Kind != "placeholder" {
+			t.Fatalf("build disposition = %q, want placeholder", outcome.Disposition.Kind)
+		}
+		if outcome.Disposition.ID == QualifyID("job", "test") && outcome.Disposition.Kind == "placeholder" {
+			t.Fatalf("test disposition is placeholder for default success()")
+		}
+	}
+}
+
 // expectedSteps extracts the if/placeholder keys of the expected step list.
 func expectedSteps(t *testing.T, gha string) []stepCondition {
 	t.Helper()
