@@ -124,3 +124,10 @@ Assume inventory: ADO `Acme/Payments/API` with pipelines `(12, Build)`, `(13, De
 | SEL-040 | same selection; command `convert` | exclude repository; report zero-pipeline exclusion |
 | SEL-041 | `kind:environment/...` | reserved future prefix; unsupported in version 1 |
 | SEL-042 | ADO selector uses a configured organization alias for a collection URL | valid; canonical endpoint retained |
+
+## Package implementation
+
+The grammar and evaluation rules are implemented by the I/O-light
+`internal/selector` package. It accepts an authorized repository inventory and
+returns sorted repository/pipeline units plus registered diagnostics; CLI
+wiring and network resolution remain outside this package.

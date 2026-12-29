@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added the deterministic selector grammar package, including inclusion, exclusion,
+  selection-file loading, stable-ID matching, and selector diagnostics (#208).
 - Added internal parsing and validation for directional `identities.yaml` mappings, including stable locators, purposes, endpoint aliases, and ambiguity checks.
 
 - Configuration files are limited to 20 MiB, and diagnostics no longer echo credential names.
