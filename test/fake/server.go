@@ -30,12 +30,14 @@ type Config struct {
 	Latency               time.Duration
 	FaultEvery            int
 	ResetEvery            int
+	RedirectURL           string
 	Clock                 *Clock
 }
 
 // Stats is a snapshot of observable server behavior.
 type Stats struct {
 	Requests       int
+	Authenticated  int
 	NotModified    int
 	Non304         int
 	GitHubThrottle int
@@ -114,6 +116,9 @@ func (server *Server) serveHTTP(writer http.ResponseWriter, request *http.Reques
 	server.request++
 	ordinal := server.request
 	server.stats.Requests++
+	if request.Header.Get("Authorization") != "" {
+		server.stats.Authenticated++
+	}
 	server.mu.Unlock()
 	if server.config.Latency > 0 {
 		_ = server.Clock.Sleep(request.Context(), server.config.Latency)
@@ -207,6 +212,8 @@ func (server *Server) serveGitHub(writer http.ResponseWriter, request *http.Requ
 	writer.Header().Set("Content-Type", "application/json")
 
 	switch {
+	case request.Method == http.MethodGet && request.URL.Path == "/redirect" && server.config.RedirectURL != "":
+		http.Redirect(writer, request, server.config.RedirectURL, http.StatusFound)
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/orgs/") && strings.HasSuffix(request.URL.Path, "/repos"):
 		server.writeList(writer, request, server.config.GitHubRepos, "repo", true)
 	case request.Method == http.MethodGet && strings.Contains(request.URL.Path, "/contents"):
