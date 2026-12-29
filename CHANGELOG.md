@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added internal parsing and validation for directional `identities.yaml` mappings, including stable locators, purposes, endpoint aliases, and ambiguity checks.
+
 - Configuration files are limited to 20 MiB, and diagnostics no longer echo credential names.
 - `trasloco config validate [path]` validates a configuration file against the
   embedded schema and semantic rules without printing values from the file.
