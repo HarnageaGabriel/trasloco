@@ -1,0 +1,457 @@
+// Package selector parses and evaluates source selectors against an inventory.
+// It is deliberately independent of CLI and network concerns.
+package selector
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"golang.org/x/text/unicode/norm"
+)
+
+const (
+	maxFileBytes = 4 << 20
+	maxFileLines = 100000
+)
+
+// Pipeline is a discoverable pipeline in a repository.
+type Pipeline struct{ ID, Name string }
+
+// Repository is the authorized source inventory entry used for matching.
+// Organization is the owner for GitHub/GHES and the organization for ADO.
+type Repository struct {
+	Platform, Host, Organization, Project, Name, ID string
+	Pipelines                                       []Pipeline
+}
+
+// Selector is one parsed selector. ID is its one-based occurrence number.
+type Selector struct {
+	ID                                                              int
+	Exclude                                                         bool
+	Platform, Host, Organization, Project, Repository, RepositoryID string
+	Pipeline, PipelineID                                            string
+}
+
+// Unit is one selected repository context, optionally narrowed to a pipeline.
+type Unit struct {
+	Repository  Repository
+	Pipeline    *Pipeline
+	SelectorIDs []int
+}
+
+// Result is deterministic regardless of inventory or selector order.
+type Result struct {
+	Units       []Unit
+	Diagnostics []diag.Diagnostic
+}
+
+// Resolve reads selection files, parses all entries, and evaluates them.
+// Files are concatenated after entries; their order only affects provenance.
+func Resolve(entries, files []string, inventory []Repository) (Result, error) {
+	all := append([]string(nil), entries...)
+	for _, path := range files {
+		loaded, err := readFile(path)
+		if err != nil {
+			return Result{}, diagnosticError("TRL-SEL-0007", fmt.Sprintf("selection file %q: %v", path, err))
+		}
+		all = append(all, loaded...)
+	}
+	selectors := make([]Selector, 0, len(all))
+	for i, entry := range all {
+		selector, err := Parse(entry)
+		if err != nil {
+			return Result{}, err
+		}
+		selector.ID = i + 1
+		selectors = append(selectors, selector)
+	}
+	if !hasInclude(selectors) {
+		return Result{}, diagnosticError("TRL-SEL-0004", "selection has no include entries")
+	}
+
+	selected := make(map[string]Unit)
+	excluded := make(map[string]bool)
+	excludedUnits := make(map[string]bool)
+	positiveRepos := make(map[string][]int)
+	var diagnostics []diag.Diagnostic
+	for _, selector := range selectors {
+		matches := match(selector, inventory)
+		if len(matches) == 0 {
+			if selector.Exclude {
+				continue
+			}
+			code := "TRL-SEL-0003"
+			if selector.RepositoryID != "" || selector.PipelineID != "" {
+				code = "TRL-SEL-0005"
+			}
+			d, err := diag.New(code, diag.WithMessage(fmt.Sprintf("selector %q matched nothing", render(selector))))
+			if err != nil {
+				return Result{}, err
+			}
+			diagnostics = append(diagnostics, d)
+			continue
+		}
+		for _, unit := range matches {
+			key := unitKey(unit)
+			if selector.Exclude {
+				if selector.PipelineID == "" && selector.Pipeline == "" {
+					for k := range selected {
+						if strings.HasPrefix(k, repoKey(unit.Repository)+"\x00") {
+							delete(selected, k)
+						}
+					}
+					excluded[repoKey(unit.Repository)] = true
+				} else {
+					delete(selected, key)
+					excludedUnits[key] = true
+				}
+				continue
+			}
+			if excluded[repoKey(unit.Repository)] || excludedUnits[key] {
+				continue
+			}
+			if selector.Pipeline == "" {
+				rkey := repoKey(unit.Repository)
+				if !containsInt(positiveRepos[rkey], selector.ID) {
+					positiveRepos[rkey] = append(positiveRepos[rkey], selector.ID)
+				}
+			}
+			if existing, ok := selected[key]; ok {
+				existing.SelectorIDs = append(existing.SelectorIDs, selector.ID)
+				selected[key] = existing
+			} else {
+				unit.SelectorIDs = []int{selector.ID}
+				selected[key] = unit
+			}
+		}
+	}
+	for rkey, ids := range positiveRepos {
+		if excluded[rkey] {
+			continue
+		}
+		found := false
+		for key := range selected {
+			if strings.HasPrefix(key, rkey+"\x00") {
+				found = true
+				break
+			}
+		}
+		if !found {
+			for _, repository := range inventory {
+				if repoKey(repository) == rkey {
+					selected[rkey+"\x00"] = Unit{Repository: repository, SelectorIDs: ids}
+					break
+				}
+			}
+		}
+	}
+	result := Result{Diagnostics: diagnostics}
+	for _, unit := range selected {
+		result.Units = append(result.Units, unit)
+	}
+	sort.Slice(result.Units, func(i, j int) bool {
+		a, b := result.Units[i], result.Units[j]
+		ak, bk := canonical(a), canonical(b)
+		if ak != bk {
+			return ak < bk
+		}
+		return repositoryID(a.Repository) < repositoryID(b.Repository)
+	})
+	return result, nil
+}
+
+// Parse parses one selector according to docs/spec/selectors.md.
+func Parse(input string) (Selector, error) {
+	if input == "" || !utf8.ValidString(input) {
+		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid selector")
+	}
+	s := input
+	selector := Selector{}
+	if s[0] == '!' {
+		selector.Exclude, s = true, s[1:]
+	}
+	if s == "" || strings.ContainsAny(s, " \t\r\n?@") {
+		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid selector")
+	}
+	hash := strings.IndexByte(s, '#')
+	if hash >= 0 {
+		if strings.IndexByte(s[hash+1:], '#') >= 0 || hash == len(s)-1 {
+			return Selector{}, diagnosticError("TRL-SEL-0001", "invalid pipeline selector")
+		}
+		selector.Pipeline = s[hash+1:]
+		s = s[:hash]
+	}
+	sep := strings.Index(s, "://")
+	if sep <= 0 {
+		return Selector{}, diagnosticError("TRL-SEL-0002", "unknown platform scheme")
+	}
+	selector.Platform = s[:sep]
+	if selector.Platform != "ado" && selector.Platform != "github" && selector.Platform != "ghes" {
+		return Selector{}, diagnosticError("TRL-SEL-0002", "unknown platform scheme")
+	}
+	parts := strings.Split(s[sep+3:], "/")
+	want := 2
+	if selector.Platform != "github" {
+		want = 3
+	}
+	if len(parts) != want {
+		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid selector segments")
+	}
+	if selector.Platform == "ghes" {
+		selector.Host = parts[0]
+		parts = parts[1:]
+	}
+	selector.Organization = parts[0]
+	if selector.Platform == "ado" {
+		selector.Project, selector.Repository = parts[1], parts[2]
+	} else {
+		selector.Repository = parts[1]
+	}
+	partsToValidate := []struct {
+		value string
+		host  bool
+	}{{selector.Organization, false}, {selector.Repository, false}, {selector.Pipeline, false}}
+	if selector.Pipeline == "" {
+		partsToValidate = partsToValidate[:2]
+	}
+	if selector.Platform == "ado" {
+		partsToValidate = append(partsToValidate, struct {
+			value string
+			host  bool
+		}{selector.Project, false})
+	}
+	if selector.Platform == "ghes" {
+		partsToValidate = append(partsToValidate, struct {
+			value string
+			host  bool
+		}{selector.Host, true})
+	}
+	for _, part := range partsToValidate {
+		value := part.value
+		if err := validatePart(value, part.host); err != nil {
+			return Selector{}, err
+		}
+	}
+	selector.RepositoryID = stableID(selector.Repository)
+	if selector.Pipeline != "" {
+		selector.PipelineID = stableID(selector.Pipeline)
+	}
+	return selector, nil
+}
+
+func validatePart(value string, host bool) error {
+	if value == "" {
+		return diagnosticError("TRL-SEL-0001", "empty selector segment")
+	}
+	if strings.HasPrefix(value, "kind:") {
+		return diagnosticError("TRL-SEL-0001", "unsupported reserved selector prefix")
+	}
+	if strings.HasPrefix(value, "id:") {
+		if strings.ContainsAny(value, "*") || len(value) == 3 {
+			return diagnosticError("TRL-SEL-0001", "invalid stable ID")
+		}
+		return validateEncoded(value[3:], false)
+	}
+	if host && strings.ContainsAny(value, "*") {
+		return diagnosticError("TRL-SEL-0001", "host cannot contain globs")
+	}
+	return validateEncoded(value, host)
+}
+
+func validateEncoded(value string, host bool) error {
+	for i := 0; i < len(value); {
+		if value[i] == '%' {
+			if i+2 >= len(value) || !isHex(value[i+1]) || !isHex(value[i+2]) {
+				return diagnosticError("TRL-SEL-0001", "malformed percent escape")
+			}
+			i += 3
+			continue
+		}
+		if value[i] >= utf8.RuneSelf {
+			return diagnosticError("TRL-SEL-0001", "non-ASCII selector text must be encoded")
+		}
+		b := value[i]
+		if b == '*' {
+			if strings.Contains(value[i+1:], "**") && !strings.HasPrefix(value[i:], "**") {
+				return diagnosticError("TRL-SEL-0001", "invalid glob")
+			}
+			i++
+			continue
+		}
+		if b == ':' && host {
+			i++
+			continue
+		}
+		if !isUnreserved(b) {
+			return diagnosticError("TRL-SEL-0001", "invalid selector character")
+		}
+		i++
+	}
+	if strings.Contains(value, "**") && value != "**" {
+		return diagnosticError("TRL-SEL-0001", "invalid glob")
+	}
+	return nil
+}
+
+func stableID(value string) string {
+	if strings.HasPrefix(value, "id:") {
+		return decode(value[3:])
+	}
+	return ""
+}
+
+func decode(value string) string {
+	decoded, _ := url.PathUnescape(value)
+	return norm.NFC.String(decoded)
+}
+
+func isUnreserved(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.ContainsRune("-._~", rune(b))
+}
+
+func isHex(b byte) bool { return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F' }
+
+func diagnosticError(code, message string) error {
+	d, err := diag.New(code, diag.WithMessage(message))
+	if err != nil {
+		return err
+	}
+	return &diag.Error{Finding: d}
+}
+
+func readFile(path string) ([]string, error) {
+	data, err := os.ReadFile(path) // #nosec G304 -- the caller explicitly supplies selection files.
+	if err != nil || len(data) > maxFileBytes {
+		return nil, errors.New("unreadable or exceeds 4 MiB")
+	}
+	if !utf8.Valid(data) {
+		return nil, errors.New("not valid UTF-8")
+	}
+	scanner := bufio.NewScanner(strings.NewReader(string(data)))
+	scanner.Buffer(make([]byte, 4096), maxFileBytes+1)
+	var lines []string
+	for scanner.Scan() {
+		if len(lines) == maxFileLines {
+			return nil, errors.New("exceeds 100000 physical lines")
+		}
+		line := strings.Trim(scanner.Text(), " \t")
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	return lines, scanner.Err()
+}
+
+func hasInclude(values []Selector) bool {
+	for _, value := range values {
+		if !value.Exclude {
+			return true
+		}
+	}
+	return false
+}
+
+func containsInt(values []int, want int) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+func repositoryID(r Repository) string { return r.Platform + "\x00" + r.Host + "\x00" + r.ID }
+func repoKey(r Repository) string      { return repositoryID(r) }
+func unitKey(u Unit) string {
+	pipeline := ""
+	if u.Pipeline != nil {
+		pipeline = u.Pipeline.ID
+	}
+	return repoKey(u.Repository) + "\x00" + pipeline
+}
+func render(s Selector) string { return s.Platform + "://" + s.Organization + "/" + s.Repository }
+func canonical(u Unit) string {
+	r := u.Repository
+	host := ""
+	if r.Platform == "ghes" {
+		host = r.Host + "/"
+	}
+	value := r.Platform + "://" + host + r.Organization + "/"
+	if r.Platform == "ado" {
+		value += r.Project + "/"
+	}
+	value += r.Name
+	if u.Pipeline != nil {
+		value += "#" + u.Pipeline.Name
+	}
+	return value
+}
+
+func match(s Selector, inventory []Repository) []Unit {
+	var result []Unit
+	for _, r := range inventory {
+		if r.Platform != s.Platform || !same(r.Host, s.Host, r.Platform == "ghes") || !same(r.Organization, decode(s.Organization), r.Platform != "ado") || s.Platform == "ado" && !same(r.Project, decode(s.Project), false) || !glob(s.Repository, r.Name, r.ID, r.Platform == "ado") {
+			continue
+		}
+		if s.RepositoryID != "" && s.RepositoryID != r.ID {
+			continue
+		}
+		if s.Pipeline == "" {
+			for i := range r.Pipelines {
+				p := r.Pipelines[i]
+				result = append(result, Unit{Repository: r, Pipeline: &p})
+			}
+			if len(r.Pipelines) == 0 {
+				result = append(result, Unit{Repository: r})
+			}
+			continue
+		}
+		for i := range r.Pipelines {
+			p := r.Pipelines[i]
+			if (s.PipelineID != "" && p.ID == s.PipelineID) || (s.PipelineID == "" && glob(s.Pipeline, p.Name, p.ID, r.Platform == "ado")) {
+				result = append(result, Unit{Repository: r, Pipeline: &p})
+			}
+		}
+	}
+	return result
+}
+
+func same(a, b string, ascii bool) bool {
+	if ascii {
+		return strings.EqualFold(a, b)
+	}
+	return strings.EqualFold(a, b)
+}
+
+func glob(pattern, name, id string, ado bool) bool {
+	if strings.HasPrefix(pattern, "id:") {
+		return decode(pattern[3:]) == id
+	}
+	p, n := decode(pattern), norm.NFC.String(name)
+	if ado {
+		p, n = strings.ToLower(p), strings.ToLower(n)
+	}
+	parts := strings.Split(p, "*")
+	if len(parts) == 1 {
+		return p == n
+	}
+	if !strings.HasPrefix(n, parts[0]) || !strings.HasSuffix(n, parts[len(parts)-1]) {
+		return false
+	}
+	pos := len(parts[0])
+	for _, part := range parts[1 : len(parts)-1] {
+		i := strings.Index(n[pos:], part)
+		if i < 0 {
+			return false
+		}
+		pos += i + len(part)
+	}
+	return true
+}
