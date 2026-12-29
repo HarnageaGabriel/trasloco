@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 
 	"github.com/spf13/cobra"
 
 	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
+	spec "github.com/HarnageaGabriel/trasloco/docs/spec"
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
@@ -120,11 +120,7 @@ func runCatalogTest(ctx context.Context, a *app) error {
 		}
 		return WithExitCode(ExitError, errors.New("catalog validation failed"))
 	}
-	data, err := os.ReadFile("docs/spec/modernize-ado.md")
-	if err != nil {
-		return WithExitCode(ExitError, errors.New("catalog test: modernization specification unavailable"))
-	}
-	vectors, err := modernize.LoadVectors(data)
+	vectors, err := modernize.LoadVectors(spec.ModernizeADO)
 	if err != nil {
 		return WithExitCode(ExitError, fmt.Errorf("catalog test: %w", err))
 	}
