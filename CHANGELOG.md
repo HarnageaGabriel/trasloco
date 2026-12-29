@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub Actions emission now fails closed for explicit Azure stage conditions
+  by placeholdering every job in the affected stage; job and step conditions
+  continue to use only the documented exact expression subset.
 - Implemented optional AES-256-GCM response-cache encryption for
   `output.encryptCache`, keyed by `TRASLOCO_CACHE_KEY`.
 
