@@ -26,6 +26,35 @@ func TestResolveReportsNoMatch(t *testing.T) {
 	}
 }
 
+func TestResolveClassifiesRepositoryAndPipelineMismatches(t *testing.T) {
+	inventory := []Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "repo", Pipelines: []Pipeline{{ID: "build", Name: "Build"}}}}
+	for _, test := range []struct {
+		selector, code string
+	}{
+		{"github://Acme/id:repo#Missing", "TRL-SEL-0003"},
+		{"github://Acme/Missing#id:build", "TRL-SEL-0003"},
+		{"github://Acme/id:repo#id:missing", "TRL-SEL-0005"},
+		{"github://Acme/id:missing#Build", "TRL-SEL-0005"},
+	} {
+		result, err := Resolve([]string{test.selector}, nil, inventory)
+		if err != nil || len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != test.code {
+			t.Errorf("%s: result=%+v err=%v", test.selector, result, err)
+		}
+	}
+}
+
+func TestResolveNoMatchDiagnosticRendersCanonicalSelector(t *testing.T) {
+	_, err := Resolve([]string{"!ado://Collection/Payments/API#Build"}, nil, nil, Endpoint{Platform: "github", URL: "https://github.com"})
+	var finding *diag.Error
+	if !errors.As(err, &finding) || finding.Finding.Message != "selector \"!ado://Collection/Payments/API#Build\" is outside the configured source endpoint" {
+		t.Fatalf("err=%v", err)
+	}
+	_, err = Resolve([]string{"!ghes://GIT.ACME.TEST:443/Core/API#Build"}, nil, nil, Endpoint{Platform: "ghes", URL: "https://other.test"})
+	if !errors.As(err, &finding) || finding.Finding.Message != "selector \"!ghes://git.acme.test/Core/API#Build\" is outside the configured source endpoint" {
+		t.Fatalf("err=%v", err)
+	}
+}
+
 func TestResolveKeepsRepositoryAfterAllPipelinesExcluded(t *testing.T) {
 	inventory := []Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "1", Pipelines: []Pipeline{{ID: "p", Name: "Build"}}}}
 	result, err := Resolve([]string{"github://Acme/API", "!github://Acme/API#id:p"}, nil, inventory)

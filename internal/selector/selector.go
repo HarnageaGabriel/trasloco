@@ -119,8 +119,25 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 				continue
 			}
 			code := "TRL-SEL-0003"
-			if selector.RepositoryID != "" || selector.PipelineID != "" {
+			repositories := repositoryMatches(selector, normalizedInventory)
+			if len(repositories) == 0 && selector.RepositoryID != "" {
 				code = "TRL-SEL-0005"
+			} else if len(repositories) > 0 && selector.PipelineID != "" {
+				found := false
+				for _, repository := range repositories {
+					for _, pipeline := range repository.Pipelines {
+						if pipeline.ID == selector.PipelineID {
+							found = true
+							break
+						}
+					}
+					if found {
+						break
+					}
+				}
+				if !found {
+					code = "TRL-SEL-0005"
+				}
 			}
 			d, err := diag.New(code, diag.WithMessage(fmt.Sprintf("selector %q matched nothing", render(selector))))
 			if err != nil {
@@ -463,7 +480,26 @@ func pipelineID(u Unit) string {
 	return u.Pipeline.ID
 }
 
-func render(s Selector) string { return s.Platform + "://" + s.Organization + "/" + s.Repository }
+func render(s Selector) string {
+	value := ""
+	if s.Exclude {
+		value = "!"
+	}
+	value += s.Platform + "://"
+	if s.Platform == "ghes" {
+		value += s.Host + "/"
+	}
+	value += s.Organization + "/"
+	if s.Platform == "ado" {
+		value += s.Project + "/"
+	}
+	value += s.Repository
+	if s.Pipeline != "" {
+		value += "#" + s.Pipeline
+	}
+	return value
+}
+
 func canonical(u Unit) string {
 	r := u.Repository
 	host := ""
@@ -500,7 +536,7 @@ func encodeSegment(value string, host bool) string {
 func match(s Selector, inventory []Repository) []Unit {
 	var result []Unit
 	for _, r := range inventory {
-		if r.Platform != s.Platform || !same(r.Host, s.Host, r.Platform == "ghes") || !glob(s.Organization, r.Organization, "", r.Platform == "ado") || s.Platform == "ado" && !glob(s.Project, r.Project, "", true) || !glob(s.Repository, r.Name, r.ID, r.Platform == "ado") {
+		if !matchesRepository(s, r) {
 			continue
 		}
 		if s.RepositoryID != "" && s.RepositoryID != r.ID {
@@ -524,6 +560,20 @@ func match(s Selector, inventory []Repository) []Unit {
 		}
 	}
 	return result
+}
+
+func repositoryMatches(s Selector, inventory []Repository) []Repository {
+	var result []Repository
+	for _, r := range inventory {
+		if matchesRepository(s, r) {
+			result = append(result, r)
+		}
+	}
+	return result
+}
+
+func matchesRepository(s Selector, r Repository) bool {
+	return r.Platform == s.Platform && same(r.Host, s.Host, r.Platform == "ghes") && glob(s.Organization, r.Organization, "", r.Platform == "ado") && (s.Platform != "ado" || glob(s.Project, r.Project, "", true)) && glob(s.Repository, r.Name, r.ID, r.Platform == "ado") && (s.RepositoryID == "" || s.RepositoryID == r.ID)
 }
 
 func same(a, b string, ascii bool) bool {
