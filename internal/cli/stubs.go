@@ -21,7 +21,6 @@ func stubCommands() []stub {
 		{"rollback", "Roll back resources created by a previous apply", true},
 		{"cutover", "Switch traffic and ownership to the target platform", true},
 		{"secrets", "Manage secret migration", true},
-		{"report", "Produce migration reports", true},
 		{"auth", "Manage platform credentials", false},
 	}
 }

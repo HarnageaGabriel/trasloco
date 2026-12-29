@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HarnageaGabriel/trasloco/schemas/report/report-v1.schema.json",
+  "title": "trasloco rendered report (version 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "reports"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "reports": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["kind", "path", "result"], "properties": {"kind": {"enum": ["convert", "modernize"]}, "path": {"type": "string"}, "result": {"type": "object"}}}}
+  }
+}
