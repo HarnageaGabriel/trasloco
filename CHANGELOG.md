@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `trasloco convert` text output now includes deterministic fidelity and
+  disposition coverage counts for each run.
 - Added `trasloco catalog test` to run the modernization catalog vectors with
   stable text and JSON/JSONL reports.
 - Added `trasloco catalog coverage`, with stable text and JSON reports for

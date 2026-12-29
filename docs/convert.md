@@ -51,6 +51,10 @@ trasloco convert <file> [--out <dir>] [--report <path>|-] [--strict]
 - Existing files are never overwritten.
 - Diagnostics always go to stderr; stdout carries a one-line summary (`text`),
   or the report under `--output json|jsonl`.
+- The text summary reports fidelity (`converted`, `approximated`, `manual`) and
+  disposition kind (`emitted`, `default`, `placeholder`, `dropped`, `carried`)
+  counts. These dimensions overlap by design: fidelity describes semantic loss,
+  while disposition describes what the emitter did with the node.
 - `--strict` refuses the workflow file when an error-severity diagnostic was
   reported; the file-less result then fails the run.
 - `--fail-on manual|warning` returns exit 5 when the threshold is exceeded,
@@ -92,7 +96,7 @@ info: azure-pipelines.yml:1:1: TRL-EMIT-0001: Invalid target combination prevent
 warning: azure-pipelines.yml:1:1: TRL-CONV-0003: Construct requires manual conversion
 warning: azure-pipelines.yml:7:5: TRL-CAT-0001: Task or action not in catalog
 converted -> out/.github/workflows/azure-pipelines.yml
-5 converted, 5 approximated, 2 manual
+coverage: 5 converted, 5 approximated, 2 manual; 8 emitted, 1 default, 2 placeholder, 1 dropped, 0 carried
 report: out/trasloco-convert-report.json
 ```
 
