@@ -587,3 +587,16 @@ func TestDotnetRejectsShellSyntax(t *testing.T) {
 		t.Error("plain project rejected")
 	}
 }
+
+func TestDockerPriorLoginTreatsAnyEarlierTaskAsALogin(t *testing.T) {
+	job := ir.Job{Steps: []ir.Step{
+		{Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "AzureCLI"}},
+		{Kind: ir.StepAction},
+	}}
+	if !dockerPriorLogin(job, 1) {
+		t.Fatal("an earlier task must block the Docker build mapping")
+	}
+	if dockerPriorLogin(job, 0) {
+		t.Fatal("the step itself is not an earlier login")
+	}
+}

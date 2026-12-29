@@ -815,10 +815,9 @@ func dockerPriorLogin(job ir.Job, stepIndex int) bool {
 				return true
 			}
 		case ir.StepAction:
-			if prior.Action != nil && strings.EqualFold(prior.Action.Provider, "azure-pipelines") &&
-				strings.HasPrefix(strings.ToLower(prior.Action.Name), "docker") {
-				return true
-			}
+			// Many tasks can log in (Docker, AzureCLI, third-party actions) and
+			// that cannot be proven otherwise, so any earlier task blocks the mapping.
+			return true
 		}
 	}
 	return false
