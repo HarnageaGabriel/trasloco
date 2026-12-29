@@ -14,6 +14,27 @@ Verify the ID on the source platform; IDs are not names.
 
 ## Example
 
+Selector input:
+
+```text
+github://Acme/id:missing#id:build
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0005", "severity": "error", "params": {}}
+{
+  "code": "TRL-SEL-0005",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "selector \"github://Acme/id:missing#id:build\" matched nothing",
+  "source": null,
+  "resource": null,
+  "remediation": "Verify the ID on the source platform; IDs are not names.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0005.md"
+}
+
 ```

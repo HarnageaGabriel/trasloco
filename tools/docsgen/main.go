@@ -79,7 +79,12 @@ func page(entry diag.Entry) string {
 		if entry.Example.ReportFinding {
 			diagnosticLabel = "Report finding"
 		}
-		fmt.Fprintf(&b, "Azure Pipelines input:\n\n```yaml\n%s\n```\n\n", entry.Example.ADO)
+		inputLabel, inputFence := "Azure Pipelines input", "yaml"
+		if entry.Area == "SEL" {
+			// A selector is a command-line value or selection-file line, not YAML.
+			inputLabel, inputFence = "Selector input", "text"
+		}
+		fmt.Fprintf(&b, "%s:\n\n```%s\n%s\n```\n\n", inputLabel, inputFence, entry.Example.ADO)
 		if entry.Example.GitHub != "" {
 			fmt.Fprintf(&b, "%s:\n\n```yaml\n%s\n```\n\n", outputLabel, entry.Example.GitHub)
 		} else {

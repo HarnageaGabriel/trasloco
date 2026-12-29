@@ -14,6 +14,27 @@ Check the path; limit is 100000 lines / 4 MiB.
 
 ## Example
 
+Selector input:
+
+```text
+missing-selection-file
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-SEL-0007", "severity": "error", "params": {}}
+{
+  "code": "TRL-SEL-0007",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "selection file \"missing-selection-file\": unreadable or exceeds 4 MiB",
+  "source": null,
+  "resource": null,
+  "remediation": "Check the path; limit is 100000 lines / 4 MiB.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0007.md"
+}
+
 ```
