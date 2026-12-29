@@ -551,11 +551,8 @@ func TestDockerServiceConnectionEmitsSafeLoginAndQualifiedImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Fragments[0].Steps) != 2 || out.Fragments[0].Steps[0].Step.Run != `printf '%s' "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" --username "$DOCKER_USERNAME" --password-stdin` {
+	if len(out.Fragments[0].Steps) != 1 || out.Fragments[0].Steps[0].Step.Run != "printf '%s' \"$DOCKER_PASSWORD\" | docker login \"$DOCKER_REGISTRY\" --username \"$DOCKER_USERNAME\" --password-stdin\ndocker build -f Dockerfile -t $DOCKER_REGISTRY/contoso/web:latest ." {
 		t.Fatalf("steps = %+v", out.Fragments[0].Steps)
-	}
-	if got := out.Fragments[0].Steps[1].Step.Run; got != "docker build -f Dockerfile -t $DOCKER_REGISTRY/contoso/web:latest ." {
-		t.Fatalf("build = %q", got)
 	}
 	if diff := cmp.Diff([]string{"ACR_SERVICE_CONNECTION_USERNAME", "ACR_SERVICE_CONNECTION_PASSWORD"}, out.Fragments[0].RequiredSecrets); diff != "" {
 		t.Fatalf("required secrets mismatch (-want +got):\n%s", diff)

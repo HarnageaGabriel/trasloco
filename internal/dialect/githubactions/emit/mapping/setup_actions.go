@@ -848,10 +848,12 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 		login.Step.If = dockerCredentialGuard
 		operation.Step.If = dockerCredentialGuard
 		fragment.Step.If = dockerCredentialGuard
+		if operation.Step.Run != "" {
+			login.Step.Run += "\n" + operation.Step.Run
+		}
 		fragment = &login
-		fragment.Additional = append(fragment.Additional, operation)
 		if command == "login" {
-			fragment.Additional = nil
+			fragment.Step.Run = strings.TrimSuffix(fragment.Step.Run, "\n")
 		}
 	}
 	if serviceConnection != "" {
