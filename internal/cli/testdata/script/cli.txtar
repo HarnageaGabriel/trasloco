@@ -21,6 +21,11 @@ stdout '^created: trasloco.yaml$'
 exec trasloco config validate
 stdout '^valid: trasloco.yaml$'
 
+# JSON output is honoured.
+trasloco --output json init other.yaml
+stdout '"created":"other.yaml"'
+cd ..
+
 # Invalid configuration includes the field path.
 ! trasloco --config invalid.yaml audit
 stderr 'source.auth.token'

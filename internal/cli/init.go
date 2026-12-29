@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,6 +35,9 @@ overwritten.`,
 			}
 			if err := createStarterConfig(path); err != nil {
 				return err
+			}
+			if a.output == OutputJSON || a.output == OutputJSONL {
+				return json.NewEncoder(a.io.Out).Encode(map[string]string{"created": path})
 			}
 			_, err := fmt.Fprintf(a.io.Out, "created: %s\n", path)
 			return err
