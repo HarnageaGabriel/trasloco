@@ -101,6 +101,7 @@ type Result struct {
 
 // Store owns a CAS directory and the SQLite request-key index.
 type Store struct {
+	staleDir string
 	dir      string
 	maxBytes int64
 	clock    clock.Clock
@@ -135,26 +136,14 @@ func Open(opts Options) (*Store, error) {
 			return nil, err
 		}
 	}
-	if err := os.MkdirAll(opts.Dir, 0o700); err != nil {
-		return nil, fmt.Errorf("create cache directory: %w", err)
-	}
-	activeDir := opts.Dir
-	otherDir := filepath.Join(opts.Dir, "encrypted")
-	if opts.Encrypt {
-		if err := purgeOwnedCache(opts.Dir); err != nil {
-			return nil, fmt.Errorf("remove plaintext cache: %w", err)
-		}
-		activeDir = otherDir
-	} else if err := purgeOwnedCache(otherDir); err != nil {
-		return nil, fmt.Errorf("remove encrypted cache: %w", err)
-	}
+	// Nothing touches the disk before first use: ensure purges and creates.
 	store := &Store{
-		dir: activeDir, maxBytes: opts.MaxBytes, clock: opts.Clock, onError: opts.OnError,
-		key: key, encrypt: opts.Encrypt,
+		dir: opts.Dir, staleDir: filepath.Join(opts.Dir, "encrypted"), maxBytes: opts.MaxBytes,
+		clock: opts.Clock, onError: opts.OnError, key: key, encrypt: opts.Encrypt,
 		pending: make(map[string]int64),
 	}
-	if err := os.MkdirAll(store.dir, 0o700); err != nil {
-		return nil, fmt.Errorf("create cache directory: %w", err)
+	if opts.Encrypt {
+		store.dir, store.staleDir = store.staleDir, store.dir
 	}
 	return store, nil
 }
@@ -231,6 +220,10 @@ func (s *Store) ensure(ctx context.Context) (*sql.DB, error) {
 	}
 	if s.db != nil {
 		return s.db, nil
+	}
+	// Fail closed: data written in the other mode must be gone before any use.
+	if err := purgeOwnedCache(s.staleDir); err != nil {
+		return nil, fmt.Errorf("remove cache of the other encryption mode: %w", err)
 	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create cache directory: %w", err)

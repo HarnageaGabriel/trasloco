@@ -163,6 +163,9 @@ func TestCacheModeSwitchPurgesOwnedDataOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := encrypted.Get(t.Context(), "plain"); err != nil {
+		t.Fatal(err)
+	}
 	if filesContain(t, dir, "plain canary") {
 		t.Fatal("plaintext canary survived switch to encrypted mode")
 	}
@@ -181,6 +184,9 @@ func TestCacheModeSwitchPurgesOwnedDataOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = plain.Close() }()
+	if _, _, err := plain.Get(t.Context(), "encrypted"); err != nil {
+		t.Fatal(err)
+	}
 	if filesContain(t, dir, "encrypted canary") {
 		t.Fatal("plaintext canary survived switch to plaintext mode")
 	}
@@ -543,7 +549,11 @@ func TestHelperErrorPaths(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(Options{Dir: blocked}); err == nil || !strings.Contains(err.Error(), "cache directory") {
+	unusable, err := Open(Options{Dir: blocked})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := unusable.Get(t.Context(), "k"); err == nil {
 		t.Fatalf("blocked directory error = %v", err)
 	}
 
