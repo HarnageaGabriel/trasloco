@@ -14,9 +14,9 @@ Use selectors with the same platform and host as `--from`.
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 ado://Other/Project/API
 ```
 

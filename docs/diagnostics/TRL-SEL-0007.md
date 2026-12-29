@@ -14,9 +14,9 @@ Check the path; limit is 100000 lines / 4 MiB.
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 missing-selection-file
 ```
 

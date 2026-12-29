@@ -14,9 +14,9 @@ Add at least one non-excluded selector.
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 !github://Acme/API
 ```
 

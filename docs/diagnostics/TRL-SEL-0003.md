@@ -14,9 +14,9 @@ Check spelling/case and that the credential can see the resource. Use `--strict-
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 github://Acme/Missing
 ```
 

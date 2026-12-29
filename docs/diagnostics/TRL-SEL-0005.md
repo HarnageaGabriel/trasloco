@@ -14,9 +14,9 @@ Verify the ID on the source platform; IDs are not names.
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 github://Acme/id:missing#id:build
 ```
 

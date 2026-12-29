@@ -14,9 +14,9 @@ Fix the selector per `selectors.md`; percent-encode special characters.
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 github://Acme/
 ```
 

@@ -14,9 +14,9 @@ Use a supported scheme: `ado`, `github`, `ghes`.
 
 ## Example
 
-Azure Pipelines input:
+Selector input:
 
-```yaml
+```text
 svn://Acme/API
 ```
 
