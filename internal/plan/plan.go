@@ -98,7 +98,7 @@ func Parse(data []byte, secretValues ...string) (Plan, error) {
 		return p, fmt.Errorf("plan: invalid fields: %w", err)
 	}
 	if p.SchemaVersion != CurrentSchemaVersion {
-		return p, fmt.Errorf("plan: unsupported schemaVersion %d", p.SchemaVersion)
+		return p, fmt.Errorf("TRL-PLAN-0004: unsupported schemaVersion %d; re-create the plan with this version of trasloco", p.SchemaVersion)
 	}
 	if p.ToolVersion == "" || p.CatalogVersion == "" || p.NamePolicyVersion == "" || !isSHA256Digest(p.ConfigurationDigest) {
 		return p, errors.New("plan: required metadata is missing")
@@ -109,12 +109,23 @@ func Parse(data []byte, secretValues ...string) (Plan, error) {
 	if p.SourceSnapshot.Algorithm != "sha256" || !isSHA256Digest(p.SourceSnapshot.Digest) {
 		return p, errors.New("plan: sourceSnapshot has invalid SHA-256 algorithm or digest")
 	}
+	seen := map[[2]string]bool{}
 	for i, o := range p.SourceSnapshot.Objects {
+		key := [2]string{o.ResourceRef, o.StableID}
+		if seen[key] {
+			return p, fmt.Errorf("plan: sourceSnapshot.objects[%d] is a duplicate", i)
+		}
+		seen[key] = true
 		if o.ResourceRef == "" || o.StableID == "" || o.Revision == "" || !isSHA256Digest(o.ContentDigest) {
 			return p, fmt.Errorf("plan: sourceSnapshot.objects[%d] is incomplete", i)
 		}
 	}
+	targets := map[string]bool{}
 	for i, t := range p.TargetPreconditions {
+		if targets[t.ResourceRef] {
+			return p, fmt.Errorf("plan: targetPreconditions[%d] is a duplicate", i)
+		}
+		targets[t.ResourceRef] = true
 		if t.ResourceRef == "" || (t.Existence != "present" && t.Existence != "absent") {
 			return p, fmt.Errorf("plan: targetPreconditions[%d] is invalid", i)
 		}
