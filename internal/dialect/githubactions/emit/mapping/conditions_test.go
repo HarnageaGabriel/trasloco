@@ -89,7 +89,7 @@ type stepCondition struct {
 func TestConditionStepVectors(t *testing.T) {
 	wantCodes := map[string][]string{
 		"EMITV-068": {"TRL-EXPR-0002"},
-		"EMITV-069": {"TRL-EXPR-0002", "TRL-EXPR-0002"},
+		"EMITV-069": {"TRL-EXPR-0002"},
 		"EMITV-070": {"TRL-EXPR-0004", "TRL-EXPR-0004"},
 	}
 	for _, vector := range loadConditionVectors(t) {
@@ -351,15 +351,26 @@ func TestConditionVariableVisibility(t *testing.T) {
 			t.Errorf("env key of %q = %q, want %q", name, lookup[strings.ToLower(name)], key)
 		}
 	}
-	for _, name := range []string{"nosuch", "Build.SourceBranch"} {
+	for _, name := range []string{"nosuch"} {
 		ref := exprRef(name)
 		if _, ok := renderVariable(ref.Ref, lookup); ok {
 			t.Errorf("variable %q rendered, want untranslatable", name)
 		}
 	}
+	for _, ref := range []*ir.RefExpr{
+		{Context: ir.RefVariables, Path: []string{"Build.SourceBranch"}},
+		{Context: ir.RefVariables, Path: []string{"Build", "SourceBranch"}},
+	} {
+		if got, ok := renderVariable(ref, lookup); !ok || got != "github.ref" {
+			t.Errorf("Build.SourceBranch = (%q, %v), want (github.ref, true)", got, ok)
+		}
+	}
 	// A job condition has no env context (GH-CX).
 	if _, ok := renderVariable(exprRef("mode").Ref, nil); ok {
 		t.Error("job condition rendered a variable reference")
+	}
+	if got, ok := renderVariable(&ir.RefExpr{Context: ir.RefVariables, Path: []string{"Build.SourceBranch"}}, nil); !ok || got != "github.ref" {
+		t.Errorf("job Build.SourceBranch = (%q, %v), want (github.ref, true)", got, ok)
 	}
 }
 
