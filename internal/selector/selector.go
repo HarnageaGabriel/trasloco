@@ -10,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
@@ -541,13 +542,14 @@ func glob(pattern, name, id string, ado bool) bool {
 		parts = append(parts, decode(part))
 	}
 	n := norm.NFC.String(name)
+	fold := asciiLower
 	if ado {
-		return globEqualFold(parts, n)
+		fold = simpleFold
 	}
 	for i := range parts {
-		parts[i] = asciiLower(parts[i])
+		parts[i] = fold(norm.NFC.String(parts[i]))
 	}
-	n = asciiLower(n)
+	n = fold(n)
 	if len(parts) == 1 {
 		return parts[0] == n
 	}
@@ -565,33 +567,15 @@ func glob(pattern, name, id string, ado bool) bool {
 	return true
 }
 
-func globEqualFold(parts []string, name string) bool {
-	pat, text := make([][]rune, len(parts)), []rune(name)
-	for i := range parts {
-		pat[i] = []rune(norm.NFC.String(parts[i]))
-	}
-	star, mark := -1, 0
-	pi, ni := 0, 0
-	for ni < len(text) {
-		switch {
-		case pi < len(pat) && len(pat[pi]) > 0 && strings.EqualFold(string(pat[pi][0]), string(text[ni])):
-			pat[pi] = pat[pi][1:]
-			ni++
-		case pi < len(pat) && len(pat[pi]) == 0 && pi < len(pat)-1:
-			star, mark = pi, ni
-			pi++
-		case star >= 0:
-			pi = star + 1
-			mark++
-			ni = mark
-		default:
-			return false
+// simpleFold maps each rune to the smallest member of its Unicode simple folding orbit.
+func simpleFold(value string) string {
+	return strings.Map(func(r rune) rune {
+		folded := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			folded = min(folded, next)
 		}
-	}
-	for pi < len(pat) && len(pat[pi]) == 0 {
-		pi++
-	}
-	return pi == len(pat)
+		return folded
+	}, value)
 }
 
 func asciiEqualFold(a, b string) bool { return asciiLower(a) == asciiLower(b) }
