@@ -80,6 +80,22 @@ func TestGitHubMatchingIsASCIICaseInsensitive(t *testing.T) {
 	}
 }
 
+func TestPercentEncodedStarIsLiteral(t *testing.T) {
+	inventory := []Repository{{Platform: "github", Organization: "Acme", Name: "*", ID: "literal"}, {Platform: "github", Organization: "Acme", Name: "API", ID: "api"}}
+	result, err := Resolve([]string{"github://Acme/%2A"}, nil, inventory)
+	if err != nil || len(result.Units) != 1 || result.Units[0].Repository.ID != "literal" {
+		t.Fatalf("literal star result=%+v err=%v", result, err)
+	}
+}
+
+func TestSortsEqualPipelineNamesByStableID(t *testing.T) {
+	inventory := []Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "repo", Pipelines: []Pipeline{{ID: "z", Name: "Build"}, {ID: "a", Name: "Build"}}}}
+	result, err := Resolve([]string{"github://Acme/API"}, nil, inventory)
+	if err != nil || len(result.Units) != 2 || result.Units[0].Pipeline.ID != "a" || result.Units[1].Pipeline.ID != "z" {
+		t.Fatalf("sorted result=%+v err=%v", result, err)
+	}
+}
+
 func TestStableIDsDoNotNormalizeNFC(t *testing.T) {
 	decomposed := "e\u0301"
 	inventory := []Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: decomposed}}
@@ -108,7 +124,7 @@ func TestSelectionFileLimitCountsPhysicalLines(t *testing.T) {
 func TestEndpointContainmentAndADOAliases(t *testing.T) {
 	inventory := []Repository{{Platform: "ado", Organization: "Acme", Project: "Payments", Name: "API", ID: "1"}}
 	result, err := Resolve([]string{"ado://Collection/Payments/API"}, nil, inventory, Endpoint{Platform: "ado", URL: "https://ado.example/tfs/Collection", Organization: "Acme", Aliases: []string{"Collection"}})
-	if err != nil || len(result.Units) != 1 {
+	if err != nil || len(result.Units) != 1 || len(result.Units[0].SelectorTexts) != 1 || result.Units[0].SelectorTexts[0] != "ado://Collection/Payments/API" {
 		t.Fatalf("alias result=%+v err=%v", result, err)
 	}
 	_, err = Resolve([]string{"ghes://other.test/Core/API"}, nil, nil, Endpoint{Platform: "ghes", URL: "https://git.acme.test"})

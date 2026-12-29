@@ -43,6 +43,7 @@ type Endpoint struct {
 // Selector is one parsed selector. ID is its one-based occurrence number.
 type Selector struct {
 	ID                                                              int
+	Original                                                        string
 	Exclude                                                         bool
 	Platform, Host, Organization, Project, Repository, RepositoryID string
 	Pipeline, PipelineID                                            string
@@ -50,9 +51,10 @@ type Selector struct {
 
 // Unit is one selected repository context, optionally narrowed to a pipeline.
 type Unit struct {
-	Repository  Repository
-	Pipeline    *Pipeline
-	SelectorIDs []int
+	Repository    Repository
+	Pipeline      *Pipeline
+	SelectorIDs   []int
+	SelectorTexts []string
 }
 
 // Result is deterministic regardless of inventory or selector order.
@@ -79,6 +81,7 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 			return Result{}, err
 		}
 		selector.ID = i + 1
+		selector.Original = entry
 		selectors = append(selectors, selector)
 	}
 	normalizedInventory := append([]Repository(nil), inventory...)
@@ -106,6 +109,7 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 	excluded := make(map[string]bool)
 	excludedUnits := make(map[string]bool)
 	positiveRepos := make(map[string][]int)
+	positiveRepoTexts := make(map[string][]string)
 	var diagnostics []diag.Diagnostic
 	for _, selector := range selectors {
 		matches := match(selector, normalizedInventory)
@@ -147,13 +151,16 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 				rkey := repoKey(unit.Repository)
 				if !containsInt(positiveRepos[rkey], selector.ID) {
 					positiveRepos[rkey] = append(positiveRepos[rkey], selector.ID)
+					positiveRepoTexts[rkey] = append(positiveRepoTexts[rkey], selector.Original)
 				}
 			}
 			if existing, ok := selected[key]; ok {
 				existing.SelectorIDs = append(existing.SelectorIDs, selector.ID)
+				existing.SelectorTexts = append(existing.SelectorTexts, selector.Original)
 				selected[key] = existing
 			} else {
 				unit.SelectorIDs = []int{selector.ID}
+				unit.SelectorTexts = []string{selector.Original}
 				selected[key] = unit
 			}
 		}
@@ -172,7 +179,7 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 		if !found {
 			for _, repository := range normalizedInventory {
 				if repoKey(repository) == rkey {
-					selected[rkey+"\x00"] = Unit{Repository: repository, SelectorIDs: ids}
+					selected[rkey+"\x00"] = Unit{Repository: repository, SelectorIDs: ids, SelectorTexts: positiveRepoTexts[rkey]}
 					break
 				}
 			}
@@ -188,7 +195,11 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 		if ak != bk {
 			return ak < bk
 		}
-		return repositoryID(a.Repository) < repositoryID(b.Repository)
+		ark, brk := repositoryID(a.Repository), repositoryID(b.Repository)
+		if ark != brk {
+			return ark < brk
+		}
+		return pipelineID(a) < pipelineID(b)
 	})
 	return result, nil
 }
@@ -425,6 +436,7 @@ func containsInt(values []int, want int) bool {
 }
 func repositoryID(r Repository) string { return r.Platform + "\x00" + r.Host + "\x00" + r.ID }
 func repoKey(r Repository) string      { return repositoryID(r) }
+
 func unitKey(u Unit) string {
 	pipeline := ""
 	if u.Pipeline != nil {
@@ -432,6 +444,14 @@ func unitKey(u Unit) string {
 	}
 	return repoKey(u.Repository) + "\x00" + pipeline
 }
+
+func pipelineID(u Unit) string {
+	if u.Pipeline == nil {
+		return ""
+	}
+	return u.Pipeline.ID
+}
+
 func render(s Selector) string { return s.Platform + "://" + s.Organization + "/" + s.Repository }
 func canonical(u Unit) string {
 	r := u.Repository
@@ -490,14 +510,20 @@ func glob(pattern, name, id string, ado bool) bool {
 	if strings.HasPrefix(pattern, "id:") {
 		return decodeID(pattern[3:]) == id
 	}
-	p, n := decode(pattern), norm.NFC.String(name)
-	if ado {
-		return globEqualFold(p, n)
+	parts := make([]string, 0, strings.Count(pattern, "*")+1)
+	for _, part := range strings.Split(pattern, "*") {
+		parts = append(parts, decode(part))
 	}
-	p, n = asciiLower(p), asciiLower(n)
-	parts := strings.Split(p, "*")
+	n := norm.NFC.String(name)
+	if ado {
+		return globEqualFold(parts, n)
+	}
+	for i := range parts {
+		parts[i] = asciiLower(parts[i])
+	}
+	n = asciiLower(n)
 	if len(parts) == 1 {
-		return p == n
+		return parts[0] == n
 	}
 	if !strings.HasPrefix(n, parts[0]) || !strings.HasSuffix(n, parts[len(parts)-1]) {
 		return false
@@ -513,16 +539,19 @@ func glob(pattern, name, id string, ado bool) bool {
 	return true
 }
 
-func globEqualFold(pattern, name string) bool {
-	pat, text := []rune(pattern), []rune(name)
+func globEqualFold(parts []string, name string) bool {
+	pat, text := make([][]rune, len(parts)), []rune(name)
+	for i := range parts {
+		pat[i] = []rune(norm.NFC.String(parts[i]))
+	}
 	star, mark := -1, 0
 	pi, ni := 0, 0
 	for ni < len(text) {
 		switch {
-		case pi < len(pat) && pat[pi] != '*' && strings.EqualFold(string(pat[pi]), string(text[ni])):
-			pi++
+		case pi < len(pat) && len(pat[pi]) > 0 && strings.EqualFold(string(pat[pi][0]), string(text[ni])):
+			pat[pi] = pat[pi][1:]
 			ni++
-		case pi < len(pat) && pat[pi] == '*':
+		case pi < len(pat) && len(pat[pi]) == 0 && pi < len(pat)-1:
 			star, mark = pi, ni
 			pi++
 		case star >= 0:
@@ -533,7 +562,7 @@ func globEqualFold(pattern, name string) bool {
 			return false
 		}
 	}
-	for pi < len(pat) && pat[pi] == '*' {
+	for pi < len(pat) && len(pat[pi]) == 0 {
 		pi++
 	}
 	return pi == len(pat)
