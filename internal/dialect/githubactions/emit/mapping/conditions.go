@@ -360,13 +360,6 @@ func renderEquality(call *ir.CallExpr, lookup map[string]string) (string, bool) 
 		}
 		return self + operator + literal, true
 	}
-	if isBuildReasonReference(left) && isStringLiteral(right) {
-		event, ok := buildReasonEvent(right.Literal.String)
-		if !ok {
-			return "", false
-		}
-		return "github.event_name" + operator + "'" + event + "'", true
-	}
 	leftText, ok := renderConditionArg(left, lookup)
 	if !ok {
 		return "", false
@@ -402,30 +395,11 @@ func renderRefMembership(call *ir.CallExpr) (string, bool) {
 		}
 		parts = append(parts, "github.ref"+comparison+quoted)
 	}
-	return strings.Join(parts, operator), true
+	return "(" + strings.Join(parts, operator) + ")", true
 }
 
 func isBuildSourceBranchReference(e *ir.Expr) bool {
 	return isReference(e) && e.Ref.Context == ir.RefVariables && strings.EqualFold(strings.Join(e.Ref.Path, "."), "Build.SourceBranch")
-}
-
-func isBuildReasonReference(e *ir.Expr) bool {
-	return isReference(e) && e.Ref.Context == ir.RefVariables && strings.EqualFold(strings.Join(e.Ref.Path, "."), "Build.Reason")
-}
-
-func buildReasonEvent(reason string) (string, bool) {
-	switch strings.ToLower(reason) {
-	case "individualci":
-		return "push", true
-	case "pullrequest":
-		return "pull_request", true
-	case "schedule":
-		return "schedule", true
-	case "manual":
-		return "workflow_dispatch", true
-	default:
-		return "", false
-	}
 }
 
 // renderConditionArg renders one operand, wrapped in parentheses when it is a

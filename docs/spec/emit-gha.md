@@ -378,7 +378,7 @@ Input is `Job.if` or `Step.if` (a `Cond`). Output is `if: ${{ <E> }}` written un
 | `in(variables['Build.SourceBranch'], 'a', ...)` / `notIn(...)` | `github.ref == 'a' || ...` / `github.ref != 'a' && ...` | Exact for string literals only; Azure and GitHub compare these strings case-insensitively (AZ-EXPR, GH-EX). Other `in`/`notIn` forms remain placeholders. |
 | `lt`, `le`, `gt`, `ge`, `format`, `join` | not translated | `TRL-EXPR-0002`, placeholder. Azure converts the right operand to the left type, GitHub coerces both to numbers (AZ-EXPR, GH-EX); no safe common form exists in M2-A. |
 | `variables['Build.SourceBranch']` or `variables.Build.SourceBranch` | `github.ref` | Exact: both platforms expose the fully-qualified ref that triggered the run (AZ-VAR, GH-CX); valid in step and job conditions. |
-| `variables['Build.Reason']` or `variables.Build.Reason` compared with `IndividualCI`, `BatchedCI`, `PullRequest`, `Schedule`, or `Manual` | `github.event_name` compared with `push`, `pull_request`, `schedule`, or `workflow_dispatch` | Exact event-name mappings (AZ-VAR, GH-EV, GH-CX). Other Azure reasons remain placeholders because GitHub has no exact `github.event_name` equivalent. |
+| `variables['Build.Reason']` or `variables.Build.Reason` | not translated | Placeholder: event names depend on which triggers are emitted, and `BatchedCI` is indistinguishable from `IndividualCI` (AZ-VAR, GH-EV, GH-CX). |
 | `variables['Build.SourceBranchName']` or `variables.Build.SourceBranchName` | not translated | Placeholder: Azure returns the last path segment, while GitHub `github.ref_name` returns the full short ref; no exact last-segment operation is available (AZ-VAR, GH-CX). |
 | `variables` reference `[N]` | `env.<P(N)>` | Rule 4, except the predefined `Build.SourceBranch` mapping above. |
 | `MacroExpr` or other contexts (`parameters`, `secrets`, `matrix`, `runner`, `run`, `dependencyOutputs`, `env` reference) | not translated | `TRL-EXPR-0002`, placeholder. `secrets` is not available in `steps.if` (GH-CX). |
@@ -2527,7 +2527,7 @@ All vectors of this group use the header `trigger: [main]`, `pool: vmImage: ubun
 | EMITV-073 | job conditions `failed()`, `always()`, `succeeded()` | `failure()`, `always()`, no `if` | none | AZ-COND, GH-EX |
 | EMITV-074 | job condition on a variable | job placeholder (`env` unavailable) | `TRL-EXPR-0002` | GH-CX |
 | EMITV-075 | job condition `failed('a')` | job placeholder | `TRL-EXPR-0002` | AZ-EXPR, GH-EX |
-| EMITV-084 | `Build.Reason` known event values and an unknown value | known values use `github.event_name`; unknown value is a placeholder | `TRL-EXPR-0002` | AZ-VAR, GH-EV, GH-CX |
+| EMITV-084 | `Build.Reason` known event values and an unknown value | all are placeholders | `TRL-EXPR-0002` x3 | AZ-VAR, GH-EV, GH-CX |
 | EMITV-085 | `contains`/`endsWith` on `Build.SourceBranch` | same predicates over `github.ref` | none | AZ-VAR, AZ-EXPR, GH-EX, GH-CX |
 | EMITV-086 | `in`/`notIn` on `Build.SourceBranch` with string literals | OR/AND equality comparisons over `github.ref` | none | AZ-EXPR, GH-EX, GH-CX |
 | EMITV-087 | `Build.SourceBranchName` comparison | step placeholder | `TRL-EXPR-0002` | AZ-VAR, GH-CX |
@@ -2952,8 +2952,8 @@ jobs:
   __default:
     steps:
       - {}
-      - if: "${{ always() && (github.event_name == 'pull_request') }}"
-      - if: "${{ always() && (github.event_name != 'workflow_dispatch') }}"
+      - placeholder: TRL-EXPR-0002
+      - placeholder: TRL-EXPR-0002
       - placeholder: TRL-EXPR-0002
 ```
 
@@ -2976,7 +2976,7 @@ jobs:
   __default:
     steps:
       - {}
-      - if: "${{ success() && (contains(github.ref, 'heads/')) }}"
+      - if: "${{ success() && contains(github.ref, 'heads/') }}"
       - if: "${{ always() && endsWith(github.ref, '/main') }}"
 ```
 
