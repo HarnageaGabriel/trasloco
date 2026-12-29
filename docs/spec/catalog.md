@@ -68,3 +68,10 @@ Hand-written mappings cite a `source`, declare fidelity and conditions, map
 inputs explicitly, and contain at least one inline test case. Unknown fields,
 duplicate names/majors, invalid runtimes, and dangling mapping references
 produce `TRL-CAT-0004` or `TRL-CAT-0005` diagnostics.
+
+`trasloco catalog coverage` reports one disposition for every cataloged task
+major. A task/version recognized by a GitHub Actions convert mapper (or with a
+hand-written mapping) is `convert`; an executable class A/B modernization
+program is `modernize`; a class C/D program is `manual`; and a task major with
+neither is `unsupported`. Text and JSON task arrays are sorted by task name and
+major.

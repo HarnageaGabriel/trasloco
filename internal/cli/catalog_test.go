@@ -143,6 +143,50 @@ func TestCatalogSearchPreservesContextErrors(t *testing.T) {
 	}
 }
 
+func TestCatalogCoverageFixture(t *testing.T) {
+	var out, errOut bytes.Buffer
+	a := &app{io: IO{Out: &out, Err: &errOut}, output: OutputJSON}
+	if err := runCatalogCoverageFS(context.Background(), a, catalogdata.FS); err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Totals struct {
+			Total, Convert, Modernize, Manual, Unsupported int
+		} `json:"totals"`
+		Tasks []struct {
+			Name, Disposition string
+			Major             int
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := report.Totals, struct{ Total, Convert, Modernize, Manual, Unsupported int }{224, 10, 10, 24, 180}; got != want {
+		t.Fatalf("coverage totals = %#v, want %#v", got, want)
+	}
+	if got, want := report.Tasks[0], struct {
+		Name, Disposition string
+		Major             int
+	}{"AndroidSigning", "manual", 2}; got != want {
+		t.Fatalf("first coverage task = %#v, want %#v", got, want)
+	}
+	if got, want := report.Tasks[len(report.Tasks)-1], struct {
+		Name, Disposition string
+		Major             int
+	}{"Xcode", "unsupported", 5}; got != want {
+		t.Fatalf("last coverage task = %#v, want %#v", got, want)
+	}
+
+	out.Reset()
+	a.output = OutputText
+	if err := runCatalogCoverageFS(context.Background(), a, catalogdata.FS); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out.String(), "total: 224; convert: 10; modernize: 10; manual: 24; unsupported: 180\nAndroidSigning@2: manual\n") {
+		t.Fatalf("unexpected coverage text prefix: %q", out.String()[:min(len(out.String()), 120)])
+	}
+}
+
 func canceledContext() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
