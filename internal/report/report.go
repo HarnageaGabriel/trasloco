@@ -85,6 +85,9 @@ func Decode(path string, data []byte) (Item, error) {
 	if err := dec.Decode(&raw); err != nil {
 		return Item{}, fmt.Errorf("%s: invalid JSON: %w", path, err)
 	}
+	if _, err := dec.Token(); err != io.EOF {
+		return Item{}, fmt.Errorf("%s: trailing data after the result", path)
+	}
 	if raw == nil {
 		return Item{}, fmt.Errorf("%s: result must be an object", path)
 	}

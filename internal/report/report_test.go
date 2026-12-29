@@ -30,3 +30,15 @@ func TestMarkdownEscapesUntrustedStrings(t *testing.T) {
 		t.Fatalf("unsafe Markdown: %s", out.String())
 	}
 }
+
+func TestDecodeRejectsTrailingData(t *testing.T) {
+	valid := `{"schemaVersion":1,"files":[],"diagnostics":[],"requiredSecrets":[],"dispositions":[],"totals":{}}`
+	if _, err := Decode("r.json", []byte(valid)); err != nil {
+		t.Fatal(err)
+	}
+	for _, extra := range []string{` {}`, ` ]`, ` x`} {
+		if _, err := Decode("r.json", []byte(valid+extra)); err == nil {
+			t.Errorf("accepted trailing %q", extra)
+		}
+	}
+}
