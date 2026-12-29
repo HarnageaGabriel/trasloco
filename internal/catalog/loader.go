@@ -38,6 +38,76 @@ type Catalog struct {
 	action         map[string]*LockedAction
 }
 
+// CoverageReport describes the available support for every cataloged task major.
+type CoverageReport struct {
+	Totals CoverageTotals `json:"totals"`
+	Tasks  []CoverageTask `json:"tasks"`
+}
+
+// CoverageTotals counts task majors by their effective support disposition.
+type CoverageTotals struct {
+	Total       int `json:"total"`
+	Convert     int `json:"convert"`
+	Modernize   int `json:"modernize"`
+	Manual      int `json:"manual"`
+	Unsupported int `json:"unsupported"`
+}
+
+// CoverageTask is the stable per-task-major coverage result.
+type CoverageTask struct {
+	Name        string `json:"name"`
+	Major       int    `json:"major"`
+	Disposition string `json:"disposition"`
+}
+
+// Coverage reports support using only loaded mappings and modernization programs.
+func (c *Catalog) Coverage() CoverageReport {
+	report := CoverageReport{Tasks: []CoverageTask{}}
+	for _, task := range c.Tasks {
+		for _, version := range task.Versions {
+			disposition := "unsupported"
+			if _, ok := c.Mapping(task.Name, version.Major); ok || convertTaskVersions[refKey(task.Name, version.Major)] {
+				disposition = "convert"
+			} else if modernization, ok := c.Modernization(task.Name, version.Major); ok {
+				if modernization.Class == "A" || modernization.Class == "B" {
+					disposition = "modernize"
+				}
+				if modernization.Class == "C" || modernization.Class == "D" {
+					disposition = "manual"
+				}
+			}
+			report.Tasks = append(report.Tasks, CoverageTask{Name: task.Name, Major: version.Major, Disposition: disposition})
+			report.Totals.Total++
+			switch disposition {
+			case "convert":
+				report.Totals.Convert++
+			case "modernize":
+				report.Totals.Modernize++
+			case "manual":
+				report.Totals.Manual++
+			default:
+				report.Totals.Unsupported++
+			}
+		}
+	}
+	sort.Slice(report.Tasks, func(i, j int) bool {
+		if fold(report.Tasks[i].Name) != fold(report.Tasks[j].Name) {
+			return fold(report.Tasks[i].Name) < fold(report.Tasks[j].Name)
+		}
+		return report.Tasks[i].Major < report.Tasks[j].Major
+	})
+	return report
+}
+
+// convertTaskVersions mirrors the task/version pairs recognized by the
+// GitHub Actions step mappers. Keep this list aligned with those mapper cases.
+var convertTaskVersions = map[string]bool{
+	"cache@2": true, "downloadpipelineartifact@1": true, "downloadpipelineartifact@2": true,
+	"dotnetcorecli@2": true, "nugetcommand@2": true, "nodetool@0": true,
+	"publishbuildartifacts@1": true, "publishpipelineartifact@1": true,
+	"usedotnet@2": true, "usepythonversion@0": true,
+}
+
 // Load reads available catalog files from fsys, validates them, and builds indexes.
 func Load(ctx context.Context, fsys fs.FS, collector *diag.Collector) (*Catalog, error) {
 	return load(ctx, fsys, collector, false)
