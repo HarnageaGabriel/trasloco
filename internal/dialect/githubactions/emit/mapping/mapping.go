@@ -199,8 +199,10 @@ type StepFragment struct {
 	// 4.1 rule 6), rendered only when Uses is set.
 	UsesComment string
 	// With and Env hold the step-level mapping entries.
-	With []Entry
-	Env  []Entry
+	With            []Entry
+	Env             []Entry
+	Additional      []StepFragment
+	RequiredSecrets []string
 }
 
 // Result is the complete output of one mapper.

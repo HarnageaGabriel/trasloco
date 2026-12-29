@@ -1434,7 +1434,7 @@ jobs:
 | EMITV-088 | `UseDotNet@2`: literal SDK version; runtime package | pinned setup-dotnet; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-DOTNET |
 | EMITV-089 | `DotNetCoreCLI@2`: build with a literal project and safe flags; test default result publishing | `dotnet build` run step; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
 | EMITV-091 | `NuGetCommand@2` restore on a Windows runner: literal solution with flags or a nuget.config; internal feed | two `nuget restore` run steps; third step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
-| EMITV-092 | `Docker@2` build without a logged-in registry: literal repository, Dockerfile, context, tags and arguments; build with a service connection | `docker build` run step; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOCKER, GH-RUN |
+| EMITV-092 | `Docker@2` build without a logged-in registry; literal service connection for `build`, `login`, `push` and `buildAndPush` | `docker build` run step; service connection emits a password-stdin login followed by a registry-qualified operation | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOCKER, GH-RUN |
 
 #### EMITV-036
 
@@ -2159,7 +2159,15 @@ jobs:
       - {}
       - shell: bash
         run: docker build -f src/Dockerfile --build-arg CONFIG=Release -t contoso/web:1.0 -t contoso/web:latest src
-      - placeholder: TRL-CONV-0003
+      - name: Login to container registry
+        env:
+          DOCKER_REGISTRY: ${{ vars.CONTOSO_ACR_REGISTRY }}
+          DOCKER_USERNAME: ${{ secrets.CONTOSO_ACR_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.CONTOSO_ACR_PASSWORD }}
+        shell: bash
+        run: printf '%s' "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" --username "$DOCKER_USERNAME" --password-stdin
+      - shell: bash
+        run: docker build -f Dockerfile -t $DOCKER_REGISTRY/contoso/web:$GITHUB_RUN_ID .
 ```
 
 ### 7.5 Variables, environment and secrets

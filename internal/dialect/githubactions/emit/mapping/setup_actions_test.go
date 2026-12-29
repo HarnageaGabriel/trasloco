@@ -12,6 +12,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestSetupActions(t *testing.T) {
@@ -470,7 +471,6 @@ func TestDockerBuildRejectsUnsafeOrUnsupported(t *testing.T) {
 		{"login", [][2]string{{"command", "login"}}, nil, nil},
 		{"buildAndPush", [][2]string{{"command", "buildAndPush"}}, nil, nil},
 		{"missing command", valid[1:], nil, nil},
-		{"service connection", with([2]string{"containerRegistry", "acr"}), nil, nil},
 		{"earlier docker step", with(), []ir.Step{priorDocker}, nil},
 		{"earlier login script", with(), []ir.Step{priorScript}, nil},
 		{"job container", with(), nil, &ir.Container{Image: "node:20"}},
@@ -538,6 +538,28 @@ func TestDockerBuildAllowsUnrelatedEarlierScript(t *testing.T) {
 		}
 	}
 	t.Fatalf("missing outcome %s", id)
+}
+
+func TestDockerServiceConnectionEmitsSafeLoginAndQualifiedImage(t *testing.T) {
+	var inputs ir.OrderedMapBuilder[ir.Expr]
+	for _, input := range [][2]string{{"command", "build"}, {"containerRegistry", "acr-service-connection"}, {"repository", "contoso/web"}, {"Dockerfile", "Dockerfile"}, {"tags", "latest"}} {
+		inputs.Set(input[0], ir.StringLiteral(input[1]))
+	}
+	pipeline := newPipeline("ci").withJob("build").build()
+	pipeline.Jobs[0].Steps = []ir.Step{{ID: "docker", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2", With: inputs.Build()}}}
+	out, err := Run(pipeline, stepsMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Fragments[0].Steps) != 2 || out.Fragments[0].Steps[0].Step.Run != `printf '%s' "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" --username "$DOCKER_USERNAME" --password-stdin` {
+		t.Fatalf("steps = %+v", out.Fragments[0].Steps)
+	}
+	if got := out.Fragments[0].Steps[1].Step.Run; got != "docker build -f Dockerfile -t $DOCKER_REGISTRY/contoso/web:latest ." {
+		t.Fatalf("build = %q", got)
+	}
+	if diff := cmp.Diff([]string{"ACR_SERVICE_CONNECTION_USERNAME", "ACR_SERVICE_CONNECTION_PASSWORD"}, out.Fragments[0].RequiredSecrets); diff != "" {
+		t.Fatalf("required secrets mismatch (-want +got):\n%s", diff)
+	}
 }
 
 func TestSetupActionSpecVectors(t *testing.T) {

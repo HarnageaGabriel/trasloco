@@ -9,6 +9,7 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
+	"github.com/HarnageaGabriel/trasloco/internal/naming"
 )
 
 const (
@@ -644,12 +645,17 @@ func (m stepsMapper) mapNuGetAction(job ir.Job, step ir.Step, id string) (Outcom
 
 const githubRunIDTag = "$GITHUB_RUN_ID"
 
-// mapDockerAction maps Docker@2 command build only when the job cannot already
-// have a logged-in container registry: no containerRegistry input and no
-// earlier Docker@* or script step that could log in. Azure qualifies build
-// image names with any logged-in registry, so an unproven registry state stays
-// a placeholder. push, login, buildAndPush and service connections stay
-// placeholders, and image labels Azure adds are reported as an approximation.
+func isDockerCommand(command string) bool {
+	switch strings.ToLower(command) {
+	case "login", "push", "build", "buildandpush":
+		return true
+	default:
+		return false
+	}
+}
+
+// mapDockerAction maps the safe Docker@2 command subset. A literal service
+// connection is represented by GitHub vars/secrets; its host is never guessed.
 func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id string) (Outcome, *StepFragment, bool) {
 	action := step.Action
 	if !strings.EqualFold(action.Provider, "azure-pipelines") || !strings.EqualFold(action.Name, "Docker") || action.Version != "2" {
@@ -675,19 +681,28 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 	if strings.Contains(step.Name, "${{") {
 		finding(expressionDelimiterCode, map[string]any{"field": "name"})
 	}
-	if command, present := action.With.Get("command"); !present {
+	command := ""
+	if value, present := action.With.Get("command"); !present {
 		finding(manualConversionCode, map[string]any{"input": "command"})
-	} else if text, valid := setupLiteral(command); !valid || !strings.EqualFold(text, "build") {
+	} else if text, valid := setupLiteral(value); !valid || !isDockerCommand(text) {
 		finding(manualConversionCode, map[string]any{"input": "command"})
+	} else {
+		command = strings.ToLower(text)
 	}
+	serviceConnection := ""
 	if value, present := action.With.Get("containerRegistry"); present {
 		text, valid := setupLiteral(value)
-		if !valid || text != "" {
+		if !valid || text == "" {
 			finding(manualConversionCode, map[string]any{"input": "containerRegistry"})
+		} else {
+			serviceConnection = text
 		}
 	}
-	if dockerPriorLogin(job, stepIndex) {
+	if serviceConnection == "" && dockerPriorLogin(job, stepIndex) {
 		finding(manualConversionCode, map[string]any{"difference": "an earlier step may leave a logged-in container registry"})
+	}
+	if command != "build" && serviceConnection == "" {
+		finding(manualConversionCode, map[string]any{"difference": "Docker push/login requires a literal containerRegistry service connection"})
 	}
 	allowed := map[string]bool{
 		"command": true, "containerRegistry": true, "repository": true,
@@ -708,19 +723,20 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 		}
 	}
 	dockerfile := ""
-	if value, present := action.With.Get("Dockerfile"); !present {
-		// The default **/Dockerfile needs a repository search.
-		finding(manualConversionCode, map[string]any{"input": "Dockerfile"})
-	} else if text, valid := setupLiteral(value); !valid || !shellSafePath(text) {
-		finding(manualConversionCode, map[string]any{"input": "Dockerfile"})
-	} else {
-		dockerfile = text
+	if command == "build" || command == "buildandpush" {
+		if value, present := action.With.Get("Dockerfile"); !present {
+			finding(manualConversionCode, map[string]any{"input": "Dockerfile"})
+		} else if text, valid := setupLiteral(value); !valid || !shellSafePath(text) {
+			finding(manualConversionCode, map[string]any{"input": "Dockerfile"})
+		} else {
+			dockerfile = text
+		}
 	}
 	context := ""
 	if dockerfile != "" {
 		context = path.Dir(dockerfile)
 	}
-	if value, present := action.With.Get("buildContext"); present {
+	if value, present := action.With.Get("buildContext"); present && (command == "build" || command == "buildandpush") {
 		text, valid := setupLiteral(value)
 		switch {
 		case !valid:
@@ -733,7 +749,7 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 		}
 	}
 	repository := ""
-	if value, present := action.With.Get("repository"); present {
+	if value, present := action.With.Get("repository"); present && command != "login" {
 		text, valid := setupLiteral(value)
 		if !valid || !dockerRepository(text) {
 			finding(manualConversionCode, map[string]any{"input": "repository"})
@@ -743,19 +759,19 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 	}
 	var tags []string
 	buildIDTag := false
-	if value, present := action.With.Get("tags"); present {
+	if value, present := action.With.Get("tags"); present && command != "login" {
 		var ok bool
 		tags, buildIDTag, ok = dockerTags(value)
 		if !ok {
 			finding(manualConversionCode, map[string]any{"input": "tags"})
 		}
-	} else {
+	} else if command != "login" {
 		// task.json defaults tags to $(Build.BuildId).
 		tags = []string{githubRunIDTag}
 		buildIDTag = true
 	}
 	var arguments []string
-	if value, present := action.With.Get("arguments"); present {
+	if value, present := action.With.Get("arguments"); present && (command == "build" || command == "buildandpush") {
 		text, valid := setupLiteral(value)
 		if !valid {
 			finding(manualConversionCode, map[string]any{"input": "arguments"})
@@ -771,23 +787,75 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 	if len(findings) > 0 {
 		return placeholder()
 	}
-	parts := []string{"docker", "build", "-f", dockerfile}
-	parts = append(parts, arguments...)
+	registryVar, usernameSecret, passwordSecret := "", "", ""
+	if serviceConnection != "" {
+		decision, err := naming.NormalizeSecretName("docker-service-connection:"+serviceConnection, serviceConnection, 0)
+		if err != nil || decision.TargetName == "" {
+			finding(manualConversionCode, map[string]any{"input": "containerRegistry"})
+			return placeholder()
+		}
+		base := decision.TargetName
+		registryVar, usernameSecret, passwordSecret = base+"_REGISTRY", base+"_USERNAME", base+"_PASSWORD"
+	}
+	image := repository
+	if registryVar != "" {
+		image = "$DOCKER_REGISTRY/" + repository
+	}
+	buildParts := []string{"docker", "build", "-f", dockerfile}
+	buildParts = append(buildParts, arguments...)
 	if repository != "" {
 		if len(tags) == 0 {
-			parts = append(parts, "-t", repository)
+			buildParts = append(buildParts, "-t", image)
 		} else {
 			for _, tag := range tags {
-				parts = append(parts, "-t", repository+":"+tag)
+				buildParts = append(buildParts, "-t", image+":"+tag)
 			}
 		}
 	}
-	parts = append(parts, context)
-	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Shell: "bash", Run: strings.Join(parts, " ")}}
+	buildParts = append(buildParts, context)
+	run := ""
+	switch command {
+	case "build":
+		run = strings.Join(buildParts, " ")
+	case "push":
+		for _, tag := range tags {
+			if run != "" {
+				run += "\n"
+			}
+			run += "docker push " + image + ":" + tag
+		}
+	case "buildandpush":
+		run = strings.Join(buildParts, " ")
+		for _, tag := range tags {
+			run += "\ndocker push " + image + ":" + tag
+		}
+	case "login":
+		run = ""
+	}
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Shell: "bash", Run: run}}
 	if step.Name != step.ID {
 		fragment.Step.Name = step.Name
 	}
-	// shortcut: Azure image labels and image qualification are omitted, revisit when metadata labels or registry qualification are mapped
+	if serviceConnection != "" {
+		operation := *fragment
+		login := StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{
+			Name: "Login to container registry", Shell: "bash",
+			Run: `printf '%s' "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" --username "$DOCKER_USERNAME" --password-stdin`,
+		}, Env: []Entry{
+			{Node: id, Key: "DOCKER_REGISTRY", Value: model.String("${{ vars." + registryVar + " }}")},
+			{Node: id, Key: "DOCKER_USERNAME", Value: model.String("${{ secrets." + usernameSecret + " }}")},
+			{Node: id, Key: "DOCKER_PASSWORD", Value: model.String("${{ secrets." + passwordSecret + " }}")},
+		}, RequiredSecrets: []string{usernameSecret, passwordSecret}}
+		fragment = &login
+		fragment.Additional = append(fragment.Additional, operation)
+		if command == "login" {
+			fragment.Additional = nil
+		}
+	}
+	if serviceConnection != "" {
+		finding(approximationCode, map[string]any{"difference": "set GitHub var " + registryVar + " and secrets " + usernameSecret + " and " + passwordSecret + " for Azure service connection " + serviceConnection})
+	}
+	// shortcut: Azure image labels are not emitted, revisit when metadata labels are mapped
 	finding(approximationCode, map[string]any{"difference": "Azure Docker@2 image labels (pipeline, source and base image metadata) are not emitted"})
 	if repository != "" && buildIDTag {
 		finding(approximationCode, map[string]any{"difference": "Azure Build.BuildId tags become the GitHub run id through GITHUB_RUN_ID"})
