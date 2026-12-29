@@ -79,7 +79,8 @@
                       "exitClass":  "usage",
                       "remediation":  "Fix the selector per `selectors.md`; percent-encode special characters.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"github://Acme/","github":"","output":"{\n  \"code\": \"TRL-SEL-0001\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"empty selector segment\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Fix the selector per `selectors.md`; percent-encode special characters.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0001.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-SEL-0002",
@@ -89,7 +90,8 @@
                       "exitClass":  "usage",
                       "remediation":  "Use a supported scheme: `ado`, `github`, `ghes`.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"svn://Acme/API","github":"","output":"{\n  \"code\": \"TRL-SEL-0002\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"unknown platform scheme\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Use a supported scheme: `ado`, `github`, `ghes`.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0002.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-SEL-0003",
@@ -99,7 +101,8 @@
                       "exitClass":  "none",
                       "remediation":  "Check spelling/case and that the credential can see the resource. Use `--strict-selectors` to make this an error.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"github://Acme/Missing","github":"","output":"{\n  \"code\": \"TRL-SEL-0003\",\n  \"severity\": \"warning\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"selector \\\"github://Acme/Missing\\\" matched nothing\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Check spelling/case and that the credential can see the resource. Use `--strict-selectors` to make this an error.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0003.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-SEL-0004",
@@ -109,7 +112,8 @@
                       "exitClass":  "usage",
                       "remediation":  "Add at least one non-excluded selector.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"!github://Acme/API","github":"","output":"{\n  \"code\": \"TRL-SEL-0004\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"selection has no include entries\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Add at least one non-excluded selector.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0004.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-SEL-0005",
@@ -119,7 +123,8 @@
                       "exitClass":  "usage",
                       "remediation":  "Verify the ID on the source platform; IDs are not names.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"github://Acme/id:missing#id:build","github":"","output":"{\n  \"code\": \"TRL-SEL-0005\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"selector \\\"github://Acme/id:missing#id:build\\\" matched nothing\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Verify the ID on the source platform; IDs are not names.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0005.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-SEL-0006",
@@ -139,7 +144,8 @@
                       "exitClass":  "usage",
                       "remediation":  "Check the path; limit is 100000 lines / 4 MiB.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"missing-selection-file","github":"","output":"{\n  \"code\": \"TRL-SEL-0007\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"selection file \\\"missing-selection-file\\\": unreadable or exceeds 4 MiB\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Check the path; limit is 100000 lines / 4 MiB.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0007.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-SEL-0008",
@@ -149,7 +155,8 @@
                       "exitClass":  "usage",
                       "remediation":  "Use selectors with the same platform and host as `--from`.",
                       "since":  "0.1.0",
-                      "status":  "active"
+                      "status":  "active",
+                      "example":  {"ado":"ado://Other/Project/API","github":"","output":"{\n  \"code\": \"TRL-SEL-0008\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"selector \\\"ado://Other/Project/API\\\" is outside the configured source endpoint\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Use selectors with the same platform and host as `--from`.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-SEL-0008.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-AUTH-0001",
@@ -403,10 +410,10 @@
                       "title":  "YAML alias expansion limit exceeded",
                       "severity":  "error",
                       "exitClass":  "error",
-                      "remediation":  "Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.",
-                      "since":  "0.1.0",
                       "status":  "active",
+                      "since":  "0.1.0",
                       "example":  {"ado":"a: &a [*a]\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0007\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"YAML alias expansion limit exceeded\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 1,\n    \"col\": 8,\n    \"endLine\": 1,\n    \"endCol\": 10,\n    \"offset\": 7,\n    \"endOffset\": 9\n  },\n  \"resource\": null,\n  \"remediation\": \"Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0007.md\",\n  \"params\": {\n    \"expanded\": 10001,\n    \"limit\": 10000\n  }\n}\n"},
+                      "remediation":  "Reduce or remove aliases so the YAML document can be expanded safely, then rerun the conversion.",
                       "params":  [
                                      "expanded",
                                      "limit"
