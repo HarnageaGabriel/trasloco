@@ -23,7 +23,7 @@ stdout '^valid: trasloco.yaml$'
 
 # JSON output is honoured.
 trasloco --output json init other.yaml
-stdout '"created":"other.yaml"'
+stdout '"created": "other.yaml"'
 cd ..
 
 # Invalid configuration includes the field path.

@@ -37,7 +37,11 @@ overwritten.`,
 				return err
 			}
 			if a.output == OutputJSON || a.output == OutputJSONL {
-				return json.NewEncoder(a.io.Out).Encode(map[string]string{"created": path})
+				enc := json.NewEncoder(a.io.Out)
+				if a.output == OutputJSON {
+					enc.SetIndent("", "  ")
+				}
+				return enc.Encode(map[string]string{"created": path})
 			}
 			_, err := fmt.Fprintf(a.io.Out, "created: %s\n", path)
 			return err
