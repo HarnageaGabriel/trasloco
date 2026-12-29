@@ -1,0 +1,22 @@
+# Configuration validation
+
+Use `trasloco config validate [path]` to validate one configuration file
+against the embedded schema and the semantic rules in `internal/config`.
+
+When `path` is omitted, the command uses `--config`, then `TRASLOCO_CONFIG`,
+then `trasloco.yaml`. Environment variables and command-line configuration
+overrides are not merged into this check. A successful check prints `valid:`
+and the selected path.
+
+Invalid configuration diagnostics are written to stderr with field paths, for
+example `source.auth: method "token" requires exactly one of tokenEnv or
+tokenFile`. Values from the configuration file, including secret values, are
+never printed.
+
+Exit codes:
+
+- `0`: the file is valid.
+- `64`: the file is missing, cannot be parsed, or fails schema/semantic
+  validation; this also covers invalid command syntax.
+
+Files larger than 20 MiB are rejected.

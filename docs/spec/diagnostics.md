@@ -194,26 +194,26 @@ Validation rules: unique `code`; `area` matches code; `status != active` require
 
 | Code | Sev | Fid | Exit | Title | Remediation |
 |---|---|---|---|---|---|
-| TRL-EXPR-0001 | error | - | E | Expression syntax error | Fix the expression at the reported column. |
-| TRL-EXPR-0002 | warning | nm | B | Expression function has no target equivalent | Rewrite the logic manually; the step is emitted as a failing placeholder. |
-| TRL-EXPR-0003 | warning | ap | - | Expression evaluation phase differs on target | Review: compile-time vs runtime evaluation semantics differ. |
-| TRL-EXPR-0004 | warning | un | - | Expression cannot be translated | Rewrite manually; original text kept in a comment. |
-| TRL-EXPR-0005 | error | - | E | Expression type error | Fix operand types per the dialect rules. |
+| TRL-EXPR-0001 | error | - | E | Expression syntax error | Fix the Azure Pipelines expression at the reported position: correct its syntax, function names and argument count, use status functions only where their arguments and context are valid, and place each `${{ elseif }}`/`${{ else }}` directive directly after an `if` or `elseif` as a mapping key. |
+| TRL-EXPR-0002 | warning | nm | B | Expression function has no target equivalent | Rewrite the condition or `env` value with an expression the emitter translates (supported functions of literals and step-visible variables for `condition`, or a literal or secrets reference for `env`), or replace the affected step or job manually; it is emitted as a failing placeholder. |
+| TRL-EXPR-0003 | warning | ap | - | Expression evaluation phase differs on target | Review the translated expression: its evaluation phase (compile time or runtime) differs from Azure Pipelines, so verify the value is available when GitHub Actions evaluates it or move the logic into a step. |
+| TRL-EXPR-0004 | warning | un | - | Expression cannot be translated | Rewrite the condition using portable Azure Pipelines expressions that GitHub Actions supports, or replace the affected step or job manually; the condition is retained as opaque text and the node is emitted as a failing placeholder. |
+| TRL-EXPR-0005 | error | - | E | Expression type error | Fix the value at the reported position: give it the type or shape the field accepts (mapping, list, scalar, or string template path), resolve expression type errors, remove runtime expressions and unexpanded directives from compile-time-only positions, and avoid unsupported `each`/`insert` directives or excessive nesting; then rerun the conversion. |
 
 ### TPL
 
 | Code | Sev | Fid | Exit | Title | Remediation |
 |---|---|---|---|---|---|
-| TRL-TPL-0001 | error | - | E | Template not found | Check the path, `@alias` and `ref`. |
-| TRL-TPL-0002 | error | - | E | Template cycle detected | Remove the circular `template:` reference. |
-| TRL-TPL-0003 | error | - | E | Template limit exceeded | Reduce nesting/size; limits: 100 files, 100 levels, 20 MiB. |
-| TRL-TPL-0004 | warning | nm | B | Cross-repository template cannot be resolved | Grant read access or provide the repo via `--template-repo`; pipeline is blocked. |
-| TRL-TPL-0005 | error | - | E | Template parameter type mismatch | Fix the value passed to the parameter. |
-| TRL-TPL-0006 | warning | nm | B | Template path is dynamic | Make the path static or convert manually. |
-| TRL-TPL-0007 | error | - | E | Template repository alias is unknown | Declare the alias under resources.repositories and map it to a source root. |
-| TRL-TPL-0008 | error | - | E | Template parameter is unknown or missing | Pass only declared parameters and supply every parameter that has no default. |
-| TRL-TPL-0009 | error | - | E | Template does not define the requested content | Reference a template whose top-level key matches the place it is used (steps, jobs, stages or variables). |
-| TRL-TPL-0010 | warning | - | - | Duplicate mapping key produced by template expansion | Remove the duplicate; the last value wins in the resolved output. |
+| TRL-TPL-0001 | error | - | E | Template not found | Use a repository-relative path that exists, stays inside the repository root, and parses as YAML; check any `@alias` and `ref` on the `template:` reference and rerun the conversion. |
+| TRL-TPL-0002 | error | - | E | Template cycle detected | Remove the circular `template:` reference shown in `params.chain` so no template includes itself directly or indirectly, then rerun the conversion. |
+| TRL-TPL-0003 | error | - | E | Template limit exceeded | Reduce template nesting, included file count, or expansion size so it stays within the limit reported in `params.limit` (defaults: 100 levels, 100 files, 20 MiB), then rerun the conversion. |
+| TRL-TPL-0004 | warning | nm | B | Cross-repository template cannot be resolved | Grant the converter read access to the referenced repository and provide its contents at the mapped source root, then rerun the conversion; the pipeline stays blocked until the cross-repository template resolves. |
+| TRL-TPL-0005 | error | - | E | Template parameter type mismatch | Change the value passed for `params.parameter`, or its declared default, so that it matches the declared type and, when the template defines allowed values, is one of those values, then rerun the conversion. |
+| TRL-TPL-0006 | warning | nm | B | Template path is dynamic | Replace the dynamic `template:` path with a static repository-relative path so the template can be resolved, or convert the affected step or job manually. |
+| TRL-TPL-0007 | error | - | E | Template repository alias is unknown | Declare the template repository alias reported in `params.alias` under `resources.repositories` and map it to a source root, then rerun the conversion. |
+| TRL-TPL-0008 | error | - | E | Template parameter is unknown or missing | Pass only declared template parameters and supply a value for `params.parameter` when it has no default, then rerun the conversion. |
+| TRL-TPL-0009 | error | - | E | Template does not define the requested content | Make the referenced template define the top-level section matching the place it is used (the plural of `params.kind`: `steps`, `jobs`, or `stages`), then rerun the conversion. |
+| TRL-TPL-0010 | warning | - | - | Duplicate mapping key produced by template expansion | Remove or rename the duplicate key reported in `params.key` so expansion produces it once; when duplicates occur, the last value wins. |
 
 ### VAR
 

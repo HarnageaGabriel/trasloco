@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
@@ -19,6 +21,32 @@ func TestMain(m *testing.M) {
 	})
 }
 
+func TestConfigValidate(t *testing.T) {
+	dir := t.TempDir()
+	valid := filepath.Join(dir, "valid.yaml")
+	if err := os.WriteFile(valid, []byte("version: 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if got := Execute(context.Background(), []string{"config", "validate", valid}, IO{Out: &out, Err: &errOut}); got != ExitOK {
+		t.Fatalf("valid config exit = %d, stderr: %s", got, errOut.String())
+	}
+
+	invalid := filepath.Join(dir, "invalid.yaml")
+	secret := "supersecret-value"
+	if err := os.WriteFile(invalid, []byte("version: 1\nsource:\n  url: https://user:"+secret+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errOut.Reset()
+	if got := Execute(context.Background(), []string{"config", "validate", invalid}, IO{Out: &out, Err: &errOut}); got != ExitUsage {
+		t.Fatalf("invalid config exit = %d, stderr: %s", got, errOut.String())
+	}
+	if strings.Contains(errOut.String(), secret) {
+		t.Fatalf("validation output leaked secret: %s", errOut.String())
+	}
+}
+
 func TestScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{Dir: "testdata/script"})
 }
@@ -32,6 +60,7 @@ func TestExitCodes(t *testing.T) {
 		{"success", []string{"version"}, ExitOK},
 		{"unknown flag", []string{"--unknown"}, ExitUsage},
 		{"stub", []string{"init"}, ExitError},
+		{"catalog lint", []string{"catalog", "lint"}, ExitOK},
 		{"invalid config", []string{"--config", "testdata/script/invalid.yaml", "audit"}, ExitError},
 	}
 	for _, tt := range tests {
