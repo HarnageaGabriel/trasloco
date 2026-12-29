@@ -151,13 +151,67 @@ func mapStrategy(job ir.Job) (*model.Strategy, []Entry, bool) {
 }
 
 func matrixMacrosSupported(job ir.Job) bool {
+	keys := job.Matrix.Legs[0].Values
+	macroSupported := func(expr ir.Expr) bool {
+		if expr.Kind != ir.ExprMacro || expr.Macro == nil {
+			return true
+		}
+		for key := range keys.All() {
+			if strings.EqualFold(key, expr.Macro.Name) {
+				return false
+			}
+		}
+		return true
+	}
+	checkExprs := func(step ir.Step) bool {
+		for _, expr := range step.Env.All() {
+			if !macroSupported(expr) {
+				return false
+			}
+		}
+		if step.Action != nil {
+			for _, expr := range step.Action.With.All() {
+				if !macroSupported(expr) {
+					return false
+				}
+			}
+		}
+		if step.Checkout != nil && !macroSupported(step.Checkout.Ref) {
+			return false
+		}
+		if step.ArtifactPublish != nil && !macroSupported(step.ArtifactPublish.Path) {
+			return false
+		}
+		if step.ArtifactRestore != nil && !macroSupported(step.ArtifactRestore.Path) {
+			return false
+		}
+		if step.Cache != nil {
+			if !macroSupported(step.Cache.Key) {
+				return false
+			}
+			for _, expr := range step.Cache.RestoreKeys {
+				if !macroSupported(expr) {
+					return false
+				}
+			}
+			for _, expr := range step.Cache.Paths {
+				if !macroSupported(expr) {
+					return false
+				}
+			}
+		}
+		return true
+	}
 	for _, step := range job.Steps {
+		if !checkExprs(step) {
+			return false
+		}
 		if step.Run == nil {
 			continue
 		}
 		for _, ref := range step.Run.MacroRefs {
 			found := false
-			for key := range job.Matrix.Legs[0].Values.All() {
+			for key := range keys.All() {
 				if strings.EqualFold(key, ref.Name) {
 					found = true
 					break

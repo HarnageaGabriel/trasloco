@@ -39,6 +39,13 @@ type mergedEntry struct {
 func (m *mergedMap) put(node, key string, value *goyaml.Node) error {
 	if previous, ok := m.entries[key]; ok {
 		if previous.node != node {
+			if matrixJobVariableShadow(previous.node, node) {
+				m.entries[key] = mergedEntry{node: node, value: value}
+				return nil
+			}
+			if matrixJobVariableShadow(node, previous.node) {
+				return nil
+			}
 			return fmt.Errorf("mapping: key %q written by %q and %q", key, previous.node, node)
 		}
 		m.entries[key] = mergedEntry{node: node, value: value}
@@ -50,6 +57,16 @@ func (m *mergedMap) put(node, key string, value *goyaml.Node) error {
 	m.keys = append(m.keys, key)
 	m.entries[key] = mergedEntry{node: node, value: value}
 	return nil
+}
+
+// matrixJobVariableShadow applies Azure's job-over-matrix precedence for the
+// projected environment name without relaxing unrelated mapping collisions.
+func matrixJobVariableShadow(matrixNode, variableNode string) bool {
+	if !strings.HasSuffix(matrixNode, "#matrix") {
+		return false
+	}
+	jobNode := strings.TrimSuffix(matrixNode, "#matrix")
+	return strings.HasPrefix(variableNode, "variable:"+jobNode+"/")
 }
 
 // node builds the ordered mapping node of the merged entries.
