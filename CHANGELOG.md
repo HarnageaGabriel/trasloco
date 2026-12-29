@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added offline `trasloco report <result.json>...` rendering for convert and
+  modernize results, with deterministic Markdown or JSON output.
+
 - Added a fake-provider HTTP conformance harness covering pagination, transient
   retries, authentication, and credential-free cross-origin redirects (#206).
 - Added the context-aware `internal/repomigrate` interface and deterministic
