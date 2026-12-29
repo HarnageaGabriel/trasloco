@@ -1,6 +1,7 @@
 package mapping
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
@@ -152,60 +153,30 @@ func mapStrategy(job ir.Job) (*model.Strategy, []Entry, bool) {
 
 func matrixMacrosSupported(job ir.Job) bool {
 	keys := job.Matrix.Legs[0].Values
-	macroSupported := func(expr ir.Expr) bool {
-		if expr.Kind != ir.ExprMacro || expr.Macro == nil {
-			return true
+	// Only run scripts are rewritten, so a matrix macro anywhere else (inputs,
+	// working directory, names, variables...) would reach GitHub unexpanded.
+	rest := job
+	rest.Matrix = nil
+	rest.Steps = append([]ir.Step(nil), job.Steps...)
+	for i := range rest.Steps {
+		if rest.Steps[i].Run != nil {
+			run := *rest.Steps[i].Run
+			run.Script, run.MacroRefs = "", nil
+			rest.Steps[i].Run = &run
 		}
-		for key := range keys.All() {
-			if strings.EqualFold(key, expr.Macro.Name) {
-				return false
-			}
-		}
-		return true
 	}
-	checkExprs := func(step ir.Step) bool {
-		for _, expr := range step.Env.All() {
-			if !macroSupported(expr) {
-				return false
-			}
-		}
-		if step.Action != nil {
-			for _, expr := range step.Action.With.All() {
-				if !macroSupported(expr) {
-					return false
-				}
-			}
-		}
-		if step.Checkout != nil && !macroSupported(step.Checkout.Ref) {
+	encoded, err := json.Marshal(rest)
+	if err != nil {
+		return false
+	}
+	text := strings.ToLower(string(encoded))
+	for key := range keys.All() {
+		name := strings.ToLower(key)
+		if strings.Contains(text, "$("+name+")") || strings.Contains(text, `"macro":{"name":"`+name+`"`) {
 			return false
 		}
-		if step.ArtifactPublish != nil && !macroSupported(step.ArtifactPublish.Path) {
-			return false
-		}
-		if step.ArtifactRestore != nil && !macroSupported(step.ArtifactRestore.Path) {
-			return false
-		}
-		if step.Cache != nil {
-			if !macroSupported(step.Cache.Key) {
-				return false
-			}
-			for _, expr := range step.Cache.RestoreKeys {
-				if !macroSupported(expr) {
-					return false
-				}
-			}
-			for _, expr := range step.Cache.Paths {
-				if !macroSupported(expr) {
-					return false
-				}
-			}
-		}
-		return true
 	}
 	for _, step := range job.Steps {
-		if !checkExprs(step) {
-			return false
-		}
 		if step.Run == nil {
 			continue
 		}
