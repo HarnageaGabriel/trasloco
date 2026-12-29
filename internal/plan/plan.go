@@ -8,12 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"sort"
-	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/HarnageaGabriel/trasloco/internal/ir"
+	"github.com/HarnageaGabriel/trasloco/internal/redact"
+	"golang.org/x/mod/semver"
 )
 
 const (
@@ -36,7 +37,9 @@ type Plan struct {
 
 // SourceSnapshot contains the source objects used to produce a plan.
 type SourceSnapshot struct {
-	Objects []SourceObject `json:"objects"`
+	Algorithm string         `json:"algorithm"`
+	Digest    string         `json:"digest"`
+	Objects   []SourceObject `json:"objects"`
 }
 
 // SourceObject is the stable source tuple used for staleness checks.
@@ -61,13 +64,23 @@ type TargetPrecondition struct {
 type Drift struct{ Code, ResourceRef, Field string }
 
 // Parse strictly parses a current-version plan JSON document.
-func Parse(data []byte) (Plan, error) {
+func Parse(data []byte, secretValues ...string) (Plan, error) {
 	var p Plan
 	if len(data) == 0 || len(data) > MaxInputSize {
 		return p, fmt.Errorf("plan: input exceeds %d bytes", MaxInputSize)
 	}
 	if !utf8.Valid(data) {
 		return p, errors.New("plan: invalid UTF-8")
+	}
+	redactor := redact.New()
+	for _, secret := range secretValues {
+		if secret != "" && strings.Contains(string(data), secret) {
+			return p, errors.New("TRL-PLAN-0006: plan contains forbidden content")
+		}
+		redactor.Add(secret)
+	}
+	if redactor.Contains(string(data)) {
+		return p, errors.New("TRL-PLAN-0006: plan contains forbidden content")
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
@@ -89,11 +102,17 @@ func Parse(data []byte) (Plan, error) {
 	if p.SchemaVersion != CurrentSchemaVersion {
 		return p, fmt.Errorf("plan: unsupported schemaVersion %d", p.SchemaVersion)
 	}
-	if p.ToolVersion == "" || p.CatalogVersion == "" || p.NamePolicyVersion == "" || p.ConfigurationDigest == "" {
+	if p.ToolVersion == "" || p.CatalogVersion == "" || p.NamePolicyVersion == "" || !isSHA256Digest(p.ConfigurationDigest) {
 		return p, errors.New("plan: required metadata is missing")
 	}
+	if !semver.IsValid(normalizeSemver(p.ToolVersion)) {
+		return p, errors.New("plan: toolVersion must be semantic-version text")
+	}
+	if p.SourceSnapshot.Algorithm != "sha256" || !isSHA256Digest(p.SourceSnapshot.Digest) {
+		return p, errors.New("plan: sourceSnapshot has invalid SHA-256 algorithm or digest")
+	}
 	for i, o := range p.SourceSnapshot.Objects {
-		if o.ResourceRef == "" || o.StableID == "" || o.Revision == "" || o.ContentDigest == "" {
+		if o.ResourceRef == "" || o.StableID == "" || o.Revision == "" || !isSHA256Digest(o.ContentDigest) {
 			return p, fmt.Errorf("plan: sourceSnapshot.objects[%d] is incomplete", i)
 		}
 	}
@@ -147,7 +166,7 @@ func DigestJSON(data []byte) (string, error) {
 // ComparePreconditions returns deterministic drift diagnostics for two plans.
 func ComparePreconditions(planned, actual Plan) []Drift {
 	var out []Drift
-	if planned.CatalogVersion != actual.CatalogVersion || planned.NamePolicyVersion != actual.NamePolicyVersion || !sameToolMajorMinor(planned.ToolVersion, actual.ToolVersion) {
+	if planned.CatalogVersion != actual.CatalogVersion || planned.NamePolicyVersion != actual.NamePolicyVersion || planned.ConfigurationDigest != actual.ConfigurationDigest || !sameToolMajorMinor(planned.ToolVersion, actual.ToolVersion) {
 		out = append(out, Drift{"TRL-PLAN-0003", "", "plan metadata"})
 	}
 	pm, am := sourceMap(planned.SourceSnapshot.Objects), sourceMap(actual.SourceSnapshot.Objects)
@@ -184,9 +203,22 @@ func ComparePreconditions(planned, actual Plan) []Drift {
 }
 
 func sameToolMajorMinor(a, b string) bool {
-	pa := strings.Split(strings.TrimPrefix(a, "v"), ".")
-	pb := strings.Split(strings.TrimPrefix(b, "v"), ".")
-	return len(pa) >= 2 && len(pb) >= 2 && pa[0] == pb[0] && pa[1] == pb[1]
+	a, b = normalizeSemver(a), normalizeSemver(b)
+	return semver.IsValid(a) && semver.IsValid(b) && semver.MajorMinor(a) == semver.MajorMinor(b)
+}
+
+func normalizeSemver(value string) string { return "v" + strings.TrimPrefix(value, "v") }
+
+func isSHA256Digest(value string) bool {
+	if len(value) != len("sha256:")+64 || !strings.HasPrefix(value, "sha256:") {
+		return false
+	}
+	for _, c := range value[len("sha256:"):] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func sourceMap(in []SourceObject) map[string]SourceObject {
@@ -277,6 +309,11 @@ func validateRequired(raw any) error {
 	if !ok {
 		return errors.New("plan: sourceSnapshot must be an object")
 	}
+	for _, key := range []string{"algorithm", "digest", "objects"} {
+		if _, ok := snapshot[key]; !ok {
+			return fmt.Errorf("plan: sourceSnapshot missing %q", key)
+		}
+	}
 	objects, ok := snapshot["objects"].([]any)
 	if !ok {
 		return errors.New("plan: sourceSnapshot.objects must be an array")
@@ -299,123 +336,5 @@ func validateRequired(raw any) error {
 }
 
 func canonical(v any) ([]byte, error) {
-	switch x := v.(type) {
-	case nil:
-		return []byte("null"), nil
-	case bool:
-		if x {
-			return []byte("true"), nil
-		}
-		return []byte("false"), nil
-	case string:
-		return jsonString(x), nil
-	case json.Number:
-		return []byte(jcsNumber(x)), nil
-	case []any:
-		var b bytes.Buffer
-		b.WriteByte('[')
-		for i, e := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			c, err := canonical(e)
-			if err != nil {
-				return nil, err
-			}
-			b.Write(c)
-		}
-		b.WriteByte(']')
-		return b.Bytes(), nil
-	case map[string]any:
-		keys := make([]string, 0, len(x))
-		for k := range x {
-			keys = append(keys, k)
-		}
-		sort.Slice(keys, func(i, j int) bool { return utf16Less(keys[i], keys[j]) })
-		var b bytes.Buffer
-		b.WriteByte('{')
-		for i, k := range keys {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			b.Write(jsonString(k))
-			b.WriteByte(':')
-			c, err := canonical(x[k])
-			if err != nil {
-				return nil, err
-			}
-			b.Write(c)
-		}
-		b.WriteByte('}')
-		return b.Bytes(), nil
-	default:
-		data, err := json.Marshal(x)
-		if err != nil {
-			return nil, err
-		}
-		d := json.NewDecoder(bytes.NewReader(data))
-		d.UseNumber()
-		var y any
-		if err = d.Decode(&y); err != nil {
-			return nil, err
-		}
-		return canonical(y)
-	}
-}
-
-func jsonString(s string) []byte {
-	var b bytes.Buffer
-	e := json.NewEncoder(&b)
-	e.SetEscapeHTML(false)
-	_ = e.Encode(s)
-	return bytes.TrimSuffix(b.Bytes(), []byte{'\n'})
-}
-
-func utf16Less(a, b string) bool {
-	x, y := utf16.Encode([]rune(a)), utf16.Encode([]rune(b))
-	for i := 0; i < len(x) && i < len(y); i++ {
-		if x[i] != y[i] {
-			return x[i] < y[i]
-		}
-	}
-	return len(x) < len(y)
-}
-
-func jcsNumber(n json.Number) string {
-	f, err := strconv.ParseFloat(string(n), 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-		return string(n)
-	}
-	if f == 0 {
-		return "0"
-	}
-	s := strconv.FormatFloat(f, 'e', -1, 64)
-	parts := strings.Split(s, "e")
-	mant := parts[0]
-	exp, _ := strconv.Atoi(parts[1])
-	sign := ""
-	if strings.HasPrefix(mant, "-") {
-		sign, mant = "-", mant[1:]
-	}
-	digits := strings.ReplaceAll(mant, ".", "")
-	point := strings.Index(mant, ".")
-	if point < 0 {
-		point = len(mant)
-	}
-	point += exp
-	if point >= -6 && point < 21 {
-		if point <= 0 {
-			return sign + "0." + strings.Repeat("0", -point) + digits
-		}
-		if point >= len(digits) {
-			return sign + digits + strings.Repeat("0", point-len(digits))
-		}
-		return sign + digits[:point] + "." + digits[point:]
-	}
-	return sign + mant + "e" + func() string {
-		if exp >= 0 {
-			return "+" + strconv.Itoa(exp)
-		}
-		return strconv.Itoa(exp)
-	}()
+	return ir.Canonical(v)
 }
