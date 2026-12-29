@@ -191,7 +191,9 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Pipeline.concurrency` | none | unsupported | GH-WS | `dropped`, `TRL-CONV-0002`. |
 | trigger `push` | `on.push` (5.2) | exact, or approximated when a pattern is widened (5.3) | AZ-TRG, GH-EV | See 5.2 for tags and the tag guard. |
 | trigger `pr` | `on.pull_request` (5.2) | exact | AZ-PR, AZ-GH, GH-EV | Activity types are the GitHub default (`opened`, `synchronize`, `reopened`); Azure fires on PR creation and new commits to the source branch. VERIFY-20 (a confirmed difference makes this approximated with `TRL-CONV-0001`). |
-| trigger `schedule`, `manual`, `upstream`, `webhook`, `other` | none | needs-manual (`schedule`, `manual`), unsupported (others) | GH-EV | `dropped`; `TRL-CONV-0003` for `schedule`/`manual`, `TRL-CONV-0005` for the rest. |
+| trigger `schedule` | `on.schedule` | exact only for UTC, `always: true`, no branch/path filters; otherwise needs-manual | GH-EV | Each exact cron is emitted; `TRL-CONV-0003` for timezone, `always: false`, filters or malformed schedule. |
+| trigger `manual` | `on.workflow_dispatch` | exact | GH-EV | Duplicate manual nodes coalesce to one event. |
+| trigger `upstream`, `webhook`, `other` and external resource triggers | none | unsupported | GH-EV | `dropped` with `TRL-CONV-0005`; repository resource triggers are never widened into the workflow's own `push`. |
 | `Trigger.filters.branches/tags/paths` | `branches`, `branches-ignore`, `tags`, `paths`, `paths-ignore` | exact or approximated | GH-WS | Section 5.3. |
 | `Stage` | none (GitHub has no stages) | exact | AZ-JOBS | Dependencies become job `needs` (5.4); a non-default stage `if` makes its jobs placeholders. |
 | `Job` | `jobs.<id>` | exact | GH-WS | ID from naming.md; name per 4.1 rule 5. |
@@ -234,6 +236,8 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 7. **Pull requests.** `pull_request` filters match the pull request's base branch (GH-EV); Azure matches the target branch (AZ-GH, "PR triggers"). `pull_request` has no tag filter; tag filters on a `pr` trigger are `dropped` with `TRL-CONV-0005`. The pull-request build is the merge commit on both platforms (AZ-GH; GH-EV).
 8. A `pr` trigger absent from the IR produces no `pull_request` event or new diagnostic. Repository-dependent synthesis belongs to the reader ([normalize-ado.md](normalize-ado.md), AZ-GH, AZ-PR); synthetic PR triggers are emitted normally.
 9. Reader losses (`batch`, `autoCancel`, `drafts`, display names) are `carried`.
+10. A schedule is emitted only when its cron is non-empty, its time zone is `Etc/UTC`, `always` was true (`onlyIfChanged` is false), and it has no filters. GitHub schedules run on the default branch and do not support Azure's change-only or branch-filtered schedule semantics. All other schedules are dropped with `TRL-CONV-0003`.
+11. `manual` maps to the empty `workflow_dispatch` event. Resource triggers have no exact equivalent in GitHub Actions and remain diagnostics; a repository resource trigger must never become the workflow repository's `push` event.
 
 ### 5.3 Glob translation
 
@@ -454,7 +458,7 @@ Body blocks, by info string:
 | EMITV-015 | pattern with `?` (exclude) | exclusion dropped | `TRL-EMIT-0007` | GH-WS |
 | EMITV-016 | pattern with literal `+` | escaped `\+`, quoted | none | GH-WS |
 | EMITV-017 | push and pr triggers | full golden, `push` before `pull_request` | none | GH-WS, GH-EV |
-| EMITV-018 | `schedules` plus a push trigger | schedule not emitted | `TRL-CONV-0003` | GH-EV |
+| EMITV-018 | `schedules` plus a push trigger, with a branch filter | schedule not emitted | `TRL-CONV-0003` | GH-EV |
 | EMITV-019 | `batch`, `autoCancel`, `drafts` | emitted filters only, no `concurrency` | none (losses carried) | AZ-TRG, AZ-PR |
 
 #### EMITV-001
