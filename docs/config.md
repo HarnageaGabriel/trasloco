@@ -29,6 +29,10 @@ When `output.encryptCache` is true, `TRASLOCO_CACHE_KEY` is required and must
 be base64 encoding of exactly 32 random bytes. The key is never stored, logged,
 or echoed; a missing or malformed key is a configuration error.
 
+With encryption enabled, the response cache uses AES-256-GCM. This protects
+cached response contents at rest; it does not change the cache directory or
+share the key between processes.
+
 Processes sharing a cache directory must use the same encryption mode. A
 still-running process using the other mode can recreate its cache files after a
 mode switch.
