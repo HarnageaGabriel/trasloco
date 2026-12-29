@@ -3,7 +3,12 @@
 `trasloco audit <dir>` is a read-only, offline inventory of Azure Pipelines
 YAML files below one directory. It does not load migration configuration, call
 Azure DevOps, GitHub, or any other network service, and never writes below the
-scanned directory. Online inventory is out of scope.
+scanned directory. Online inventory is not implemented.
+
+When a scanned pipeline uses the predefined Azure condition variable
+`variables['Build.SourceBranch']` or `variables.Build.SourceBranch`, the GitHub
+Actions emitter maps it to `github.ref`. The complete condition mapping is in
+[emit-gha.md](emit-gha.md#510-conditions).
 
 ## Inputs and traversal
 
