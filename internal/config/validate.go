@@ -2,10 +2,12 @@ package config
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -153,6 +155,10 @@ func dedupe(in []FieldError) []FieldError {
 
 // Validate runs the schema and the semantic rules against a typed Config.
 func Validate(cfg *Config) error {
+	return validateWithKey(cfg, func() (string, bool) { return os.LookupEnv("TRASLOCO_CACHE_KEY") })
+}
+
+func validateWithKey(cfg *Config, lookup func() (string, bool)) error {
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("encode configuration: %w", err)
@@ -170,6 +176,13 @@ func Validate(cfg *Config) error {
 		problems = append(problems, ve.Problems...)
 	}
 	problems = append(problems, semantic(cfg)...)
+	if cfg.Output.EncryptCache {
+		raw, ok := lookup()
+		key, err := base64.StdEncoding.DecodeString(raw)
+		if !ok || err != nil || len(key) != 32 {
+			problems = append(problems, FieldError{Path: "output.encryptCache", Message: "requires TRASLOCO_CACHE_KEY as base64-encoded 32 random bytes"})
+		}
+	}
 	if len(problems) == 0 {
 		return nil
 	}
@@ -216,9 +229,6 @@ func semantic(cfg *Config) []FieldError {
 		if s.Kind == "env" && s.Path != "" {
 			add(path+".path", "is not allowed when kind is \"env\"")
 		}
-	}
-	if cfg.Output.EncryptCache {
-		add("output.encryptCache", "is not implemented yet (ADR 0008); remove it or set it to false")
 	}
 	return p
 }

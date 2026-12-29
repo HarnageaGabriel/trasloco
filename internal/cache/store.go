@@ -14,9 +14,15 @@
 package cache
 
 import (
+	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -45,6 +51,8 @@ const (
 	schemaVersion = 2
 )
 
+var encryptedPrefix = []byte("TRASLOCO-CACHE-ENC\x00")
+
 const schema = `
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID;
 INSERT OR IGNORE INTO meta(k, v) VALUES('version', 2), ('total_bytes', 0);
@@ -68,6 +76,7 @@ type Options struct {
 	Dir      string
 	MaxBytes int64
 	Clock    clock.Clock
+	Encrypt  bool
 	// OnError receives non-fatal internal errors. It may be nil and must not block.
 	OnError func(error)
 }
@@ -92,10 +101,13 @@ type Result struct {
 
 // Store owns a CAS directory and the SQLite request-key index.
 type Store struct {
+	staleDir string
 	dir      string
 	maxBytes int64
 	clock    clock.Clock
 	onError  func(error)
+	key      []byte
+	encrypt  bool
 
 	initMu sync.Mutex
 	db     *sql.DB
@@ -116,10 +128,24 @@ func Open(opts Options) (*Store, error) {
 	if opts.Clock == nil {
 		opts.Clock = clock.Real{}
 	}
-	return &Store{
-		dir: opts.Dir, maxBytes: opts.MaxBytes, clock: opts.Clock, onError: opts.OnError,
+	var key []byte
+	if opts.Encrypt {
+		var err error
+		key, err = decodeCacheKey(os.Getenv("TRASLOCO_CACHE_KEY"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	// Nothing touches the disk before first use: ensure purges and creates.
+	store := &Store{
+		dir: opts.Dir, staleDir: filepath.Join(opts.Dir, "encrypted"), maxBytes: opts.MaxBytes,
+		clock: opts.Clock, onError: opts.OnError, key: key, encrypt: opts.Encrypt,
 		pending: make(map[string]int64),
-	}, nil
+	}
+	if opts.Encrypt {
+		store.dir, store.staleDir = store.staleDir, store.dir
+	}
+	return store, nil
 }
 
 func (s *Store) report(err error) {
@@ -195,6 +221,10 @@ func (s *Store) ensure(ctx context.Context) (*sql.DB, error) {
 	if s.db != nil {
 		return s.db, nil
 	}
+	// Fail closed: data written in the other mode must be gone before any use.
+	if err := purgeOwnedCache(s.staleDir); err != nil {
+		return nil, fmt.Errorf("remove cache of the other encryption mode: %w", err)
+	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create cache directory: %w", err)
 	}
@@ -240,6 +270,18 @@ func (s *Store) ensure(ctx context.Context) (*sql.DB, error) {
 	return db, nil
 }
 
+func purgeOwnedCache(dir string) error {
+	for _, name := range []string{databaseName, databaseName + "-wal", databaseName + "-shm"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove %s: %w", name, err)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "cas")); err != nil {
+		return fmt.Errorf("remove CAS: %w", err)
+	}
+	return nil
+}
+
 func touch0600(path string) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600) // #nosec G304 -- fixed filename in the cache directory.
 	if err != nil {
@@ -255,7 +297,7 @@ func (s *Store) Get(ctx context.Context, key string) (Result, bool, error) {
 	if err != nil {
 		return Result{}, false, err
 	}
-	entry, ok, err := loadEntry(ctx, db, key)
+	entry, ok, err := s.loadEntry(ctx, db, key)
 	if err != nil || !ok {
 		return Result{}, false, err
 	}
@@ -275,11 +317,21 @@ func (s *Store) Get(ctx context.Context, key string) (Result, bool, error) {
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			s.drop(ctx, key)
-			return Result{}, false, nil
+			return Result{}, false, cacheMissError()
 		}
 		return Result{}, false, fmt.Errorf("read cached body: %w", err)
 	}
-	if sum := sha256.Sum256(body); hex.EncodeToString(sum[:]) != entry.SHA256 {
+	if s.encrypt {
+		if !bytes.HasPrefix(body, encryptedPrefix) {
+			return Result{}, false, cacheMissError()
+		}
+		body = body[len(encryptedPrefix):]
+		opened, openErr := s.open(body, []byte("body\x00"+key))
+		if openErr != nil || !hmac.Equal(cacheMAC(s.key, opened, key), mustHex(entry.SHA256)) {
+			return Result{}, false, cacheMissError()
+		}
+		body = opened
+	} else if sum := sha256.Sum256(body); hex.EncodeToString(sum[:]) != entry.SHA256 {
 		s.drop(ctx, key)
 		s.removeBody(entry.SHA256)
 		s.report(errors.New("cache: body failed integrity check; entry dropped"))
@@ -299,7 +351,7 @@ func validDigest(digest string) bool {
 	return err == nil
 }
 
-func loadEntry(ctx context.Context, db *sql.DB, key string) (Entry, bool, error) {
+func (s *Store) loadEntry(ctx context.Context, db *sql.DB, key string) (Entry, bool, error) {
 	var (
 		entry            Entry
 		stored, accessed int64
@@ -316,11 +368,32 @@ func loadEntry(ctx context.Context, db *sql.DB, key string) (Entry, bool, error)
 	}
 	entry.StoredAt, entry.AccessedAt = time.Unix(0, stored).UTC(), time.Unix(0, accessed).UTC()
 	if len(rawHeader) > 0 {
+		if bytes.HasPrefix(rawHeader, encryptedPrefix) {
+			if !s.encrypt {
+				return Entry{}, false, cacheMissError()
+			}
+			rawHeader = rawHeader[len(encryptedPrefix):]
+			opened, openErr := s.open(rawHeader, []byte("header\x00"+key))
+			if openErr != nil {
+				return Entry{}, false, cacheMissError()
+			}
+			rawHeader = opened
+		} else if s.encrypt {
+			return Entry{}, false, cacheMissError()
+		}
 		if err := json.Unmarshal(rawHeader, &entry.Header); err != nil {
 			return Entry{}, false, fmt.Errorf("decode cached header: %w", err)
 		}
 	}
+	if s.encrypt {
+		entry.ETag = entry.Header.Get("ETag")
+		entry.LastModified = entry.Header.Get("Last-Modified")
+	}
 	return entry, true, nil
+}
+
+func loadEntry(ctx context.Context, db *sql.DB, key string) (Entry, bool, error) {
+	return (&Store{}).loadEntry(ctx, db, key)
 }
 
 // touch records an access time; the index is updated in batches.
@@ -474,16 +547,26 @@ func (s *Store) Put(ctx context.Context, key string, statusCode int, header http
 	if err != nil {
 		return Entry{}, err
 	}
-	sum := sha256.Sum256(body)
-	digest := hex.EncodeToString(sum[:])
-	if err := s.writeCAS(digest, body); err != nil {
+	storedBody := body
+	if s.encrypt {
+		storedBody, err = s.seal(body, []byte("body\x00"+key))
+		if err != nil {
+			return Entry{}, err
+		}
+		storedBody = append(encryptedPrefix, storedBody...)
+	}
+	digest := contentDigest(s.key, body, s.encrypt, key)
+	if err := s.writeCAS(digest, storedBody); err != nil {
 		return Entry{}, err
 	}
 	now := s.clock.Now().UTC()
 	kept := allowlistHeader(header)
 	entry := Entry{
 		SHA256: digest, ETag: kept.Get("ETag"), LastModified: kept.Get("Last-Modified"),
-		StoredAt: now, AccessedAt: now, StatusCode: statusCode, Header: kept, Size: int64(len(body)),
+		StoredAt: now, AccessedAt: now, StatusCode: statusCode, Header: kept, Size: int64(len(storedBody)),
+	}
+	if s.encrypt {
+		entry.ETag, entry.LastModified = "", ""
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -530,6 +613,13 @@ func (s *Store) putTx(ctx context.Context, tx *sql.Tx, key string, entry *Entry)
 	rawHeader, err := json.Marshal(entry.Header)
 	if err != nil {
 		return nil, fmt.Errorf("encode cached header: %w", err)
+	}
+	if s.encrypt {
+		rawHeader, err = s.seal(rawHeader, []byte("header\x00"+key))
+		if err != nil {
+			return nil, err
+		}
+		rawHeader = append(encryptedPrefix, rawHeader...)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO entries(key, sha, etag, last_modified, stored_at, accessed_at, status, header, size)
 VALUES(?,?,?,?,?,?,?,?,?)
@@ -619,6 +709,64 @@ func (s *Store) Close() error {
 		return nil
 	}
 	return errors.Join(s.flush(context.Background(), db), db.Close())
+}
+
+func decodeCacheKey(raw string) ([]byte, error) {
+	key, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(key) != 32 {
+		return nil, errors.New("TRASLOCO_CACHE_KEY must be base64-encoded 32 random bytes")
+	}
+	return key, nil
+}
+
+func contentDigest(key, body []byte, encrypted bool, identity string) string {
+	if !encrypted {
+		sum := sha256.Sum256(body)
+		return hex.EncodeToString(sum[:])
+	}
+	return hex.EncodeToString(cacheMAC(key, body, identity))
+}
+
+func cacheMAC(key, body []byte, identity string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write(body)
+	mac.Write([]byte("\x00" + identity))
+	return mac.Sum(nil)
+}
+
+func mustHex(raw string) []byte {
+	decoded, _ := hex.DecodeString(raw)
+	return decoded
+}
+
+func cacheMissError() error { return nil }
+
+func (s *Store) seal(plain, aad []byte) ([]byte, error) {
+	block, err := aes.NewCipher(s.key)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, fmt.Errorf("generate cache nonce: %w", err)
+	}
+	return aead.Seal(nonce, nonce, plain, aad), nil
+}
+
+func (s *Store) open(ciphertext, aad []byte) ([]byte, error) {
+	block, err := aes.NewCipher(s.key)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil || len(ciphertext) < aead.NonceSize() {
+		return nil, errors.New("invalid encrypted cache entry")
+	}
+	return aead.Open(nil, ciphertext[:aead.NonceSize()], ciphertext[aead.NonceSize():], aad)
 }
 
 // Revalidate applies validators from a cached entry to request.

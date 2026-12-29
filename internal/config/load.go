@@ -38,6 +38,7 @@ const (
 // reservedEnv lists TRASLOCO_* variables consumed elsewhere (not configuration).
 var reservedEnv = map[string]struct{}{
 	"CONFIG":     {},
+	"CACHE_KEY":  {},
 	"LOG_FORMAT": {},
 	"LOG_LEVEL":  {},
 	"NO_COLOR":   {},
@@ -114,10 +115,26 @@ func Load(opts Options) (*Config, error) {
 	if err := k.UnmarshalWithConf("", &cfg, koanf.UnmarshalConf{Tag: "koanf", DecoderConfig: dc}); err != nil {
 		return nil, fmt.Errorf("decode configuration: %w", err)
 	}
-	if err := Validate(&cfg); err != nil {
+	lookupCacheKey := func() (string, bool) {
+		for _, raw := range environ(opts.Environ) {
+			name, value, ok := strings.Cut(raw, "=")
+			if ok && name == "TRASLOCO_CACHE_KEY" {
+				return value, true
+			}
+		}
+		return "", false
+	}
+	if err := validateWithKey(&cfg, lookupCacheKey); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+func environ(fn func() []string) []string {
+	if fn == nil {
+		return os.Environ()
+	}
+	return fn()
 }
 
 // loadFile reads, schema-validates and merges the configuration file.
