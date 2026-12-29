@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `trasloco init [path]` creates a minimal credential-free configuration file
+  without overwriting an existing file.
+
 - Added internal parsing and validation for directional `identities.yaml` mappings, including stable locators, purposes, endpoint aliases, and ambiguity checks.
 
 - Configuration files are limited to 20 MiB, and diagnostics no longer echo credential names.

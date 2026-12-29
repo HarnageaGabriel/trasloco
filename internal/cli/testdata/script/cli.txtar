@@ -13,9 +13,13 @@ stdout '"commit": "unknown"'
 ! trasloco --unknown
 stderr '^trasloco: unknown flag: --unknown$'
 
-# Registered command reports its implementation status.
-! trasloco init
-stderr '^trasloco: trasloco init: not implemented yet \(trasloco is pre-alpha\)$'
+# Init creates a valid minimal configuration.
+mkdir init
+cd init
+trasloco init
+stdout '^created: trasloco.yaml$'
+exec trasloco config validate
+stdout '^valid: trasloco.yaml$'
 
 # Invalid configuration includes the field path.
 ! trasloco --config invalid.yaml audit
