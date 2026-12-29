@@ -1,10 +1,13 @@
 package mapping
 
 import (
+	"context"
 	"testing"
 
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/normalize"
+	azparse "github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
 	"github.com/google/go-cmp/cmp"
@@ -152,6 +155,37 @@ func TestRunnersKeepUnsupportedDeploymentAsPlaceholder(t *testing.T) {
 	}
 	if len(out.Fragments) != 1 || len(out.Fragments[0].Jobs) != 0 {
 		t.Fatalf("unsupported deployment contributed fragments: %+v", out.Fragments)
+	}
+}
+
+func TestRunnersMapAzureDeploymentHooks(t *testing.T) {
+	cases := []struct {
+		name  string
+		extra string
+		want  string
+	}{
+		{name: "deploy", want: "emitted"},
+		{name: "preDeploy", extra: "      preDeploy:\n        steps:\n        - script: echo pre\n", want: "placeholder"},
+		{name: "routeTraffic", extra: "      routeTraffic:\n        steps:\n        - script: echo route\n", want: "placeholder"},
+		{name: "postRouteTraffic", extra: "      postRouteTraffic:\n        steps:\n        - script: echo post\n", want: "placeholder"},
+		{name: "on.failure", extra: "      on:\n        failure:\n          steps:\n          - script: echo fail\n", want: "placeholder"},
+		{name: "on.success", extra: "      on:\n        success:\n          steps:\n          - script: echo success\n", want: "placeholder"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			text := "jobs:\n- deployment: deployJob\n  environment: production\n  strategy:\n    runOnce:\n      deploy:\n        steps:\n        - download: none\n        - script: echo deploy\n" + tc.extra
+			pipeline, err := normalize.Pipeline(context.Background(), azparse.Source("azure-pipelines.yml", []byte(text), diag.NewCollector()), normalize.Options{RepositoryType: normalize.RepositoryGitHub})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := Run(pipeline, runnersMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.Outcomes[0].Disposition.Kind; got != tc.want {
+				t.Fatalf("disposition = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
