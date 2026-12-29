@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"runtime"
@@ -94,6 +95,58 @@ func TestFleetListingAndRevalidation(t *testing.T) {
 	}
 }
 
+func TestProviderConformance(t *testing.T) {
+	clock := fake.NewClock()
+	var leaked string
+	redirectTarget := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		leaked = request.Header.Get("Authorization") + request.Header.Get("Cookie") + request.Header.Get("Private-Token")
+		_, _ = writer.Write([]byte("ok"))
+	}))
+	defer redirectTarget.Close()
+	server := fake.NewServer(fake.Config{
+		Clock: clock, GitHubRepos: 5, PageSize: 2, FaultEvery: 2, RedirectURL: redirectTarget.URL,
+	})
+	defer server.Close()
+	host, _ := url.Parse(server.URL())
+	pool, err := credpool.New(map[string][]credpool.Credential{
+		host.Host: {{ID: "conformance", Actor: "conformance-actor", TargetScope: "org", ScopeID: "read", Source: credpool.StaticToken("secret")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	observer := &countingObserver{}
+	client := httpx.NewClient(httpx.Options{
+		Platform: "github", Credentials: pool, TargetScope: "org", Clock: clock,
+		Observer: observer, Jitter: noJitter, MaxAttempts: 2,
+	})
+	defer client.CloseIdleConnections()
+
+	if got := listGitHub(t, client, server.URL()+"/orgs/acme/repos?per_page=2"); got != 5 {
+		t.Fatalf("paginated repos = %d, want 5", got)
+	}
+	if observer.retriesCount() == 0 {
+		t.Fatal("transient fake-provider failure was not retried")
+	}
+	if server.Snapshot().Authenticated == 0 {
+		t.Fatal("fake provider did not receive authentication")
+	}
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL()+"/redirect", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Cookie", "secret-cookie")
+	request.Header.Set("Private-Token", "secret-header")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if leaked != "" {
+		t.Fatalf("redirect forwarded credentials: %q", leaked)
+	}
+}
+
 func listGitHub(t *testing.T, client *http.Client, endpoint string) int {
 	t.Helper()
 	request, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
@@ -180,6 +233,12 @@ func (observer *countingObserver) cacheHits() int {
 	observer.mu.Lock()
 	defer observer.mu.Unlock()
 	return observer.cacheHit
+}
+
+func (observer *countingObserver) retriesCount() int {
+	observer.mu.Lock()
+	defer observer.mu.Unlock()
+	return observer.retries
 }
 
 func noJitter(duration time.Duration) time.Duration { return duration }

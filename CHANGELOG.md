@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added a fake-provider HTTP conformance harness covering pagination, transient
+  retries, authentication, and credential-free cross-origin redirects (#206).
+
 - Added the internal v1 plan model with strict parsing, RFC 8785 JCS digests,
   and deterministic source/target precondition comparison (#207).
 - `trasloco init [path]` creates a minimal credential-free configuration file
