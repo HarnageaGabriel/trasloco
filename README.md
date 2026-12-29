@@ -56,13 +56,16 @@ edited and are reported for manual migration. Do not run it concurrently with
 other tools that edit the same files. Replacement preserves permission bits and
 attempts uid/gid preservation on Unix, but does not preserve ACLs, extended
 attributes or Windows alternate data streams. trasloco
-is free software under Apache-2.0 and will stay free.
+also has a preview `convert` command for the supported Azure Pipelines to
+GitHub Actions subset, plus offline reporting and catalog/config validation.
+It is free software under Apache-2.0 and will stay free.
 
 > [!WARNING]
-> **Pre-alpha: platform migration is not yet implemented.** What exists today
-> includes `modernize --check` and `modernize --write`, the foundation, and the complete
-> Azure Pipelines reader (YAML parser, expressions, templates, variables,
-> packing into the trasloco format); see
+> **Pre-alpha: general platform migration is not yet implemented.** What exists
+> today includes `modernize`, a preview `convert` slice, `init`, configuration
+> validation, catalog inspection, offline reports, and the complete Azure
+> Pipelines reader (YAML parser, expressions, templates, variables, packing into
+> the trasloco format); see
 > [Status](#status). Interfaces will change. To
 > migrate to GitHub today, see
 > [trasloco and GitHub Actions Importer](#trasloco-and-github-actions-importer).
@@ -175,9 +178,9 @@ exists today.
 - **Predictable.** The same pipeline, catalog version and configuration
   always give the same result. Anything that cannot be converted is listed
   clearly, never silently guessed.
-- **Plan before you change anything.** Changes to the platforms (repositories,
-  variables, environments, secrets) follow a `plan` / `apply` / `resume` /
-  `rollback` lifecycle recorded in a local SQLite file, like Terraform.
+- **Plan before you change anything.** The planned platform-change lifecycle
+  (`plan` / `apply` / `resume` / `rollback`) will be recorded in a local SQLite
+  file, like Terraform. Those commands are not implemented yet.
 - **`modernize` in place.** Upgrade Azure Pipelines without changing platform:
   replace retired tasks, actions and runner images.
 - **Secrets stay secret.** The trasloco format stores references to secrets,
@@ -203,14 +206,16 @@ exists today.
 | `modernize --check` retired-task reporting (no rewrites) | Done | M2 / 0.1.0 |
 | Curated task -> action mappings | Planned | M2 |
 | Class A/B `modernize --write` with fail-closed guards; C/D never edited | Done | M2 |
-| GitHub Actions output and `convert` | [Preview](docs/convert.md): first conversion slice, unsupported constructs become explicit placeholders | M2 |
+| GitHub Actions output and `convert` | [Preview](docs/convert.md): supported conversion slice, including selected schedules, matrices, deployment jobs and task mappings; unsupported constructs become explicit placeholders | M2 |
 | `audit` | Planned | M3 |
 | `plan` / `apply` / `resume` / `rollback` (the ledger is done) | Planned | M4 |
 | GitHub -> Azure DevOps | Planned | M6 |
 | GitLab CI, Bitbucket Pipelines (both ways); Jenkins, Bamboo (as sources) | Planned | after 1.0 |
 
-In the CLI, `version`, `completion`, help, `modernize --check`, and
-`modernize --write` work today. Conversion is not yet implemented.
+In the CLI, `version`, `completion`, `help`, `init`, `config validate`, the
+catalog commands, `modernize`, `report`, and preview `convert` work today.
+Platform migration commands shown as planned are registered for discoverability
+but are not implemented.
 
 ## trasloco and GitHub Actions Importer
 
@@ -219,8 +224,8 @@ is GitHub's official tool for planning and automating migrations **to GitHub
 Actions** from Azure DevOps, Bamboo, Bitbucket, CircleCI, GitLab, Jenkins and
 Travis CI, with `audit`, `forecast`, `dry-run` and `migrate` commands and
 custom transformers. It runs as a GitHub CLI extension with Docker. **If you
-need to move to GitHub Actions today, use it**: trasloco cannot convert
-anything yet.
+need a migration workflow beyond trasloco's supported preview slice today, use
+it**.
 
 trasloco's planned scope is complementary:
 
@@ -234,8 +239,10 @@ trasloco's planned scope is complementary:
 
 ## How it works
 
-A pipeline goes through five steps. Steps 1 to 3 exist today for Azure
-Pipelines; steps 4 and 5 are planned.
+A pipeline goes through five steps. Reading, expansion and packing exist today
+for Azure Pipelines; the preview converter implements a supported subset of
+checking and unpacking to GitHub Actions. Full platform migration remains
+planned.
 
 1. **Read** the source YAML, keeping the exact position of every value.
 2. **Expand** templates and compile-time expressions.
@@ -288,7 +295,7 @@ On Windows, run `irm https://raw.githubusercontent.com/HarnageaGabriel/trasloco/
 The [installation guide](docs/install.md) covers pinned versions, the install
 directory, and signed manual verification.
 
-From the next release, Homebrew (macOS and Linux) and Scoop (Windows) work too:
+From v0.2.4, Homebrew (macOS and Linux) and Scoop (Windows) work too:
 
 ```sh
 brew install HarnageaGabriel/tap/trasloco
@@ -325,10 +332,10 @@ make docs-check  # generated diagnostics docs are up to date
 |---|---|
 | M0 (done) | Foundations: CLI, config, diagnostics, events, redaction, ledger, HTTP, rate limiting, credential pool, cache |
 | M1 (done) | Read Azure Pipelines: parser, expressions, templates, variables, packing into the trasloco format |
-| M2 (in progress) | Task catalog, `modernize --check`, and `modernize --write` rewrites with fail-closed guards implemented; mappings, GitHub Actions output, and `convert` remain |
+| M2 (in progress) | Task catalog, `modernize`, preview `convert`, config validation, offline reports, and selected GitHub Actions mappings; unsupported constructs remain explicit placeholders |
 | M3 | Platform connections and `audit` |
 | M4 | `plan` / `apply` / `resume` / `rollback` to GitHub |
-| M5 | Hard cases: OIDC and workload identity federation, classic pipelines, deployment jobs, matrices |
+| M5 | Remaining hard cases: OIDC and workload identity federation, classic pipelines, and unsupported deployment/matrix forms |
 | M6 | GitHub -> Azure DevOps |
 | M7 | Repositories, governance metadata and cutover |
 | 1.0 | Hardening and private beta, then the first stable release |

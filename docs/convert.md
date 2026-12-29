@@ -18,15 +18,16 @@ covered by the GitHub Actions emitter specification
 | Converts today | |
 |---|---|
 | Workflow | `name`, `on`, top-level `permissions`, workflow `env`, `jobs` |
-| Triggers | `push` and `pull_request`, including branch, tag and path include/exclude |
-| Jobs | `needs`, `name`, `runs-on` from hosted-image requirements, `timeout-minutes`, `continue-on-error`, job `env` |
-| Steps | `run`/`script` with `bash`, `pwsh`, `powershell`, `cmd`; checkout of `self`; `NodeTool@0`, `UsePythonVersion@0`, SDK-only `UseDotNet@2`, safe literal `DotNetCoreCLI@2` restore/build/test/publish commands, `Cache@2` with literal keys, safe file-pattern hashing, relative paths and restore prefixes, current-run `DownloadPipelineArtifact@1/@2`, `PublishPipelineArtifact@1` and container `PublishBuildArtifacts@1` with supported literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
+| Triggers | `push` and `pull_request`, including branch, tag and path include/exclude; exact UTC `always: true` schedules without filters; manual dispatch |
+| Jobs | `needs`, `name`, `runs-on` from hosted-image requirements, `timeout-minutes`, `continue-on-error`, job `env`; explicit literal matrix/parallel subsets; simple `runOnce` deployment jobs with literal environments |
+| Steps | `run`/`script` with `bash`, `pwsh`, `powershell`, `cmd`; checkout of `self`; `NodeTool@0`, `UsePythonVersion@0`, SDK-only `UseDotNet@2`, safe literal `DotNetCoreCLI@2` restore/build/test/publish commands, build-only `Docker@2`, `Cache@2` with literal keys, safe file-pattern hashing, relative paths and restore prefixes, current-run `DownloadPipelineArtifact@1/@2`, `PublishPipelineArtifact@1` and container `PublishBuildArtifacts@1` with supported literal inputs; step `env`, `working-directory`, `timeout-minutes`, `continue-on-error`, `name` |
 | Variables | literal non-secret variables to `env`; secret references as `${{ secrets.NAME }}` in step `env` |
 | Conditions | `success()`, `failure()`, `always()`, `cancelled()`, `and`/`or`/`not`, `eq`/`ne`, `contains`/`startsWith`/`endsWith` over literal variables |
 
 Everything else (task/action and catalog steps other than the supported setup,
-cache and artifact tasks, matrix and
-parallel strategies, containers, services, deployment jobs and environments,
+cache, artifact, Docker build and other mapped tasks, opaque matrix or
+parallel strategies, containers, services, non-simple deployment jobs and
+environments,
 job outputs, reusable workflows, `concurrency`, variable groups, opaque
 conditions and the remaining out-of-scope features in section 1.2 of
 [emit-gha.md](spec/emit-gha.md)) is recorded rather than converted: a task step
