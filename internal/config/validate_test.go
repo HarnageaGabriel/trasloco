@@ -29,7 +29,7 @@ func TestValidateSemantic(t *testing.T) {
 			path: "secrets.from.0.path",
 		},
 		{
-			name: "encryptCache rejected",
+			name: "encryptCache requires key",
 			edit: func(c *Config) { c.Output.EncryptCache = true },
 			path: "output.encryptCache",
 		},
@@ -43,6 +43,15 @@ func TestValidateSemantic(t *testing.T) {
 				t.Fatalf("Validate() error = %v, want path %q", err, tt.path)
 			}
 		})
+	}
+}
+
+func TestValidateEncryptedCacheWithKey(t *testing.T) {
+	t.Setenv("TRASLOCO_CACHE_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	cfg := Defaults()
+	cfg.Output.EncryptCache = true
+	if err := Validate(&cfg); err != nil {
+		t.Fatalf("Validate() error = %v", err)
 	}
 }
 
