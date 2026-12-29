@@ -87,6 +87,57 @@ func TestOpenValidationAndLifecycle(t *testing.T) {
 	}
 }
 
+func TestEncryptedCacheSealsBodiesHeadersAndModes(t *testing.T) {
+	t.Setenv("TRASLOCO_CACHE_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	dir := filepath.Join(t.TempDir(), "cache")
+	store, err := Open(Options{Dir: dir, Encrypt: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil && !strings.Contains(err.Error(), "cache is closed") {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	const body = "body that must not reach disk"
+	if _, err := store.Put(t.Context(), "entry-key", 200, http.Header{"Content-Type": {"header that must not reach disk"}}, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	var leaked bool
+	err = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		data, readErr := os.ReadFile(path)
+		if readErr == nil && (strings.Contains(string(data), body) || strings.Contains(string(data), "header that must not reach disk")) {
+			leaked = true
+		}
+		return readErr
+	})
+	if err != nil || leaked {
+		t.Fatalf("encrypted cache leaked plaintext: err=%v leaked=%v", err, leaked)
+	}
+	got, found, err := store.Get(t.Context(), "entry-key")
+	if err != nil || !found || string(got.Body) != body || got.Entry.Header.Get("Content-Type") != "header that must not reach disk" {
+		t.Fatalf("encrypted cache Get = found %v err %v body %q header %q", found, err, got.Body, got.Entry.Header.Get("Content-Type"))
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := Open(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := plain.Close(); err != nil && !strings.Contains(err.Error(), "cache is closed") {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	if _, found, err := plain.Get(t.Context(), "entry-key"); err != nil || found {
+		t.Fatalf("plaintext mode served encrypted entry: found %v err %v", found, err)
+	}
+}
+
 func assertPrivateMode(t *testing.T, path string, directory bool) {
 	t.Helper()
 	info, err := os.Stat(path)

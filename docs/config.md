@@ -24,3 +24,7 @@ Exit codes:
   validation; this also covers invalid command syntax.
 
 Files larger than 20 MiB are rejected.
+
+When `output.encryptCache` is true, `TRASLOCO_CACHE_KEY` is required and must
+be base64 encoding of exactly 32 random bytes. The key is never stored, logged,
+or echoed; a missing or malformed key is a configuration error.
