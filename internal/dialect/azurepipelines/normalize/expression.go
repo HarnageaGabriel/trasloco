@@ -275,6 +275,8 @@ func portableFunction(name string) (ir.Function, bool) {
 		{"contains", ir.FunctionContains},
 		{"startswith", ir.FunctionStartsWith},
 		{"endswith", ir.FunctionEndsWith},
+		{"in", ir.FunctionIn},
+		{"notin", ir.FunctionNotIn},
 		{"format", ir.FunctionFormat},
 		{"join", ir.FunctionJoin},
 		{"succeeded", ir.FunctionSuccess},
