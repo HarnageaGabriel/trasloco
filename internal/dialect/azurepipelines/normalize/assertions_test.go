@@ -174,6 +174,54 @@ func TestDeploymentSingleHookNoLossAndDownloadNone(t *testing.T) {
 	}
 }
 
+func TestDeploymentIntentHookRequiresOnlyRunOnceDeploy(t *testing.T) {
+	cases := []struct {
+		name  string
+		extra string
+		want  string
+	}{
+		{name: "deploy", want: "deploy"},
+		{name: "preDeploy", extra: "      preDeploy:\n        steps:\n        - script: echo pre\n"},
+		{name: "routeTraffic", extra: "      routeTraffic:\n        steps:\n        - script: echo route\n"},
+		{name: "postRouteTraffic", extra: "      postRouteTraffic:\n        steps:\n        - script: echo post\n"},
+		{name: "on.failure", extra: "      on:\n        failure:\n          steps:\n          - script: echo fail\n"},
+		{name: "on.success", extra: "      on:\n        success:\n          steps:\n          - script: echo success\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := normalizeText(t, "jobs:\n- deployment: d\n  environment: prod\n  strategy:\n    runOnce:\n      deploy:\n        steps:\n        - download: none\n        - script: echo deploy\n"+tc.extra)
+			job := jobByID(t, got, "d")
+			if got := job.Deployment.Hook; got != tc.want {
+				t.Fatalf("hook = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestDeploymentImplicitArtifactsWithoutCheckout(t *testing.T) {
+	got := normalizeText(t, `jobs:
+- deployment: d
+  environment: prod
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - script: echo deploy
+`)
+	job := jobByID(t, got, "d")
+	if job.Deployment.Hook != "deploy" {
+		t.Fatalf("hook = %q, want deploy", job.Deployment.Hook)
+	}
+	if len(job.Steps) == 0 || job.Steps[0].ID != "implicit-download" {
+		t.Fatalf("steps = %#v, want implicit artifact download first", job.Steps)
+	}
+	for _, step := range job.Steps {
+		if step.ID == "implicit-checkout" {
+			t.Fatal("deployment job unexpectedly received implicit checkout")
+		}
+	}
+}
+
 func TestEnvironmentShortForm(t *testing.T) {
 	got := normalizeText(t, `jobs:
 - deployment: d

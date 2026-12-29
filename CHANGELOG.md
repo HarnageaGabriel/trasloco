@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub Actions emission now maps simple `runOnce` deployment jobs with a
+  literal environment and plain deploy steps to jobs with `environment:`;
+  unsupported deployment strategies and hooks remain placeholders.
 - Added test-verified diagnostic examples for selector syntax, matching, and endpoint errors.
 - GitHub Actions emission now converts the safe explicit Azure job strategy
   subset (`matrix`, `maxParallel`, and normalized `parallel`) with fail-fast

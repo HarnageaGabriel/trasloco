@@ -102,6 +102,10 @@ func (c *conv) deployment(source *ast.Deployment, inherited *ast.Pool) ir.Job {
 	}
 	strategy, lifecycle := c.deploymentLifecycle(source.Strategy, a)
 	job.Deployment = &ir.DeploymentIntent{Environment: environment, Strategy: strategy}
+	if strategy == "runOnce" && source.Strategy.Rolling == nil && source.Strategy.Canary == nil && lifecycle != nil && lifecycle.Deploy != nil &&
+		lifecycle.PreDeploy == nil && lifecycle.RouteTraffic == nil && lifecycle.PostRouteTraffic == nil && lifecycle.On == nil {
+		job.Deployment.Hook = "deploy"
+	}
 	c.varScope.Leg = "deployment"
 	if lifecycle != nil {
 		job.Steps = c.lifecycleSteps(lifecycle, a)
