@@ -45,6 +45,34 @@ func TestResolveSelectionFileAcceptsCRLF(t *testing.T) {
 	}
 }
 
+func TestResolveSelectionFileRejectsLoneCR(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "selection.txt")
+	if err := os.WriteFile(path, []byte("github://Acme/API\r"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Resolve(nil, []string{path}, nil)
+	var finding *diag.Error
+	if !errors.As(err, &finding) || finding.Finding.Code != "TRL-SEL-0007" {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestParseAllowsStableIDsOnlyForRepositoryAndPipeline(t *testing.T) {
+	for _, input := range []string{
+		"github://id:owner/API",
+		"ado://Acme/id:project/API",
+		"ghes://id:host/Core/API",
+	} {
+		var finding *diag.Error
+		if _, err := Parse(input); !errors.As(err, &finding) || finding.Finding.Code != "TRL-SEL-0001" {
+			t.Errorf("%s: err=%v", input, err)
+		}
+	}
+	if _, err := Parse("https://token@github.com/A/B"); err == nil || strings.Contains(err.Error(), "token") {
+		t.Fatalf("credential selector err=%v", err)
+	}
+}
+
 func TestResolveSelectionFileTrimsASCIIWhitespace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "selection.txt")
 	if err := os.WriteFile(path, []byte("\v \tgithub://Acme/API\f\v\n"), 0o600); err != nil {

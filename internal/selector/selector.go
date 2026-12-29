@@ -255,27 +255,30 @@ func Parse(input string) (Selector, error) {
 		selector.Repository = parts[1]
 	}
 	partsToValidate := []struct {
-		value string
-		host  bool
-	}{{selector.Organization, false}, {selector.Repository, false}, {selector.Pipeline, false}}
+		value           string
+		host            bool
+		stableIDAllowed bool
+	}{{selector.Organization, false, false}, {selector.Repository, false, true}, {selector.Pipeline, false, true}}
 	if selector.Pipeline == "" {
 		partsToValidate = partsToValidate[:2]
 	}
 	if selector.Platform == "ado" {
 		partsToValidate = append(partsToValidate, struct {
-			value string
-			host  bool
-		}{selector.Project, false})
+			value           string
+			host            bool
+			stableIDAllowed bool
+		}{selector.Project, false, false})
 	}
 	if selector.Platform == "ghes" {
 		partsToValidate = append(partsToValidate, struct {
-			value string
-			host  bool
-		}{selector.Host, true})
+			value           string
+			host            bool
+			stableIDAllowed bool
+		}{selector.Host, true, false})
 	}
 	for _, part := range partsToValidate {
 		value := part.value
-		if err := validatePart(value, part.host); err != nil {
+		if err := validatePart(value, part.host, part.stableIDAllowed); err != nil {
 			return Selector{}, err
 		}
 	}
@@ -286,7 +289,7 @@ func Parse(input string) (Selector, error) {
 	return selector, nil
 }
 
-func validatePart(value string, host bool) error {
+func validatePart(value string, host, stableIDAllowed bool) error {
 	if value == "" {
 		return diagnosticError("TRL-SEL-0001", "empty selector segment")
 	}
@@ -294,6 +297,9 @@ func validatePart(value string, host bool) error {
 		return diagnosticError("TRL-SEL-0001", "unsupported reserved selector prefix")
 	}
 	if strings.HasPrefix(value, "id:") {
+		if !stableIDAllowed {
+			return diagnosticError("TRL-SEL-0001", "stable ID is not allowed here")
+		}
 		if strings.ContainsAny(value, "*") || len(value) == 3 {
 			return diagnosticError("TRL-SEL-0001", "invalid stable ID")
 		}
@@ -397,6 +403,11 @@ func readFile(path string) ([]string, error) {
 	}
 	if !utf8.Valid(data) {
 		return nil, errors.New("not valid UTF-8")
+	}
+	for i, b := range data {
+		if b == '\r' && (i+1 == len(data) || data[i+1] != '\n') {
+			return nil, errors.New("lone carriage return is not a line separator")
+		}
 	}
 	scanner := bufio.NewScanner(strings.NewReader(string(data)))
 	scanner.Buffer(make([]byte, 4096), maxFileBytes+1)
