@@ -553,16 +553,18 @@ func glob(pattern, name, id string, ado bool) bool {
 	if len(parts) == 1 {
 		return parts[0] == n
 	}
-	if !strings.HasPrefix(n, parts[0]) || !strings.HasSuffix(n, parts[len(parts)-1]) {
+	prefix, suffix := parts[0], parts[len(parts)-1]
+	if len(n) < len(prefix)+len(suffix) || !strings.HasPrefix(n, prefix) || !strings.HasSuffix(n, suffix) {
 		return false
 	}
-	pos := len(parts[0])
+	// The middle literals must fit between the prefix and the suffix without overlapping either.
+	rest := n[len(prefix) : len(n)-len(suffix)]
 	for _, part := range parts[1 : len(parts)-1] {
-		i := strings.Index(n[pos:], part)
+		i := strings.Index(rest, part)
 		if i < 0 {
 			return false
 		}
-		pos += i + len(part)
+		rest = rest[i+len(part):]
 	}
 	return true
 }
