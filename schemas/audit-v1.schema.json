@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HarnageaGabriel/trasloco/schemas/audit-v1.schema.json",
+  "title": "trasloco offline audit report (version 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "files", "totals", "readiness"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "files": {"type": "array", "items": {"$ref": "#/$defs/file"}},
+    "totals": {"$ref": "#/$defs/totals"},
+    "readiness": {"enum": ["ready", "needs-review", "blocked"]}
+  },
+  "$defs": {
+    "convert": {
+      "type": "object", "additionalProperties": false,
+      "required": ["emitted", "approximated", "placeholders", "requiredSecrets"],
+      "properties": {
+        "emitted": {"type": "boolean"}, "approximated": {"type": "integer", "minimum": 0},
+        "placeholders": {"type": "integer", "minimum": 0},
+        "requiredSecrets": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "finding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "severity", "path", "line", "column", "retiredTask", "action"],
+      "properties": {
+        "code": {"type": "string"}, "severity": {"type": "string"}, "path": {"type": "string"},
+        "line": {"type": "integer", "minimum": 1}, "column": {"type": "integer", "minimum": 1},
+        "retiredTask": {"type": "string"}, "class": {"type": "string"},
+        "replacements": {"type": "array", "items": {"type": "string"}}, "action": {"type": "string"},
+        "sourceUrl": {"type": "string"}, "help": {"type": "string"},
+        "diagnostics": {"type": "array", "items": {"type": "string"}},
+        "rewriteNotes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "file": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "convert", "modernize"],
+      "properties": {
+        "path": {"type": "string"}, "convert": {"$ref": "#/$defs/convert"},
+        "modernize": {"type": "object", "additionalProperties": false, "required": ["retiredTasks"], "properties": {"retiredTasks": {"type": "array", "items": {"$ref": "#/$defs/finding"}}}}
+      }
+    },
+    "totals": {
+      "type": "object", "additionalProperties": false,
+      "required": ["files", "emitted", "approximated", "placeholders", "retiredTasks", "requiredSecrets"],
+      "properties": {
+        "files": {"type": "integer", "minimum": 0}, "emitted": {"type": "integer", "minimum": 0},
+        "approximated": {"type": "integer", "minimum": 0}, "placeholders": {"type": "integer", "minimum": 0},
+        "retiredTasks": {"type": "integer", "minimum": 0}, "requiredSecrets": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -25,6 +25,71 @@ import (
 
 const defaultMaxSize int64 = 20 << 20
 
+// File is one bounded, regular YAML file found by Scan.
+type File struct {
+	Path string
+	Data []byte
+}
+
+// Scan lists YAML files below root without following symbolic links and reads
+// each through Source.Open's containment and size checks.
+func Scan(ctx context.Context, root string, options ...Option) ([]File, error) {
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(absolute)
+	if err != nil {
+		return nil, sanitize(err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return nil, errors.New("audit root must be a directory and not a symbolic link")
+	}
+	source, err := New(map[string]string{"": absolute}, options...)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	err = filepath.WalkDir(absolute, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() && path != absolute {
+			switch strings.ToLower(entry.Name()) {
+			case ".git", "node_modules", "vendor":
+				return filepath.SkipDir
+			}
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !entry.IsDir() && (strings.EqualFold(filepath.Ext(path), ".yml") || strings.EqualFold(filepath.Ext(path), ".yaml")) {
+			rel, relErr := filepath.Rel(absolute, path)
+			if relErr != nil {
+				return relErr
+			}
+			names = append(names, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(names)
+	files := make([]File, 0, len(names))
+	for _, name := range names {
+		data, _, openErr := source.Open(ctx, "", name)
+		if openErr != nil {
+			return nil, fmt.Errorf("%s: %w", name, openErr)
+		}
+		files = append(files, File{Path: name, Data: data})
+	}
+	return files, nil
+}
+
 // Source maps Azure repository aliases to local roots.
 type Source struct {
 	roots   []mapping

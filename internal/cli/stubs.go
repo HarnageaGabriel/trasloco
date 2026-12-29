@@ -13,7 +13,6 @@ type stub struct {
 
 func stubCommands() []stub {
 	return []stub{
-		{"audit", "Inventory the source platform and assess migration readiness", true},
 		{"plan", "Compute the migration plan without changing anything", true},
 		{"apply", "Execute a migration plan", true},
 		{"resume", "Resume an interrupted apply", true},
