@@ -93,3 +93,31 @@ func hasCatalogDiagnostic(diagnostics []diag.Diagnostic) bool {
 	}
 	return false
 }
+
+func TestCatalogSearch(t *testing.T) {
+	var out, errOut bytes.Buffer
+	a := &app{io: IO{Out: &out, Err: &errOut}, output: OutputJSON}
+	if err := runCatalogSearch(context.Background(), a, "AndroidSigning@2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), `{"name":"AndroidSigning","id":"80f3f6a0-82a6-4a22-ba7a-e5b8c541b9b9","major":2}`+"\n"; got != want {
+		t.Fatalf("JSON output = %q, want %q", got, want)
+	}
+
+	out.Reset()
+	a.output = OutputText
+	if err := runCatalogSearch(context.Background(), a, "80F3F6A0-82A6-4A22-BA7A-E5B8C541B9B9@2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "AndroidSigning@2 (80f3f6a0-82a6-4a22-ba7a-e5b8c541b9b9)\n"; got != want {
+		t.Fatalf("text output = %q, want %q", got, want)
+	}
+}
+
+func TestCatalogSearchNoMatch(t *testing.T) {
+	a := &app{io: IO{Out: new(bytes.Buffer), Err: new(bytes.Buffer)}, output: OutputText}
+	err := runCatalogSearchFS(context.Background(), a, catalogLintFixture(t), "Missing")
+	if CodeFor(err) != ExitError || err.Error() != `catalog search: no task matched "Missing"` {
+		t.Fatalf("error = %v, code = %d", err, CodeFor(err))
+	}
+}
