@@ -326,7 +326,14 @@ func validatePart(value string, host, stableIDAllowed bool) error {
 	if host && strings.ContainsAny(value, "*") {
 		return diagnosticError("TRL-SEL-0001", "host cannot contain globs")
 	}
-	return validateEncoded(value, host)
+	if err := validateEncoded(value, host); err != nil {
+		return err
+	}
+	// Names must be UTF-8; stable IDs are opaque bytes and skip this check.
+	if decoded, err := url.PathUnescape(value); err != nil || !utf8.ValidString(decoded) {
+		return diagnosticError("TRL-SEL-0001", "percent escapes must decode to UTF-8")
+	}
+	return nil
 }
 
 func validateEncoded(value string, host bool) error {
