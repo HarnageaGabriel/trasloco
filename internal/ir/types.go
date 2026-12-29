@@ -564,6 +564,8 @@ const (
 	FunctionContains            Function = "contains"
 	FunctionStartsWith          Function = "startsWith"
 	FunctionEndsWith            Function = "endsWith"
+	FunctionIn                  Function = "in"
+	FunctionNotIn               Function = "notIn"
 	FunctionFormat              Function = "format"
 	FunctionJoin                Function = "join"
 	FunctionSuccess             Function = "success"

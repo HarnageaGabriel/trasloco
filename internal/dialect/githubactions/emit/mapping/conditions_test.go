@@ -2,6 +2,7 @@ package mapping
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"sort"
 	"strconv"
@@ -29,7 +30,7 @@ func loadConditionVectors(t *testing.T) []triggerVector {
 	if start < 0 || end < 0 || end <= start {
 		t.Fatal("condition vector section not found in emit-gha.md")
 	}
-	vectors := make([]triggerVector, 0, 15)
+	vectors := make([]triggerVector, 0, 19)
 	for _, block := range strings.Split(text[start:end], "#### EMITV-")[1:] {
 		id := "EMITV-" + block[:3]
 		ado := fencedBlock(t, block, "yaml ado")
@@ -39,8 +40,8 @@ func loadConditionVectors(t *testing.T) []triggerVector {
 		}
 		vectors = append(vectors, triggerVector{id: id, ado: ado, gha: gha})
 	}
-	if len(vectors) != 15 {
-		t.Fatalf("loaded %d condition vectors, want 15", len(vectors))
+	if len(vectors) != 19 {
+		t.Fatalf("loaded %d condition vectors, want 19", len(vectors))
 	}
 	return vectors
 }
@@ -90,13 +91,23 @@ func TestConditionStepVectors(t *testing.T) {
 	wantCodes := map[string][]string{
 		"EMITV-068": {"TRL-EXPR-0002"},
 		"EMITV-069": {"TRL-EXPR-0002"},
-		"EMITV-070": {"TRL-EXPR-0004", "TRL-EXPR-0004"},
+		"EMITV-070": {"TRL-EXPR-0002", "TRL-EXPR-0004"},
+		"EMITV-084": {"TRL-EXPR-0002", "TRL-EXPR-0002", "TRL-EXPR-0002"},
+		"EMITV-087": {"TRL-EXPR-0002"},
+	}
+	wantIDs := map[string]bool{}
+	for number := 61; number <= 72; number++ {
+		wantIDs[fmt.Sprintf("EMITV-%03d", number)] = true
+	}
+	for number := 84; number <= 87; number++ {
+		wantIDs[fmt.Sprintf("EMITV-%03d", number)] = true
 	}
 	for _, vector := range loadConditionVectors(t) {
-		number, err := strconv.Atoi(vector.id[len("EMITV-"):])
-		if err != nil || number > 72 {
+		_, err := strconv.Atoi(vector.id[len("EMITV-"):])
+		if err != nil || !wantIDs[vector.id] {
 			continue
 		}
+		delete(wantIDs, vector.id)
 		t.Run(vector.id, func(t *testing.T) {
 			pipeline, out := conditionPipeline(t, vector.ado)
 			want := expectedSteps(t, vector.gha)
@@ -118,6 +129,9 @@ func TestConditionStepVectors(t *testing.T) {
 			}
 		})
 	}
+	if len(wantIDs) != 0 {
+		t.Fatalf("condition vectors skipped: %v", wantIDs)
+	}
 }
 
 // TestConditionJobVectors runs EMITV-073..075 (job conditions). A translated
@@ -133,11 +147,13 @@ func TestConditionJobVectors(t *testing.T) {
 	expectedJobIfs := map[string]map[string]string{
 		"EMITV-073": {"b": "${{ failure() }}", "c": "${{ always() }}", "d": ""},
 	}
+	wantIDs := map[string]bool{"EMITV-073": true, "EMITV-074": true, "EMITV-075": true}
 	for _, vector := range loadConditionVectors(t) {
 		number, err := strconv.Atoi(vector.id[len("EMITV-"):])
-		if err != nil || number < 73 {
+		if err != nil || number < 73 || number > 75 {
 			continue
 		}
+		delete(wantIDs, vector.id)
 		t.Run(vector.id, func(t *testing.T) {
 			pipeline, out := conditionPipeline(t, vector.ado)
 			jobIfs := map[string]string{}
@@ -192,6 +208,9 @@ func TestConditionJobVectors(t *testing.T) {
 				t.Errorf("codes mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+	if len(wantIDs) != 0 {
+		t.Fatalf("condition vectors skipped: %v", wantIDs)
 	}
 }
 

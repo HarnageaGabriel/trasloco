@@ -726,7 +726,7 @@ func validFunction(function Function) bool {
 	return oneOf(function,
 		FunctionAnd, FunctionOr, FunctionNot, FunctionEqual, FunctionNotEqual,
 		FunctionLess, FunctionLessOrEqual, FunctionGreater, FunctionGreaterOrEqual,
-		FunctionContains, FunctionStartsWith, FunctionEndsWith, FunctionFormat, FunctionJoin,
+		FunctionContains, FunctionStartsWith, FunctionEndsWith, FunctionIn, FunctionNotIn, FunctionFormat, FunctionJoin,
 		FunctionSuccess, FunctionFailure, FunctionAlways, FunctionCancelled, FunctionSucceededWithIssues,
 	)
 }
