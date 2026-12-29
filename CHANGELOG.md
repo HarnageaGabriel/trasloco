@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub Actions emission now maps the registry-free `Docker@2` `command: build`
+  subset to `docker build` with diagnostics for omitted Azure image labels and
+  the default tag difference; registry service connections, other commands and
+  jobs with a possible earlier registry login stay placeholders (#189).
 - GitHub Actions emission now maps simple `runOnce` deployment jobs with a
   literal environment and plain deploy steps to jobs with `environment:`;
   unsupported deployment strategies and hooks remain placeholders.
