@@ -132,19 +132,10 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 			key := unitKey(unit)
 			if selector.Exclude {
 				if selector.PipelineID == "" && selector.Pipeline == "" {
-					for k := range selected {
-						if strings.HasPrefix(k, repoKey(unit.Repository)+"\x00") {
-							delete(selected, k)
-						}
-					}
 					excluded[repoKey(unit.Repository)] = true
 				} else {
-					delete(selected, key)
 					excludedUnits[key] = true
 				}
-				continue
-			}
-			if excluded[repoKey(unit.Repository)] || excludedUnits[key] {
 				continue
 			}
 			if selector.Pipeline == "" {
@@ -163,6 +154,11 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 				unit.SelectorTexts = []string{selector.Original}
 				selected[key] = unit
 			}
+		}
+	}
+	for key, unit := range selected {
+		if excluded[repoKey(unit.Repository)] || excludedUnits[key] {
+			delete(selected, key)
 		}
 	}
 	for rkey, ids := range positiveRepos {
@@ -408,7 +404,7 @@ func readFile(path string) ([]string, error) {
 		if physicalLines > maxFileLines {
 			return nil, errors.New("exceeds 100000 physical lines")
 		}
-		line := strings.Trim(scanner.Text(), " \t")
+		line := strings.Trim(scanner.Text(), " \t\r")
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}

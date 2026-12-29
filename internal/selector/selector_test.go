@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -30,6 +31,56 @@ func TestResolveKeepsRepositoryAfterAllPipelinesExcluded(t *testing.T) {
 	result, err := Resolve([]string{"github://Acme/API", "!github://Acme/API#id:p"}, nil, inventory)
 	if err != nil || len(result.Units) != 1 || result.Units[0].Pipeline != nil {
 		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
+func TestResolveSelectionFileAcceptsCRLF(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "selection.txt")
+	if err := os.WriteFile(path, []byte("github://Acme/API\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Resolve(nil, []string{path}, []Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "1"}})
+	if err != nil || len(result.Units) != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
+func TestResolveSelectorPermutationsAreInvariant(t *testing.T) {
+	inventory := []Repository{{
+		Platform: "github", Organization: "Acme", Name: "API", ID: "1",
+		Pipelines: []Pipeline{{ID: "build", Name: "Build"}},
+	}, {Platform: "github", Organization: "Acme", Name: "Web", ID: "2"}}
+	entries := []string{
+		"github://Acme/API",
+		"!github://Acme/API#Build",
+		"github://Acme/Web",
+		"!github://Acme/Missing",
+	}
+	var want string
+	var permute func(int)
+	permute = func(index int) {
+		if index == len(entries) {
+			result, err := Resolve(entries, nil, inventory)
+			if err != nil {
+				t.Fatalf("entries=%v err=%v", entries, err)
+			}
+			got := strings.Join(unitKeys(result), "\n")
+			if want == "" {
+				want = got
+			} else if got != want {
+				t.Fatalf("entries=%v got=%q want=%q", entries, got, want)
+			}
+			return
+		}
+		for i := index; i < len(entries); i++ {
+			entries[index], entries[i] = entries[i], entries[index]
+			permute(index + 1)
+			entries[index], entries[i] = entries[i], entries[index]
+		}
+	}
+	permute(0)
+	if want == "" || len(strings.Split(want, "\n")) != 2 {
+		t.Fatalf("unexpected permutation result %q", want)
 	}
 }
 
@@ -256,4 +307,49 @@ func TestSelectorSpecVectors(t *testing.T) {
 			t.Errorf("accepted invalid vector %q", entry)
 		}
 	}
+}
+
+func TestRemainingSelectorSpecVectors(t *testing.T) {
+	inventory := []Repository{
+		{Platform: "ado", Organization: "Acme", Project: "Payments", Name: "API", ID: "repo-7", Pipelines: []Pipeline{{ID: "12", Name: "Build"}}},
+		{Platform: "github", Organization: "Acme", Name: "My Repo", ID: "gh-repo"},
+	}
+	result, err := Resolve([]string{"ado://Acme/Payments/id:repo-7"}, nil, inventory)
+	if err != nil || len(result.Units) != 1 || result.Units[0].Repository.ID != "repo-7" {
+		t.Fatalf("SEL-004 result=%+v err=%v", result, err)
+	}
+	result, err = Resolve([]string{"github://Acme/My%20Repo"}, nil, inventory)
+	if err != nil || len(result.Units) != 1 || result.Units[0].Repository.Name != "My Repo" {
+		t.Fatalf("SEL-019 result=%+v err=%v", result, err)
+	}
+	path := filepath.Join(t.TempDir(), "selection.txt")
+	if err := os.WriteFile(path, []byte("# full line comment\r\ngithub://Acme/My%20Repo\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err = Resolve(nil, []string{path}, inventory)
+	if err != nil || len(result.Units) != 1 {
+		t.Fatalf("SEL-028 result=%+v err=%v", result, err)
+	}
+	path = filepath.Join(t.TempDir(), "blank.txt")
+	if err := os.WriteFile(path, []byte("\r\n\t \r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Resolve(nil, []string{path}, inventory)
+	var finding *diag.Error
+	if !errors.As(err, &finding) || finding.Finding.Code != "TRL-SEL-0004" {
+		t.Fatalf("SEL-030 err=%v", err)
+	}
+	_, err = Resolve([]string{"github://Acme/%ZZ"}, nil, inventory)
+	if !errors.As(err, &finding) || finding.Finding.Code != "TRL-SEL-0001" {
+		t.Fatalf("SEL-037 err=%v", err)
+	}
+}
+
+func unitKeys(result Result) []string {
+	keys := make([]string, 0, len(result.Units))
+	for _, unit := range result.Units {
+		keys = append(keys, unitKey(unit))
+	}
+	sort.Strings(keys)
+	return keys
 }
