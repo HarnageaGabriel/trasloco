@@ -35,6 +35,7 @@ func newCatalogCmd(a *app) *cobra.Command {
 	cmd.AddCommand(newCatalogLintCmd(a))
 	cmd.AddCommand(newCatalogCoverageCmd(a))
 	cmd.AddCommand(newCatalogSearchCmd(a))
+	cmd.AddCommand(newCatalogTestCmd(a))
 	return cmd
 }
 
