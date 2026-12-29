@@ -85,10 +85,22 @@ func Resolve(entries, files []string, inventory []Repository, endpoints ...Endpo
 		selector.Original = entry
 		selectors = append(selectors, selector)
 	}
+	// The default port depends on the endpoint scheme, so every GHES host is normalized against it.
+	scheme := ""
+	if len(endpoints) > 0 {
+		if parsed, err := url.Parse(endpoints[0].URL); err == nil {
+			scheme = parsed.Scheme
+		}
+	}
+	for i := range selectors {
+		if selectors[i].Platform == "ghes" {
+			selectors[i].Host = effectiveHost(selectors[i].Host, scheme)
+		}
+	}
 	normalizedInventory := append([]Repository(nil), inventory...)
 	for i := range normalizedInventory {
 		if normalizedInventory[i].Platform == "ghes" {
-			normalizedInventory[i].Host = canonicalGHESHost(normalizedInventory[i].Host)
+			normalizedInventory[i].Host = effectiveHost(normalizedInventory[i].Host, scheme)
 		}
 	}
 	if len(endpoints) > 0 {
@@ -684,7 +696,7 @@ func contained(s Selector, endpoint Endpoint) bool {
 func effectiveHost(host, scheme string) string {
 	host = asciiLower(host)
 	if strings.HasSuffix(host, ":80") && scheme == "http" {
-		return host[:len(host)-4]
+		return strings.TrimSuffix(host, ":80")
 	}
 	return canonicalGHESHost(host)
 }
