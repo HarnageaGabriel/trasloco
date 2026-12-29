@@ -857,7 +857,7 @@ func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id
 		}
 	}
 	if serviceConnection != "" {
-		finding(approximationCode, map[string]any{"difference": "set GitHub var " + registryVar + " and secrets " + usernameSecret + " and " + passwordSecret + " for Azure service connection " + serviceConnection})
+		finding(approximationCode, map[string]any{"difference": "set GitHub var " + registryVar + " and secrets " + usernameSecret + " and " + passwordSecret + " for Azure service connection " + serviceConnection + "; on pull requests the whole step is skipped, including any build"})
 	}
 	// shortcut: Azure image labels are not emitted, revisit when metadata labels are mapped
 	finding(approximationCode, map[string]any{"difference": "Azure Docker@2 image labels (pipeline, source and base image metadata) are not emitted"})
