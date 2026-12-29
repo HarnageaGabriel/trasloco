@@ -75,3 +75,9 @@ hand-written mapping) is `convert`; an executable class A/B modernization
 program is `modernize`; a class C/D program is `manual`; and a task major with
 neither is `unsupported`. Text and JSON task arrays are sorted by task name and
 major.
+
+`trasloco catalog test` runs the 95 `MODV-*` modernization vectors through the
+same rewrite engine used by the Go tests. Text success is `catalog tests passed:
+N`; failures name the task and vector. JSON and JSONL emit one stable report
+object with `valid`, `total`, `passed`, and `failures` fields. A clean run exits
+0; mixed vector results exit 2; an all-failing run exits 1.

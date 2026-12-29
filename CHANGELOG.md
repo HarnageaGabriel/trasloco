@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Implemented optional AES-256-GCM response-cache encryption for
   `output.encryptCache`, keyed by `TRASLOCO_CACHE_KEY`.
 
+- Added `trasloco catalog test` to run the modernization catalog vectors with
+  stable text and JSON/JSONL reports.
 - Added `trasloco catalog coverage`, with stable text and JSON reports for
   conversion mappers and modernization support per task major.
 - Added deterministic `trasloco catalog search` lookup by task name, major, or GUID alias with text and JSON output.
@@ -19,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added a fake-provider HTTP conformance harness covering pagination, transient
+  retries, authentication, and credential-free cross-origin redirects (#206).
 - Added the context-aware `internal/repomigrate` interface and deterministic
   `none` strategy for repository-content migrations.
 
