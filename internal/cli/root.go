@@ -88,6 +88,7 @@ func NewRootCmd(streams IO) *cobra.Command {
 	root.AddCommand(newModernizeCmd(a))
 	root.AddCommand(newConvertCmd(a))
 	root.AddCommand(newCatalogCmd(a))
+	root.AddCommand(newInitCmd(a))
 	for _, s := range stubCommands() {
 		root.AddCommand(newStubCmd(s))
 	}

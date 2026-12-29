@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added the internal v1 plan model with strict parsing, RFC 8785 JCS digests,
   and deterministic source/target precondition comparison (#207).
+- `trasloco init [path]` creates a minimal credential-free configuration file
+  without overwriting an existing file.
 
 - Added the deterministic selector grammar package, including inclusion, exclusion,
   selection-file loading, stable-ID matching, and selector diagnostics (#208).
