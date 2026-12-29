@@ -1,5 +1,9 @@
 # Configuration validation
 
+Use `trasloco init [path]` to create a minimal credential-free configuration.
+The path defaults to `--config`, then `trasloco.yaml`; existing files are never
+overwritten. The generated file contains only `version: 1` and passes validation.
+
 Use `trasloco config validate [path]` to validate one configuration file
 against the embedded schema and the semantic rules in `internal/config`.
 

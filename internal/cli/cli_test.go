@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
+
+	"github.com/HarnageaGabriel/trasloco/internal/config"
 )
 
 func TestMain(m *testing.M) {
@@ -47,6 +49,28 @@ func TestConfigValidate(t *testing.T) {
 	}
 }
 
+func TestInit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "trasloco.yaml")
+	var out, errOut bytes.Buffer
+	if got := Execute(context.Background(), []string{"init", path}, IO{Out: &out, Err: &errOut}); got != ExitOK {
+		t.Fatalf("init exit = %d, stderr: %s", got, errOut.String())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "version: 1\n" {
+		t.Fatalf("init wrote %q", data)
+	}
+	if _, err := config.ValidateFile(path); err != nil {
+		t.Fatalf("generated config does not validate: %v", err)
+	}
+	if got := Execute(context.Background(), []string{"init", path}, IO{Out: &out, Err: &errOut}); got != ExitError {
+		t.Fatalf("second init exit = %d, want %d; stderr: %s", got, ExitError, errOut.String())
+	}
+}
+
 func TestScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{Dir: "testdata/script"})
 }
@@ -59,7 +83,6 @@ func TestExitCodes(t *testing.T) {
 	}{
 		{"success", []string{"version"}, ExitOK},
 		{"unknown flag", []string{"--unknown"}, ExitUsage},
-		{"stub", []string{"init"}, ExitError},
 		{"catalog lint", []string{"catalog", "lint"}, ExitOK},
 		{"invalid config", []string{"--config", "testdata/script/invalid.yaml", "audit"}, ExitError},
 	}

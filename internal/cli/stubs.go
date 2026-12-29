@@ -22,7 +22,6 @@ func stubCommands() []stub {
 		{"cutover", "Switch traffic and ownership to the target platform", true},
 		{"secrets", "Manage secret migration", true},
 		{"report", "Produce migration reports", true},
-		{"init", "Create a starter configuration file", false},
 		{"auth", "Manage platform credentials", false},
 	}
 }
