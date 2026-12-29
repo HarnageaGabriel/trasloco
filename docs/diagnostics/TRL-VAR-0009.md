@@ -14,6 +14,41 @@ Use only letters, digits, periods, and underscores in variable names, and a lite
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+  bad name: value
+steps:
+- script: echo hi
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0009", "severity": "error", "params": {"name": "<name>"}}
+{
+  "code": "TRL-VAR-0009",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "Variable name is invalid",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 3,
+    "endLine": 2,
+    "endCol": 11,
+    "offset": 13,
+    "endOffset": 21
+  },
+  "resource": null,
+  "remediation": "Use only letters, digits, periods, and underscores in variable names, and a literal name for a variable group.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0009.md",
+  "params": {
+    "name": "bad name"
+  }
+}
+
 ```

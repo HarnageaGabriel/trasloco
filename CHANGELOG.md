@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added producer-verified converter and variable-evaluator diagnostic examples and regenerated diagnostic documentation (#75).
 - GitHub Actions emission now maps the registry-free `Docker@2` `command: build`
   subset to `docker build` with diagnostics for omitted Azure image labels and
   the default tag difference; registry service connections, other commands and

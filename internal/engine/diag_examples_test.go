@@ -13,6 +13,8 @@ import (
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/modernize"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/parse"
+	"github.com/HarnageaGabriel/trasloco/internal/dialect/azurepipelines/vars"
 	"github.com/HarnageaGabriel/trasloco/internal/selector"
 )
 
@@ -31,6 +33,19 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 			continue
 		}
 		t.Run(entry.Code, func(t *testing.T) {
+			if entry.Area == "VAR" {
+				output := variableExample(t, entry.Code, entry.Example.ADO)
+				if *updateDiagExamples {
+					block, err := json.Marshal(map[string]string{"ado": entry.Example.ADO, "github": "", "output": output})
+					if err != nil {
+						t.Fatal(err)
+					}
+					updates[entry.Code] = string(block)
+				} else if entry.Example.Output != output {
+					t.Errorf("example.output differs from variable evaluator")
+				}
+				return
+			}
 			if entry.Area == "SEL" {
 				output := selectorExample(t, entry.Code, entry.Example.ADO)
 				if *updateDiagExamples {
@@ -150,6 +165,37 @@ func TestDiagnosticRegistryExamples(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func variableExample(t *testing.T, code, input string) string {
+	t.Helper()
+	collector := diag.NewCollector()
+	pipeline := parse.Source("azure-pipelines.yml", []byte(input), collector)
+	context := vars.Context{}
+	switch code {
+	case "TRL-VAR-0004":
+		context.Groups = []vars.VariableGroup{{Name: "first", Authorized: true, Plain: []vars.PlainVariable{{Name: "x", Value: "one"}}}, {Name: "second", Authorized: true, Plain: []vars.PlainVariable{{Name: "x", Value: "two"}}}}
+	case "TRL-VAR-0006":
+		// Missing group is produced by the evaluator when no matching context is supplied.
+	case "TRL-VAR-0010":
+		context.LimitQueueTimeVariables = true
+		context.Queue = []vars.QueueAssignment{{Name: "x", Value: "queued"}}
+	case "TRL-VAR-0011":
+		context.Groups = []vars.VariableGroup{{Name: "secure", Authorized: false}}
+	case "TRL-VAR-0016":
+		context.AgentOS = vars.AgentOSLinux
+	}
+	_, err := vars.Evaluate(pipeline, context, collector)
+	if err != nil && code != "TRL-VAR-0009" && code != "TRL-VAR-0010" && code != "TRL-VAR-0011" && code != "TRL-VAR-0014" {
+		t.Fatal(err)
+	}
+	for _, finding := range collector.List() {
+		if finding.Code == code {
+			return marshalDiagnostic(t, finding)
+		}
+	}
+	t.Fatalf("variable evaluator did not produce %s", code)
+	return ""
 }
 
 func selectorExample(t *testing.T, code, input string) string {

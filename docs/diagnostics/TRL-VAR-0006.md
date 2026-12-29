@@ -15,6 +15,41 @@ Provide the possible values via `variables.groupNameHints` or bind manually.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+- group: missing
+steps:
+- script: echo hi
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0006", "severity": "warning", "params": {}}
+{
+  "code": "TRL-VAR-0006",
+  "severity": "warning",
+  "fidelity": "needs-manual",
+  "provenance": "deterministic",
+  "message": "Variable group name not statically resolvable",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 3,
+    "endLine": 2,
+    "endCol": 17,
+    "offset": 13,
+    "endOffset": 27
+  },
+  "resource": null,
+  "remediation": "Provide the possible values via `variables.groupNameHints` or bind manually.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0006.md",
+  "params": {
+    "name": "missing"
+  }
+}
+
 ```
