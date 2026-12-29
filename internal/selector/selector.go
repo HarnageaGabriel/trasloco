@@ -217,6 +217,9 @@ func Parse(input string) (Selector, error) {
 	if strings.HasPrefix(s, "kind:") {
 		return Selector{}, diagnosticError("TRL-SEL-0001", "unsupported reserved selector prefix")
 	}
+	if strings.HasPrefix(s, `\#`) {
+		return Selector{}, diagnosticError("TRL-SEL-0001", "invalid comment escape")
+	}
 	hash := strings.IndexByte(s, '#')
 	if hash >= 0 {
 		if strings.IndexByte(s[hash+1:], '#') >= 0 || hash == len(s)-1 {
@@ -404,7 +407,7 @@ func readFile(path string) ([]string, error) {
 		if physicalLines > maxFileLines {
 			return nil, errors.New("exceeds 100000 physical lines")
 		}
-		line := strings.Trim(scanner.Text(), " \t\r")
+		line := strings.Trim(scanner.Text(), " \t\r\n\v\f")
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -453,17 +456,33 @@ func canonical(u Unit) string {
 	r := u.Repository
 	host := ""
 	if r.Platform == "ghes" {
-		host = r.Host + "/"
+		host = encodeSegment(r.Host, true) + "/"
 	}
-	value := r.Platform + "://" + host + r.Organization + "/"
+	value := r.Platform + "://" + host + encodeSegment(r.Organization, false) + "/"
 	if r.Platform == "ado" {
-		value += r.Project + "/"
+		value += encodeSegment(r.Project, false) + "/"
 	}
-	value += r.Name
+	value += encodeSegment(r.Name, false)
 	if u.Pipeline != nil {
-		value += "#" + u.Pipeline.Name
+		value += "#" + encodeSegment(u.Pipeline.Name, false)
 	}
 	return value
+}
+
+func encodeSegment(value string, host bool) string {
+	const hex = "0123456789ABCDEF"
+	var encoded strings.Builder
+	for i := 0; i < len(value); i++ {
+		b := value[i]
+		if isUnreserved(b) || host && b == ':' {
+			encoded.WriteByte(b)
+			continue
+		}
+		encoded.WriteByte('%')
+		encoded.WriteByte(hex[b>>4])
+		encoded.WriteByte(hex[b&0x0F])
+	}
+	return encoded.String()
 }
 
 func match(s Selector, inventory []Repository) []Unit {

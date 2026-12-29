@@ -45,6 +45,40 @@ func TestResolveSelectionFileAcceptsCRLF(t *testing.T) {
 	}
 }
 
+func TestResolveSelectionFileTrimsASCIIWhitespace(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "selection.txt")
+	if err := os.WriteFile(path, []byte("\v \tgithub://Acme/API\f\v\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Resolve(nil, []string{path}, []Repository{{Platform: "github", Organization: "Acme", Name: "API", ID: "1"}})
+	if err != nil || len(result.Units) != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
+func TestSelectionFileRejectsEscapedComment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "selection.txt")
+	if err := os.WriteFile(path, []byte(`\#github://Acme/API`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Resolve(nil, []string{path}, nil)
+	var finding *diag.Error
+	if !errors.As(err, &finding) || finding.Finding.Code != "TRL-SEL-0001" {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestResolveSortsByEncodedCanonicalURI(t *testing.T) {
+	inventory := []Repository{
+		{Platform: "github", Organization: "Acme", Name: "a/b", ID: "slash"},
+		{Platform: "github", Organization: "Acme", Name: "a~b", ID: "tilde"},
+	}
+	result, err := Resolve([]string{"github://Acme/*"}, nil, inventory)
+	if err != nil || len(result.Units) != 2 || result.Units[0].Repository.ID != "slash" {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}
+
 func TestResolveSelectorPermutationsAreInvariant(t *testing.T) {
 	inventory := []Repository{{
 		Platform: "github", Organization: "Acme", Name: "API", ID: "1",
