@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Implemented optional AES-256-GCM response-cache encryption for
+  `output.encryptCache`, keyed by `TRASLOCO_CACHE_KEY`.
+
 - `trasloco convert` text output now includes deterministic fidelity and
   disposition coverage counts for each run.
 - Added `trasloco catalog test` to run the modernization catalog vectors with

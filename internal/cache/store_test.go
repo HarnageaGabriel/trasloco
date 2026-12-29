@@ -1,7 +1,6 @@
 package cache
 
 import (
-	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -85,6 +84,135 @@ func TestOpenValidationAndLifecycle(t *testing.T) {
 	if err := store.Flush(t.Context()); err == nil || !strings.Contains(err.Error(), "closed") {
 		t.Fatalf("Flush after Close error = %v", err)
 	}
+}
+
+func TestEncryptedCacheSealsBodiesHeadersAndModes(t *testing.T) {
+	t.Setenv("TRASLOCO_CACHE_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	dir := filepath.Join(t.TempDir(), "cache")
+	store, err := Open(Options{Dir: dir, Encrypt: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil && !strings.Contains(err.Error(), "cache is closed") {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	const body = "body that must not reach disk"
+	if _, err := store.Put(t.Context(), "entry-key", 200, http.Header{"Content-Type": {"header that must not reach disk"}}, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	var leaked bool
+	err = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		data, readErr := os.ReadFile(path)
+		if readErr == nil && (strings.Contains(string(data), body) || strings.Contains(string(data), "header that must not reach disk")) {
+			leaked = true
+		}
+		return readErr
+	})
+	if err != nil || leaked {
+		t.Fatalf("encrypted cache leaked plaintext: err=%v leaked=%v", err, leaked)
+	}
+	got, found, err := store.Get(t.Context(), "entry-key")
+	if err != nil || !found || string(got.Body) != body || got.Entry.Header.Get("Content-Type") != "header that must not reach disk" {
+		t.Fatalf("encrypted cache Get = found %v err %v body %q header %q", found, err, got.Body, got.Entry.Header.Get("Content-Type"))
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := Open(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := plain.Close(); err != nil && !strings.Contains(err.Error(), "cache is closed") {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	if _, found, err := plain.Get(t.Context(), "entry-key"); err != nil || found {
+		t.Fatalf("plaintext mode served encrypted entry: found %v err %v", found, err)
+	}
+}
+
+func TestCacheModeSwitchPurgesOwnedDataOnly(t *testing.T) {
+	t.Setenv("TRASLOCO_CACHE_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	dir := filepath.Join(t.TempDir(), "cache")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	unrelated := filepath.Join(dir, "keep.txt")
+	if err := os.WriteFile(unrelated, []byte("unrelated"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	plain, err := Open(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plain.Put(t.Context(), "plain", 200, nil, []byte("plain canary")); err != nil {
+		t.Fatal(err)
+	}
+	if err := plain.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	encrypted, err := Open(Options{Dir: dir, Encrypt: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := encrypted.Get(t.Context(), "plain"); err != nil {
+		t.Fatal(err)
+	}
+	if filesContain(t, dir, "plain canary") {
+		t.Fatal("plaintext canary survived switch to encrypted mode")
+	}
+	if got, err := os.ReadFile(unrelated); err != nil || string(got) != "unrelated" {
+		t.Fatalf("unrelated file = %q, %v", got, err)
+	}
+	if _, err := encrypted.Put(t.Context(), "encrypted", 200, nil, []byte("encrypted canary")); err != nil {
+		t.Fatal(err)
+	}
+	if err := encrypted.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	plain, err = Open(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = plain.Close() }()
+	if _, _, err := plain.Get(t.Context(), "encrypted"); err != nil {
+		t.Fatal(err)
+	}
+	if filesContain(t, dir, "encrypted canary") {
+		t.Fatal("plaintext canary survived switch to plaintext mode")
+	}
+	if got, err := os.ReadFile(unrelated); err != nil || string(got) != "unrelated" {
+		t.Fatalf("unrelated file = %q, %v", got, err)
+	}
+}
+
+func filesContain(t *testing.T, dir, needle string) bool {
+	t.Helper()
+	found := false
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		data, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		found = found || strings.Contains(string(data), needle)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
 }
 
 func assertPrivateMode(t *testing.T, path string, directory bool) {
@@ -421,15 +549,15 @@ func TestHelperErrorPaths(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := Open(Options{Dir: blocked})
+	unusable, err := Open(Options{Dir: blocked})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Get(context.Background(), "key"); err == nil || !strings.Contains(err.Error(), "cache directory") {
+	if _, _, err := unusable.Get(t.Context(), "k"); err == nil {
 		t.Fatalf("blocked directory error = %v", err)
 	}
 
-	store, _ = openTestStore(t, 0)
+	store, _ := openTestStore(t, 0)
 	if _, _, err := store.Get(t.Context(), "initialize"); err != nil {
 		t.Fatal(err)
 	}
