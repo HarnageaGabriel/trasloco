@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"strings"
 	"testing"
@@ -92,4 +93,108 @@ func hasCatalogDiagnostic(diagnostics []diag.Diagnostic) bool {
 		}
 	}
 	return false
+}
+
+func TestCatalogSearch(t *testing.T) {
+	var out, errOut bytes.Buffer
+	a := &app{io: IO{Out: &out, Err: &errOut}, output: OutputJSON}
+	if err := runCatalogSearch(context.Background(), a, "AndroidSigning@2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), `{"name":"AndroidSigning","id":"80f3f6a0-82a6-4a22-ba7a-e5b8c541b9b9","major":2}`+"\n"; got != want {
+		t.Fatalf("JSON output = %q, want %q", got, want)
+	}
+
+	out.Reset()
+	a.output = OutputText
+	if err := runCatalogSearch(context.Background(), a, "80F3F6A0-82A6-4A22-BA7A-E5B8C541B9B9@2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "AndroidSigning@2 (80f3f6a0-82a6-4a22-ba7a-e5b8c541b9b9)\n"; got != want {
+		t.Fatalf("text output = %q, want %q", got, want)
+	}
+}
+
+func TestCatalogSearchNoMatch(t *testing.T) {
+	a := &app{io: IO{Out: new(bytes.Buffer), Err: new(bytes.Buffer)}, output: OutputText}
+	err := runCatalogSearchFS(context.Background(), a, catalogLintFixture(t), "Missing")
+	if CodeFor(err) != ExitError || err.Error() != `catalog search: no task matched "Missing"` {
+		t.Fatalf("error = %v, code = %d", err, CodeFor(err))
+	}
+}
+
+func TestCatalogSearchPreservesContextErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want error
+	}{
+		{name: "canceled", ctx: canceledContext(), want: context.Canceled},
+		{name: "deadline exceeded", ctx: deadlineExceededContext(), want: context.DeadlineExceeded},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := &app{io: IO{Out: new(bytes.Buffer), Err: new(bytes.Buffer)}, output: OutputText}
+			err := runCatalogSearchFS(tt.ctx, a, catalogLintFixture(t), "AndroidSigning@2")
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("error = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestCatalogCoverageFixture(t *testing.T) {
+	var out, errOut bytes.Buffer
+	a := &app{io: IO{Out: &out, Err: &errOut}, output: OutputJSON}
+	if err := runCatalogCoverageFS(context.Background(), a, catalogdata.FS); err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Totals struct {
+			Total, Convert, Modernize, Manual, Unsupported int
+		} `json:"totals"`
+		Tasks []struct {
+			Name, Disposition string
+			Major             int
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := report.Totals, struct{ Total, Convert, Modernize, Manual, Unsupported int }{224, 10, 10, 24, 180}; got != want {
+		t.Fatalf("coverage totals = %#v, want %#v", got, want)
+	}
+	if got, want := report.Tasks[0], struct {
+		Name, Disposition string
+		Major             int
+	}{"AndroidSigning", "manual", 2}; got != want {
+		t.Fatalf("first coverage task = %#v, want %#v", got, want)
+	}
+	if got, want := report.Tasks[len(report.Tasks)-1], struct {
+		Name, Disposition string
+		Major             int
+	}{"Xcode", "unsupported", 5}; got != want {
+		t.Fatalf("last coverage task = %#v, want %#v", got, want)
+	}
+
+	out.Reset()
+	a.output = OutputText
+	if err := runCatalogCoverageFS(context.Background(), a, catalogdata.FS); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out.String(), "total: 224; convert: 10; modernize: 10; manual: 24; unsupported: 180\nAndroidSigning@2: manual\n") {
+		t.Fatalf("unexpected coverage text prefix: %q", out.String()[:min(len(out.String()), 120)])
+	}
+}
+
+func canceledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}
+
+func deadlineExceededContext() context.Context {
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	cancel()
+	return ctx
 }

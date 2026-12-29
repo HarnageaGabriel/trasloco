@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added `trasloco catalog coverage`, with stable text and JSON reports for
+  conversion mappers and modernization support per task major.
+- Added deterministic `trasloco catalog search` lookup by task name, major, or GUID alias with text and JSON output.
 - Diagnostic pages for TRL-CONV-0001, 0003, 0004 and 0005 plus the applicable TRL-MOD, TRL-PARSE, TRL-EXPR and TRL-TPL codes now include test-verified real examples (#75).
 
 ### Added
 
 - Added the deterministic selector grammar package, including inclusion, exclusion,
   selection-file loading, stable-ID matching, and selector diagnostics (#208).
+- Added internal parsing and validation for directional `identities.yaml` mappings, including stable locators, purposes, endpoint aliases, and ambiguity checks.
 
 - Configuration files are limited to 20 MiB, and diagnostics no longer echo credential names.
 - `trasloco config validate [path]` validates a configuration file against the

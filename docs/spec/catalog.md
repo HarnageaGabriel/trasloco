@@ -51,6 +51,13 @@ that is neither preview, deprecated, nor present in the retirement list.
 Mapping files are loaded in lexical path order and must reference existing task
 majors and inputs whenever generated task facts are present.
 
+`trasloco catalog search <name|name@major|GUID>` selects a task
+case-insensitively. A bare name or GUID selects the highest major that is not
+preview, deprecated, or retired; `name@major` selects that exact major. Text
+output is the canonical `Name@major (GUID)` line. JSON and JSONL output use the
+stable object `{"name":"...","id":"...","major":N}`. No match is an
+error (exit code 1) with the message `catalog search: no task matched "<ref>"`.
+
 `catalog/azure-pipelines/modernize.yaml` is the machine-readable source for
 retired-task classes and user guidance. It cites the approved modernization
 specification and source URLs, and is indexed case-insensitively by task name
@@ -61,3 +68,10 @@ Hand-written mappings cite a `source`, declare fidelity and conditions, map
 inputs explicitly, and contain at least one inline test case. Unknown fields,
 duplicate names/majors, invalid runtimes, and dangling mapping references
 produce `TRL-CAT-0004` or `TRL-CAT-0005` diagnostics.
+
+`trasloco catalog coverage` reports one disposition for every cataloged task
+major. A task/version recognized by a GitHub Actions convert mapper (or with a
+hand-written mapping) is `convert`; an executable class A/B modernization
+program is `modernize`; a class C/D program is `manual`; and a task major with
+neither is `unsupported`. Text and JSON task arrays are sorted by task name and
+major.
