@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"strings"
 	"testing"
@@ -120,4 +121,36 @@ func TestCatalogSearchNoMatch(t *testing.T) {
 	if CodeFor(err) != ExitError || err.Error() != `catalog search: no task matched "Missing"` {
 		t.Fatalf("error = %v, code = %d", err, CodeFor(err))
 	}
+}
+
+func TestCatalogSearchPreservesContextErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want error
+	}{
+		{name: "canceled", ctx: canceledContext(), want: context.Canceled},
+		{name: "deadline exceeded", ctx: deadlineExceededContext(), want: context.DeadlineExceeded},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := &app{io: IO{Out: new(bytes.Buffer), Err: new(bytes.Buffer)}, output: OutputText}
+			err := runCatalogSearchFS(tt.ctx, a, catalogLintFixture(t), "AndroidSigning@2")
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("error = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
+
+func canceledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}
+
+func deadlineExceededContext() context.Context {
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	cancel()
+	return ctx
 }

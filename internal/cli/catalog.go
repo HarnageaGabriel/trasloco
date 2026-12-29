@@ -98,6 +98,9 @@ func runCatalogSearchFS(ctx context.Context, a *app, fsys fs.FS, ref string) err
 	collector := diag.NewCollector(diag.WithRedactor(a.io.Redactor))
 	catalog, err := catalog.LoadRequired(ctx, fsys, collector)
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
 		return WithExitCode(ExitError, errors.New("catalog validation failed"))
 	}
 	task, version, found := catalog.ResolveTaskVersion(ref)
