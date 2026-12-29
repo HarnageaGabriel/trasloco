@@ -72,16 +72,6 @@ func Parse(data []byte, secretValues ...string) (Plan, error) {
 	if !utf8.Valid(data) {
 		return p, errors.New("plan: invalid UTF-8")
 	}
-	redactor := redact.New()
-	for _, secret := range secretValues {
-		if secret != "" && strings.Contains(string(data), secret) {
-			return p, errors.New("TRL-PLAN-0006: plan contains forbidden content")
-		}
-		redactor.Add(secret)
-	}
-	if redactor.Contains(string(data)) {
-		return p, errors.New("TRL-PLAN-0006: plan contains forbidden content")
-	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
 	raw, err := decodeStrict(d)
@@ -90,6 +80,14 @@ func Parse(data []byte, secretValues ...string) (Plan, error) {
 	}
 	if err := ensureEOF(d); err != nil {
 		return p, err
+	}
+	// Match decoded strings, so that JSON escapes cannot hide a secret.
+	redactor := redact.New()
+	for _, secret := range secretValues {
+		redactor.Add(secret)
+	}
+	if containsSecret(raw, redactor, secretValues) {
+		return p, errors.New("TRL-PLAN-0006: plan contains forbidden content")
 	}
 	if err := validateRequired(raw); err != nil {
 		return p, err
@@ -125,6 +123,31 @@ func Parse(data []byte, secretValues ...string) (Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+func containsSecret(value any, redactor *redact.Redactor, secrets []string) bool {
+	switch v := value.(type) {
+	case string:
+		for _, secret := range secrets {
+			if secret != "" && strings.Contains(v, secret) {
+				return true
+			}
+		}
+		return redactor.Contains(v)
+	case []any:
+		for _, item := range v {
+			if containsSecret(item, redactor, secrets) {
+				return true
+			}
+		}
+	case map[string]any:
+		for key, item := range v {
+			if containsSecret(key, redactor, secrets) || containsSecret(item, redactor, secrets) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // CanonicalJSON returns the RFC 8785 JSON representation of the plan.
@@ -168,6 +191,9 @@ func ComparePreconditions(planned, actual Plan) []Drift {
 	var out []Drift
 	if planned.CatalogVersion != actual.CatalogVersion || planned.NamePolicyVersion != actual.NamePolicyVersion || planned.ConfigurationDigest != actual.ConfigurationDigest || !sameToolMajorMinor(planned.ToolVersion, actual.ToolVersion) {
 		out = append(out, Drift{"TRL-PLAN-0003", "", "plan metadata"})
+	}
+	if planned.SourceSnapshot.Digest != actual.SourceSnapshot.Digest || planned.SourceSnapshot.Algorithm != actual.SourceSnapshot.Algorithm {
+		out = append(out, Drift{"TRL-PLAN-0001", "", "source snapshot"})
 	}
 	pm, am := sourceMap(planned.SourceSnapshot.Objects), sourceMap(actual.SourceSnapshot.Objects)
 	for k, p := range pm {
