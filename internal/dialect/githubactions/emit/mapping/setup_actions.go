@@ -1,6 +1,7 @@
 package mapping
 
 import (
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -23,7 +24,7 @@ const (
 // inputs have directly equivalent setup-action fields. Every other task input
 // deliberately remains a placeholder: dropping it could change downloads or
 // the selected runtime.
-func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcome, *StepFragment) {
+func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, stepIndex int, id string) (Outcome, *StepFragment) {
 	if outcome, fragment, recognized := m.mapCacheAction(job, step, id); recognized {
 		return outcome, fragment
 	}
@@ -34,6 +35,9 @@ func (m stepsMapper) mapSetupAction(job ir.Job, step ir.Step, id string) (Outcom
 		return outcome, fragment
 	}
 	if outcome, fragment, recognized := m.mapNuGetAction(job, step, id); recognized {
+		return outcome, fragment
+	}
+	if outcome, fragment, recognized := m.mapDockerAction(job, step, stepIndex, id); recognized {
 		return outcome, fragment
 	}
 	action := step.Action
@@ -636,6 +640,283 @@ func (m stepsMapper) mapNuGetAction(job ir.Job, step ir.Step, id string) (Outcom
 	// shortcut: select-feed NuGet.config generation and NuGet.exe version differ, revisit when a pinned NuGet is emitted
 	finding(approximationCode, map[string]any{"difference": "NuGetCommand feed selection and NuGet.exe version differ from nuget restore"})
 	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityApproximated}, Diagnostics: findings}, fragment, true
+}
+
+const githubRunIDTag = "$GITHUB_RUN_ID"
+
+// mapDockerAction maps Docker@2 command build only when the job cannot already
+// have a logged-in container registry: no containerRegistry input and no
+// earlier Docker@* or script step that could log in. Azure qualifies build
+// image names with any logged-in registry, so an unproven registry state stays
+// a placeholder. push, login, buildAndPush and service connections stay
+// placeholders, and image labels Azure adds are reported as an approximation.
+func (m stepsMapper) mapDockerAction(job ir.Job, step ir.Step, stepIndex int, id string) (Outcome, *StepFragment, bool) {
+	action := step.Action
+	if !strings.EqualFold(action.Provider, "azure-pipelines") || !strings.EqualFold(action.Name, "Docker") || action.Version != "2" {
+		return Outcome{}, nil, false
+	}
+	var findings []diag.Diagnostic
+	finding := func(code string, params map[string]any) {
+		opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "step", Key: id})}
+		if step.Origin != nil {
+			opts = append(opts, diag.WithSource(step.Origin.Source))
+		}
+		if params != nil {
+			opts = append(opts, diag.WithParams(params))
+		}
+		findings = append(findings, diag.MustNew(code, opts...))
+	}
+	placeholder := func() (Outcome, *StepFragment, bool) {
+		if len(findings) == 0 {
+			finding(manualConversionCode, nil)
+		}
+		return placeholderOutcome(id, findings), &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Kind: StepPlaceholder, Code: findings[0].Code, Name: PlaceholderStepName(step)}, true
+	}
+	if strings.Contains(step.Name, "${{") {
+		finding(expressionDelimiterCode, map[string]any{"field": "name"})
+	}
+	if command, present := action.With.Get("command"); !present {
+		finding(manualConversionCode, map[string]any{"input": "command"})
+	} else if text, valid := setupLiteral(command); !valid || !strings.EqualFold(text, "build") {
+		finding(manualConversionCode, map[string]any{"input": "command"})
+	}
+	if value, present := action.With.Get("containerRegistry"); present {
+		text, valid := setupLiteral(value)
+		if !valid || text != "" {
+			finding(manualConversionCode, map[string]any{"input": "containerRegistry"})
+		}
+	}
+	if dockerPriorLogin(job, stepIndex) {
+		finding(manualConversionCode, map[string]any{"difference": "an earlier step may leave a logged-in container registry"})
+	}
+	allowed := map[string]bool{
+		"command": true, "containerRegistry": true, "repository": true,
+		"Dockerfile": true, "buildContext": true, "tags": true, "arguments": true,
+		"addPipelineData": true, "addBaseImageData": true,
+	}
+	for input := range action.With.All() {
+		if !allowed[input] {
+			finding(manualConversionCode, map[string]any{"input": input})
+		}
+	}
+	for _, key := range []string{"addPipelineData", "addBaseImageData"} {
+		if value, present := action.With.Get(key); present {
+			text, valid := setupLiteral(value)
+			if !valid || (text != "true" && text != "false") {
+				finding(manualConversionCode, map[string]any{"input": key})
+			}
+		}
+	}
+	dockerfile := ""
+	if value, present := action.With.Get("Dockerfile"); !present {
+		// The default **/Dockerfile needs a repository search.
+		finding(manualConversionCode, map[string]any{"input": "Dockerfile"})
+	} else if text, valid := setupLiteral(value); !valid || !shellSafePath(text) {
+		finding(manualConversionCode, map[string]any{"input": "Dockerfile"})
+	} else {
+		dockerfile = text
+	}
+	context := ""
+	if dockerfile != "" {
+		context = path.Dir(dockerfile)
+	}
+	if value, present := action.With.Get("buildContext"); present {
+		text, valid := setupLiteral(value)
+		switch {
+		case !valid:
+			finding(manualConversionCode, map[string]any{"input": "buildContext"})
+		case text == "**":
+		case !shellSafePath(text):
+			finding(manualConversionCode, map[string]any{"input": "buildContext"})
+		default:
+			context = text
+		}
+	}
+	repository := ""
+	if value, present := action.With.Get("repository"); present {
+		text, valid := setupLiteral(value)
+		if !valid || !dockerRepository(text) {
+			finding(manualConversionCode, map[string]any{"input": "repository"})
+		} else {
+			repository = text
+		}
+	}
+	var tags []string
+	buildIDTag := false
+	if value, present := action.With.Get("tags"); present {
+		var ok bool
+		tags, buildIDTag, ok = dockerTags(value)
+		if !ok {
+			finding(manualConversionCode, map[string]any{"input": "tags"})
+		}
+	} else {
+		// task.json defaults tags to $(Build.BuildId).
+		tags = []string{githubRunIDTag}
+		buildIDTag = true
+	}
+	var arguments []string
+	if value, present := action.With.Get("arguments"); present {
+		text, valid := setupLiteral(value)
+		if !valid {
+			finding(manualConversionCode, map[string]any{"input": "arguments"})
+		} else {
+			fields, ok := safeDockerArguments(text)
+			if !ok {
+				finding(manualConversionCode, map[string]any{"input": "arguments"})
+			} else {
+				arguments = fields
+			}
+		}
+	}
+	if len(findings) > 0 {
+		return placeholder()
+	}
+	parts := []string{"docker", "build", "-f", dockerfile}
+	parts = append(parts, arguments...)
+	if repository != "" {
+		if len(tags) == 0 {
+			parts = append(parts, "-t", repository)
+		} else {
+			for _, tag := range tags {
+				parts = append(parts, "-t", repository+":"+tag)
+			}
+		}
+	}
+	parts = append(parts, context)
+	fragment := &StepFragment{Node: id, JobID: job.ID, StepID: step.ID, Step: model.Step{Shell: "bash", Run: strings.Join(parts, " ")}}
+	if step.Name != step.ID {
+		fragment.Step.Name = step.Name
+	}
+	// shortcut: Azure image labels and image qualification are omitted, revisit when metadata labels or registry qualification are mapped
+	finding(approximationCode, map[string]any{"difference": "Azure Docker@2 image labels (pipeline, source and base image metadata) are not emitted"})
+	if repository != "" && buildIDTag {
+		finding(approximationCode, map[string]any{"difference": "Azure Build.BuildId tags become the GitHub run id through GITHUB_RUN_ID"})
+	}
+	return Outcome{Disposition: Disposition{ID: id, Kind: "emitted", Fidelity: diag.FidelityApproximated}, Diagnostics: findings}, fragment, true
+}
+
+func dockerPriorLogin(job ir.Job, stepIndex int) bool {
+	if job.Container != nil {
+		return true
+	}
+	for index := range job.Services {
+		if job.Services[index].Container.Credentials != nil {
+			return true
+		}
+	}
+	if stepIndex > len(job.Steps) {
+		stepIndex = len(job.Steps)
+	}
+	for index := 0; index < stepIndex; index++ {
+		prior := job.Steps[index]
+		switch prior.Kind {
+		case ir.StepRun:
+			if prior.Run != nil && dockerScriptMayLogin(prior.Run.Script) {
+				return true
+			}
+		case ir.StepAction:
+			if prior.Action != nil && strings.EqualFold(prior.Action.Provider, "azure-pipelines") &&
+				strings.HasPrefix(strings.ToLower(prior.Action.Name), "docker") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func dockerScriptMayLogin(script string) bool {
+	lower := strings.ToLower(script)
+	return strings.Contains(lower, "login") || strings.Contains(lower, "docker") || strings.Contains(lower, "podman")
+}
+
+func dockerRepository(value string) bool {
+	if value == "" || len(value) > 255 || strings.ToLower(value) != value || !shellSafePath(value) {
+		return false
+	}
+	for _, part := range strings.Split(value, "/") {
+		if part == "" || !lowerAlphaNum(part[0]) || !lowerAlphaNum(part[len(part)-1]) {
+			return false
+		}
+	}
+	return true
+}
+
+func lowerAlphaNum(char byte) bool {
+	return char >= 'a' && char <= 'z' || char >= '0' && char <= '9'
+}
+
+func dockerTags(expr ir.Expr) ([]string, bool, bool) {
+	raw := ""
+	switch {
+	case expr.Kind == ir.ExprMacro && expr.Macro != nil && !expr.Macro.Secret && expr.Macro.Name == "Build.BuildId":
+		raw = "$(Build.BuildId)"
+	case expr.Kind == ir.ExprLiteral && expr.Literal != nil && expr.Literal.Type == ir.LiteralString:
+		raw = expr.Literal.String
+	default:
+		return nil, false, false
+	}
+	var tags []string
+	buildID := false
+	for _, tag := range strings.FieldsFunc(raw, func(r rune) bool { return r == '\n' || r == ',' }) {
+		if tag == "$(Build.BuildId)" {
+			tags = append(tags, githubRunIDTag)
+			buildID = true
+			continue
+		}
+		if !dockerTag(tag) {
+			return nil, false, false
+		}
+		tags = append(tags, tag)
+	}
+	return tags, buildID, true
+}
+
+func dockerTag(tag string) bool {
+	if tag == "" || len(tag) > 128 {
+		return false
+	}
+	for index := 0; index < len(tag); index++ {
+		char := tag[index]
+		if index == 0 {
+			if !lowerAlphaNum(char) && char != 'A' && char != 'Z' && char != '_' {
+				return false
+			}
+			continue
+		}
+		if !lowerAlphaNum(char) && char != 'A' && char != 'Z' && char != '_' && char != '.' && char != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+func safeDockerArguments(arguments string) ([]string, bool) {
+	arguments = strings.ReplaceAll(arguments, "\n", " ")
+	if strings.ContainsAny(arguments, "\r'\"`;$|&<>()\\{}*?[]!~#") {
+		return nil, false
+	}
+	fields := strings.Fields(arguments)
+	for index := 0; index < len(fields); index++ {
+		switch fields[index] {
+		case "--no-cache", "--pull":
+		case "--build-arg", "--target", "--platform", "--network", "--label", "--progress", "--cache-from", "--cache-to":
+			index++
+			if index >= len(fields) || !dockerArgumentValue(fields[index]) {
+				return nil, false
+			}
+		default:
+			return nil, false
+		}
+	}
+	return fields, true
+}
+
+func dockerArgumentValue(value string) bool {
+	if value == "" || strings.HasPrefix(value, "-") {
+		return false
+	}
+	const allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./:@=+,-%"
+	return strings.Trim(value, allowed) == ""
 }
 
 func hostedWindowsRunner(req ir.RunnerReq) bool {

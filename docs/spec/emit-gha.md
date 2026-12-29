@@ -63,6 +63,7 @@ Every semantic vector and mapping row cites these pages. "Read" means read on 20
 | AZ-SEC | https://learn.microsoft.com/en-us/azure/devops/pipelines/process/set-secret-variables |
 | AZ-NODE | https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/node-tool-v0 |
 | AZ-PY | https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/use-python-version-v0 |
+| AZ-DOCKER | https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/docker-v2 |
 | GH-NODE | https://github.com/actions/setup-node |
 | GH-PY | https://github.com/actions/setup-python |
 
@@ -214,6 +215,7 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Step` `action` `UseDotNet@2` | `uses: actions/setup-dotnet@<sha>` with `dotnet-version` | exact | AZ-DOTNET, GH-DOTNET | Only literal SDK `version`; `runtime`, `useGlobalJson`, preview, lookup, path, VS and timeout inputs are placeholders. |
 | `Step` `action` `DotNetCoreCLI@2` | `run: dotnet <command> <project> [arguments]`, `shell: bash` | exact | AZ-DOTNET, GH-WS | Only literal `restore`, `build`, `test`, or `publish`, one literal relative non-glob project and safe arguments. Omitted projects, feeds/authentication, custom commands and unsupported inputs are placeholders. `test` requires explicit `publishTestResults: false`; `publish` requires explicit `publishWebProjects`, `zipAfterPublish` and `modifyOutputPath` all `false`, because their Azure defaults change behavior. |
 | `Step` `action` artifact tasks | `actions/upload-artifact` / `actions/download-artifact` | approximated | AZ-ART, GH-ART | Only safe literals: pipeline/container upload location, current download source, relative path, and no in-artifact filter. `PublishBuildArtifacts` defaults its name to `drop`; `PublishPipelineArtifact` needs `artifact`; duplicate upload names and unsupported/default paths are placeholders. |
+| `Step` `action` `Docker@2` `command: build` | `run: docker build -f <Dockerfile> [arguments] [-t <image>:<tag>...] <context>`, `shell: bash` | approximated | AZ-DOCKER, GH-RUN | Emitted only when the job cannot have a logged-in registry: no `containerRegistry` input and no earlier Docker@* or script step that may have logged in. Requires literal `command: build`, relative `Dockerfile` (the `**/Dockerfile` default needs a repository search), safe `buildContext` (default `**` becomes the Dockerfile directory), literal `repository` and tags, and allowlisted `arguments`. Azure image labels (`addPipelineData`/`addBaseImageData`, `system.teamfoundationcollectionuri`, `build.sourceversion`) are not emitted (`TRL-CONV-0001`); the `$(Build.BuildId)` default tag becomes `$GITHUB_RUN_ID` (`TRL-CONV-0001`). `push`, `login`, `buildAndPush`, service connections and other inputs are placeholders (`TRL-CONV-0003`). |
 | `Step` `action` (other) | step placeholder | needs-manual | n/a | `TRL-CAT-0001`; the catalog is M2-C. |
 | `Step` `artifactPublish`, `artifactRestore`, `cache`, `raw`, protocol operations | step placeholder | needs-manual | n/a | `TRL-CONV-0003`. |
 | `Step.if` | `if:` | exact or approximated | GH-EX, AZ-COND | Section 5.10. |
@@ -1425,6 +1427,7 @@ jobs:
 | EMITV-088 | `UseDotNet@2`: literal SDK version; runtime package | pinned setup-dotnet; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-DOTNET |
 | EMITV-089 | `DotNetCoreCLI@2`: build with a literal project and safe flags; test default result publishing | `dotnet build` run step; second step placeholder | `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
 | EMITV-091 | `NuGetCommand@2` restore on a Windows runner: literal solution with flags or a nuget.config; internal feed | two `nuget restore` run steps; third step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOTNET, GH-WS |
+| EMITV-092 | `Docker@2` build without a logged-in registry: literal repository, Dockerfile, context, tags and arguments; build with a service connection | `docker build` run step; second step placeholder | `TRL-CONV-0001`, `TRL-CONV-0003` | AZ-DOCKER, GH-RUN |
 
 #### EMITV-036
 
@@ -2114,6 +2117,41 @@ jobs:
         run: nuget restore src/App.sln -NoCache -PackagesDirectory packages -Verbosity detailed -Source https://api.nuget.org/v3/index.json
       - shell: bash
         run: nuget restore src/App.sln -Verbosity detailed -ConfigFile nuget.config
+      - placeholder: TRL-CONV-0003
+```
+
+#### EMITV-092
+
+```yaml ado
+trigger: none
+pool:
+  vmImage: ubuntu-22.04
+steps:
+  - task: Docker@2
+    inputs:
+      command: build
+      repository: contoso/web
+      Dockerfile: src/Dockerfile
+      buildContext: src
+      tags: |
+        1.0
+        latest
+      arguments: --build-arg CONFIG=Release
+  - task: Docker@2
+    inputs:
+      command: build
+      containerRegistry: contoso-acr
+      repository: contoso/web
+      Dockerfile: Dockerfile
+```
+
+```yaml gha fragment
+jobs:
+  __default:
+    steps:
+      - {}
+      - shell: bash
+        run: docker build -f src/Dockerfile --build-arg CONFIG=Release -t contoso/web:1.0 -t contoso/web:latest src
       - placeholder: TRL-CONV-0003
 ```
 

@@ -404,6 +404,142 @@ func TestNuGetActionRequiresHostedWindowsRunner(t *testing.T) {
 	}
 }
 
+func TestDockerBuildAction(t *testing.T) {
+	cases := []struct {
+		name   string
+		inputs [][2]string
+		want   string
+		diags  int
+	}{
+		{"explicit", [][2]string{{"command", "build"}, {"repository", "contoso/web"}, {"Dockerfile", "src/Dockerfile"}, {"buildContext", "src"}, {"tags", "1.0\nlatest"}, {"arguments", "--build-arg CONFIG=Release --no-cache"}}, "docker build -f src/Dockerfile --build-arg CONFIG=Release --no-cache -t contoso/web:1.0 -t contoso/web:latest src", 1},
+		{"default context and tag", [][2]string{{"command", "build"}, {"repository", "contoso/web"}, {"Dockerfile", "Dockerfile"}}, "docker build -f Dockerfile -t contoso/web:$GITHUB_RUN_ID .", 2},
+		{"default build context input", [][2]string{{"command", "build"}, {"repository", "contoso/web"}, {"Dockerfile", "src/Dockerfile"}, {"buildContext", "**"}, {"tags", "latest"}}, "docker build -f src/Dockerfile -t contoso/web:latest src", 1},
+		{"empty tags", [][2]string{{"command", "build"}, {"repository", "contoso/web"}, {"Dockerfile", "Dockerfile"}, {"tags", ""}}, "docker build -f Dockerfile -t contoso/web .", 1},
+		{"no repository", [][2]string{{"command", "build"}, {"Dockerfile", "Dockerfile"}}, "docker build -f Dockerfile .", 1},
+		{"build id tag", [][2]string{{"command", "build"}, {"repository", "contoso/web"}, {"Dockerfile", "Dockerfile"}, {"tags", "$(Build.BuildId)\nlatest"}}, "docker build -f Dockerfile -t contoso/web:$GITHUB_RUN_ID -t contoso/web:latest .", 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			var inputs ir.OrderedMapBuilder[ir.Expr]
+			for _, input := range tc.inputs {
+				inputs.Set(input[0], ir.StringLiteral(input[1]))
+			}
+			pipeline.Jobs[0].Steps = []ir.Step{{ID: "docker", Name: "docker", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2", With: inputs.Build()}}}
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			step := out.Fragments[0].Steps[0]
+			if out.Outcomes[0].Disposition.Kind != "emitted" || out.Outcomes[0].Disposition.Fidelity != diag.FidelityApproximated || step.Step.Shell != "bash" || step.Step.Run != tc.want {
+				t.Fatalf("outcome=%+v step=%+v", out.Outcomes[0], step)
+			}
+			if len(out.Outcomes[0].Diagnostics) != tc.diags {
+				t.Fatalf("diagnostics = %+v", out.Outcomes[0].Diagnostics)
+			}
+			for _, finding := range out.Outcomes[0].Diagnostics {
+				if finding.Code != approximationCode {
+					t.Fatalf("unexpected diagnostic: %+v", finding)
+				}
+			}
+		})
+	}
+}
+
+func TestDockerBuildRejectsUnsafeOrUnsupported(t *testing.T) {
+	valid := [][2]string{{"command", "build"}, {"repository", "contoso/web"}, {"Dockerfile", "Dockerfile"}}
+	with := func(extra ...[2]string) [][2]string {
+		return append(append([][2]string{}, valid...), extra...)
+	}
+	dockerStep := func(inputs [][2]string) ir.Step {
+		var builder ir.OrderedMapBuilder[ir.Expr]
+		for _, input := range inputs {
+			builder.Set(input[0], ir.StringLiteral(input[1]))
+		}
+		return ir.Step{ID: "docker", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2", With: builder.Build()}}
+	}
+	priorDocker := ir.Step{ID: "prior", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2"}}
+	priorScript := ir.Step{ID: "prior", Kind: ir.StepRun, Run: &ir.RunStep{Script: "docker login example.com", Shell: "bash"}}
+	cases := []struct {
+		name      string
+		inputs    [][2]string
+		prior     []ir.Step
+		container *ir.Container
+	}{
+		{"push", [][2]string{{"command", "push"}}, nil, nil},
+		{"login", [][2]string{{"command", "login"}}, nil, nil},
+		{"buildAndPush", [][2]string{{"command", "buildAndPush"}}, nil, nil},
+		{"missing command", valid[1:], nil, nil},
+		{"service connection", with([2]string{"containerRegistry", "acr"}), nil, nil},
+		{"earlier docker step", with(), []ir.Step{priorDocker}, nil},
+		{"earlier login script", with(), []ir.Step{priorScript}, nil},
+		{"job container", with(), nil, &ir.Container{Image: "node:20"}},
+		{"missing dockerfile", valid[:2], nil, nil},
+		{"default dockerfile glob", with([2]string{"Dockerfile", "**/Dockerfile"}), nil, nil},
+		{"injected dockerfile", with([2]string{"Dockerfile", "src/Dockerfile;id"}), nil, nil},
+		{"absolute build context", with([2]string{"buildContext", "/src"}), nil, nil},
+		{"injected build context", with([2]string{"buildContext", "src;id"}), nil, nil},
+		{"uppercase repository", with([2]string{"repository", "Contoso/Web"}), nil, nil},
+		{"injected repository", with([2]string{"repository", "contoso/web;id"}), nil, nil},
+		{"injected tag", with([2]string{"tags", "latest;id"}), nil, nil},
+		{"other macro tag", with([2]string{"tags", "$(TAG)"}), nil, nil},
+		{"injected arguments", with([2]string{"arguments", "--build-arg X=$(Y)"}), nil, nil},
+		{"unknown argument", with([2]string{"arguments", "--file other"}), nil, nil},
+		{"dangling argument", with([2]string{"arguments", "--build-arg"}), nil, nil},
+		{"unknown input", with([2]string{"container", "x"}), nil, nil},
+		{"invalid pipeline data flag", with([2]string{"addPipelineData", "yes"}), nil, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := newPipeline("ci").withJob("build").build()
+			pipeline.Jobs[0].Container = tc.container
+			pipeline.Jobs[0].Steps = append(append([]ir.Step{}, tc.prior...), dockerStep(tc.inputs))
+			out, err := Run(pipeline, stepsMapper{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := QualifyID("step", "build", "docker")
+			var outcome Outcome
+			for _, candidate := range out.Outcomes {
+				if candidate.Disposition.ID == id {
+					outcome = candidate
+				}
+			}
+			step := out.Fragments[0].Steps[len(out.Fragments[0].Steps)-1]
+			if outcome.Disposition.Kind != "placeholder" || step.Step.Run != "" || len(step.With) != 0 {
+				t.Fatalf("outcome=%+v step=%+v", outcome, step)
+			}
+		})
+	}
+}
+
+func TestDockerBuildAllowsUnrelatedEarlierScript(t *testing.T) {
+	pipeline := newPipeline("ci").withJob("build").build()
+	var inputs ir.OrderedMapBuilder[ir.Expr]
+	inputs.Set("command", ir.StringLiteral("build"))
+	inputs.Set("repository", ir.StringLiteral("contoso/web"))
+	inputs.Set("Dockerfile", ir.StringLiteral("Dockerfile"))
+	inputs.Set("tags", ir.StringLiteral("latest"))
+	pipeline.Jobs[0].Steps = []ir.Step{
+		{ID: "test", Kind: ir.StepRun, Run: &ir.RunStep{Script: "npm test", Shell: "bash"}},
+		{ID: "docker", Kind: ir.StepAction, Action: &ir.ActionStep{Provider: "azure-pipelines", Name: "Docker", Version: "2", With: inputs.Build()}},
+	}
+	out, err := Run(pipeline, stepsMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := QualifyID("step", "build", "docker")
+	for _, outcome := range out.Outcomes {
+		if outcome.Disposition.ID == id {
+			if outcome.Disposition.Kind != "emitted" {
+				t.Fatalf("outcome=%+v", outcome)
+			}
+			return
+		}
+	}
+	t.Fatalf("missing outcome %s", id)
+}
+
 func TestSetupActionSpecVectors(t *testing.T) {
 	data, err := os.ReadFile(emitSpecPath)
 	if err != nil {
@@ -417,7 +553,7 @@ func TestSetupActionSpecVectors(t *testing.T) {
 		{Name: downloadArtifactAction, Version: "v8.0.2", SHA: "9000827ccba6bdab643e8b6fd33ac0654aef8333", RunsUsing: "node24"},
 		{Name: cacheAction, Version: "v6.1.0", SHA: "55cc8345863c7cc4c66a329aec7e433d2d1c52a9", RunsUsing: "node24"},
 	}}
-	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089", "EMITV-090", "EMITV-091"} {
+	for _, id := range []string{"EMITV-083", "EMITV-084", "EMITV-085", "EMITV-086", "EMITV-087", "EMITV-088", "EMITV-089", "EMITV-090", "EMITV-091", "EMITV-092"} {
 		t.Run(id, func(t *testing.T) {
 			block := strings.SplitN(string(data), "#### "+id, 2)
 			if len(block) != 2 {
