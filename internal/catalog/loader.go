@@ -405,6 +405,25 @@ func (c *Catalog) ResolveTask(ref string) (*Task, bool) {
 	return task, ok
 }
 
+// ResolveTaskVersion resolves a task reference and selects its requested major,
+// or the highest usable major when the reference has no major.
+func (c *Catalog) ResolveTaskVersion(ref string) (*Task, *TaskVersion, bool) {
+	task, ok := c.ResolveTask(ref)
+	if !ok {
+		return nil, nil, false
+	}
+	if _, major, hasMajor := splitRef(ref); hasMajor {
+		version, found := task.Version(major)
+		return task, version, found
+	}
+	major, found := c.LatestMajor(task.Name)
+	if !found {
+		return task, nil, false
+	}
+	version, found := task.Version(major)
+	return task, version, found
+}
+
 // Version returns the task version for major.
 func (t *Task) Version(major int) (*TaskVersion, bool) {
 	for i := range t.Versions {
