@@ -1,11 +1,13 @@
 package mapping
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/HarnageaGabriel/trasloco/internal/diag"
 	"github.com/HarnageaGabriel/trasloco/internal/dialect/githubactions/emit/model"
 	"github.com/HarnageaGabriel/trasloco/internal/ir"
+	goyaml "go.yaml.in/yaml/v3"
 )
 
 func init() { Register(runnersMapper{}) }
@@ -47,8 +49,10 @@ func (m runnersMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Res
 			continue
 		}
 		label, ok := m.mapRunner(job.Runner)
+		strategy, strategyEnv, strategyOK := mapStrategy(job)
+		matrixID := id + "#matrix"
 		var outcome Outcome
-		if !ok {
+		if !ok || !strategyOK {
 			// The runner itself is the problem: no fragment, so the emitter
 			// writes the job placeholder on ubuntu-24.04 (section 2.5).
 			outcome = Outcome{
@@ -65,8 +69,15 @@ func (m runnersMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Res
 				outcome.Diagnostics = append(outcome.Diagnostics, runnerFinding(job, code, params))
 			}
 			result.Fragment.Jobs = append(result.Fragment.Jobs, JobFragment{
-				Node: id, JobID: job.ID, Job: model.Job{RunsOn: label.label},
+				Node: id, JobID: job.ID, Job: model.Job{RunsOn: label.label}, Strategy: strategy, Env: strategyEnv,
 			})
+		}
+		if job.Matrix != nil {
+			if strategyOK {
+				result.Outcomes = append(result.Outcomes, Outcome{Disposition: Disposition{ID: matrixID, Kind: "emitted", Fidelity: diag.FidelityExact}})
+			} else {
+				result.Outcomes = append(result.Outcomes, Outcome{Disposition: Disposition{ID: matrixID, Kind: "placeholder", Fidelity: diag.FidelityNeedsManual}, Diagnostics: []diag.Diagnostic{strategyFinding(job, matrixID)}})
+			}
 		}
 		if strings.Contains(job.Name, "${{") {
 			// The claim replaces the emitter's job outcome, so it must carry
@@ -76,6 +87,160 @@ func (m runnersMapper) Map(pipeline *ir.Pipeline, claimed func(string) bool) Res
 		result.Outcomes = append(result.Outcomes, outcome)
 	}
 	return result
+}
+
+func boolPtr(value bool) *bool { return &value }
+
+func strategyFinding(job ir.Job, id string) diag.Diagnostic {
+	opts := []diag.Option{diag.WithResource(diag.Resource{Kind: "job", Key: id})}
+	if job.Origin != nil {
+		opts = append(opts, diag.WithSource(job.Origin.Source))
+	}
+	return diag.MustNew(manualConversionCode, opts...)
+}
+
+// mapStrategy renders only explicit, finite legs. Matrix values are also
+// projected into job env because Azure exposes them to scripts as variables.
+func mapStrategy(job ir.Job) (*model.Strategy, []Entry, bool) {
+	if job.Matrix == nil {
+		return nil, nil, true
+	}
+	matrix := job.Matrix
+	if matrix.Opaque != nil || len(matrix.Legs) == 0 || matrix.Legs[0].Values.Len() == 0 || matrix.MaxParallel < 0 || !matrixMacrosSupported(job) {
+		return nil, nil, false
+	}
+	keys := make([]string, 0, matrix.Legs[0].Values.Len())
+	for key := range matrix.Legs[0].Values.All() {
+		if !matrixKey(key) {
+			return nil, nil, false
+		}
+		keys = append(keys, key)
+	}
+	seenEnv := map[string]bool{}
+	for _, key := range keys {
+		envKey, _ := projectMatrixName(key)
+		if seenEnv[envKey] {
+			return nil, nil, false
+		}
+		seenEnv[envKey] = true
+	}
+	include := make([]*goyaml.Node, 0, len(matrix.Legs))
+	for _, leg := range matrix.Legs {
+		if leg.Values.Len() != len(keys) {
+			return nil, nil, false
+		}
+		pairs := make([]model.Pair, 0, len(keys))
+		for _, key := range keys {
+			value, ok := leg.Values.Get(key)
+			if !ok {
+				return nil, nil, false
+			}
+			pairs = append(pairs, model.Pair{Key: key, Value: literalNode(value)})
+		}
+		include = append(include, model.Map(pairs...))
+	}
+	strategy := &model.Strategy{FailFast: boolPtr(false), Matrix: model.Map(model.Pair{Key: "include", Value: model.Seq(include...)})}
+	if matrix.MaxParallel > 0 {
+		strategy.MaxParallel = matrix.MaxParallel
+	}
+	env := make([]Entry, 0, len(keys))
+	for _, key := range keys {
+		envKey, _ := projectMatrixName(key)
+		env = append(env, Entry{Node: QualifyID("job", job.ID) + "#matrix", Key: envKey, Value: model.String("${{ matrix." + key + " }}")})
+	}
+	return strategy, env, true
+}
+
+func matrixMacrosSupported(job ir.Job) bool {
+	keys := job.Matrix.Legs[0].Values
+	// Only run scripts are rewritten, so a matrix macro anywhere else (inputs,
+	// working directory, names, variables...) would reach GitHub unexpanded.
+	rest := job
+	rest.Matrix = nil
+	rest.Steps = append([]ir.Step(nil), job.Steps...)
+	for i := range rest.Steps {
+		if rest.Steps[i].Run != nil {
+			run := *rest.Steps[i].Run
+			run.Script, run.MacroRefs = "", nil
+			rest.Steps[i].Run = &run
+		}
+	}
+	encoded, err := json.Marshal(rest)
+	if err != nil {
+		return false
+	}
+	text := strings.ToLower(string(encoded))
+	for key := range keys.All() {
+		name := strings.ToLower(key)
+		if strings.Contains(text, "$("+name+")") || strings.Contains(text, `"macro":{"name":"`+name+`"`) {
+			return false
+		}
+	}
+	for _, step := range job.Steps {
+		if step.Run == nil {
+			continue
+		}
+		for _, ref := range step.Run.MacroRefs {
+			found := false
+			for key := range keys.All() {
+				if strings.EqualFold(key, ref.Name) {
+					found = true
+					break
+				}
+			}
+			if !found || ref.Secret {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func matrixKey(key string) bool {
+	if key == "" || !matrixKeyStart(key[0]) {
+		return false
+	}
+	for _, r := range key[1:] {
+		if !matrixKeyPart(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func matrixKeyStart(r byte) bool {
+	return (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || r == '_'
+}
+
+func matrixKeyPart(r rune) bool {
+	return (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_'
+}
+
+func projectMatrixName(name string) (string, bool) {
+	var b strings.Builder
+	changed := false
+	for _, r := range strings.ToUpper(name) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+			changed = true
+		}
+	}
+	return b.String(), changed
+}
+
+func literalNode(value ir.Literal) *goyaml.Node {
+	switch value.Type {
+	case ir.LiteralBool:
+		return model.Bool(value.Bool)
+	case ir.LiteralNumber:
+		return &goyaml.Node{Kind: goyaml.ScalarNode, Tag: "!!int", Value: value.Number}
+	case ir.LiteralNull:
+		return model.Null()
+	default:
+		return model.String(value.String)
+	}
 }
 
 // mapRunner applies the eligibility rules of emit-gha.md 5.5 and selects the

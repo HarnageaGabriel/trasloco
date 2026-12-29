@@ -204,7 +204,8 @@ Fidelity grades are those of [README.md](README.md). "Exact" means equivalent wi
 | `Job.allowFailure` | `continue-on-error: true` | approximated | GH-WS, AZ-JOBS | GitHub reports dependent `needs.<id>.result` as `success`, versus Azure `succeededWithIssues`; record one `TRL-CONV-0001` per job. VERIFY-09. |
 | `Job.variables`, `Stage.variables`, `Pipeline.variables` | `env` (job, job, workflow) | exact | AZ-JOBS | Section 5.9. |
 | `Job.permissions` | none unless approved | approximated | GH-WS | Section 5.12. |
-| `Job.container`, `services`, `matrix`, `deployment`, `outputs`, `uses`, `concurrency` | job placeholder | needs-manual | n/a | `TRL-CONV-0003`; omitting them would change where, how often or how protected the job runs. |
+| `Job.container`, `services`, `deployment`, `outputs`, `uses`, `concurrency` | job placeholder | needs-manual | n/a | `TRL-CONV-0003`; omitting them would change where, how often or how protected the job runs. |
+| `Job.matrix` with explicit literal legs, optional literal `maxParallel`, or normalized `parallel` | `strategy.matrix.include`, `max-parallel`, `fail-fast: false`; matrix values are projected into job `env` | exact | AZ-JOBS, GH-WS | Runtime/opaque matrices, inconsistent legs, unsafe keys/values, and unsupported step macro references remain a job placeholder with `TRL-CONV-0003`. Azure continues other legs, so GitHub fail-fast is disabled. |
 | `Step` `run` | `run:` + `shell:` | exact | AZ-SCR, AZ-BASH, GH-WS | Section 5.7. |
 | `Step` `checkout` (self) | `uses: actions/checkout@<sha> # <version>` + `with:` | exact | AZ-CHK, GH-CHK | Section 5.8. |
 | `Step` `checkout` other repository, `path` | step placeholder | needs-manual | AZ-CHK | `TRL-CONV-0003`. |
@@ -284,6 +285,21 @@ Rules:
 2. An empty `image` makes the job a placeholder with `TRL-CONV-0003`; the reader owns Azure default materialization (AZ-HOST, [normalize-ado.md](normalize-ado.md)). The emitter never invents pool/image defaults.
 3. Anything else (unknown or retired image such as `vs2017-win2016`, a private pool name, demands, labels, a non-`x64` arch, an `os` that disagrees with the label's OS) makes the job a placeholder with `runs-on: ubuntu-24.04` and `TRL-CONV-0003`. Self-hosted pools are never guessed.
 4. The label's OS checks shell compatibility in section 5.7; it never resolves `azure-default`. Public-only labels require target visibility: private uses the documented substitution, unknown uses a job placeholder (GH-RUN, VERIFY-10/11).
+
+#### 5.5.1 Job strategies
+
+The supported strategy subset is finite, explicit matrix legs whose values are
+literal scalars. The emitter writes each leg under `strategy.matrix.include`,
+sets `fail-fast: false` to preserve Azure's continuation behavior, and maps a
+positive `maxParallel` to `max-parallel`. Normalized `parallel` is emitted as
+one include leg per replica, with the normalized position and total variables.
+
+Every matrix key is projected to the Azure environment spelling in job `env`
+(`MODE: ${{ matrix.mode }}`). A run-step reference such as `$(mode)` is
+rewritten to the shell's equivalent environment reference. If a matrix value
+cannot reach a step this way, the whole job remains a `TRL-CONV-0003`
+placeholder. Runtime expressions, opaque matrices, empty/inconsistent legs,
+unsafe matrix keys, and invalid strategy values are not emitted.
 
 ### 5.6 Steps in general
 
@@ -919,7 +935,7 @@ concurrency: !absent
 | EMITV-030 | private pool with demands | job placeholder | `TRL-CONV-0003` | AZ-JOBS |
 | EMITV-031 | no `pool` | `ubuntu-24.04` | `TRL-CAT-0006` (reader default carried) | AZ-HOST, GH-RUN |
 | EMITV-032 | job `displayName`, `timeoutInMinutes`, `continueOnError` | `name`, `timeout-minutes`, `continue-on-error` | `TRL-CONV-0001` | AZ-JOBS, GH-WS |
-| EMITV-033 | matrix strategy | job placeholder | `TRL-CONV-0003` | AZ-JOBS |
+| EMITV-033 | explicit matrix strategy | `strategy.matrix.include`, `max-parallel`, `fail-fast: false`, matrix values in job `env` | none | AZ-JOBS, GH-WS |
 | EMITV-034 | container job | job placeholder | `TRL-CONV-0003` | AZ-JOBS |
 | EMITV-035 | deployment job with environment | job placeholder, no `environment` | `TRL-CONV-0003` | AZ-JOBS |
 
