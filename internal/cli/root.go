@@ -86,6 +86,7 @@ func NewRootCmd(streams IO) *cobra.Command {
 	root.AddCommand(newVersionCmd(a))
 	root.AddCommand(newConfigCmd(a))
 	root.AddCommand(newModernizeCmd(a))
+	root.AddCommand(newAuditCmd(a))
 	root.AddCommand(newConvertCmd(a))
 	root.AddCommand(newCatalogCmd(a))
 	root.AddCommand(newInitCmd(a))

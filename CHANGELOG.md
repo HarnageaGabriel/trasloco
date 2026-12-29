@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added offline `trasloco audit <dir>` reporting conversion fidelity,
+  placeholders, retired tasks, required secret names, totals, and readiness.
 - GitHub Actions conditions now translate Azure `Build.SourceBranch` comparisons
   (including both member and indexed spellings) to the exact `github.ref`
   context; unsupported status/dependency cases remain placeholders (#192).

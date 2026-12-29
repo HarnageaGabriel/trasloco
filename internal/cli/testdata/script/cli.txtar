@@ -27,7 +27,7 @@ stdout '"created": "other.yaml"'
 cd ..
 
 # Invalid configuration includes the field path.
-! trasloco --config invalid.yaml audit
+! trasloco --config invalid.yaml plan
 stderr 'source.auth.token'
 
 -- invalid.yaml --

@@ -180,6 +180,25 @@ func TestDefaultLimitAndCustomSize(t *testing.T) {
 	}
 }
 
+func TestScanFindsYAMLFilesAndSkipsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "b.yml"), "b")
+	write(t, filepath.Join(root, "nested", "a.YAML"), "a")
+	write(t, filepath.Join(root, "notes.txt"), "ignored")
+	write(t, filepath.Join(root, ".git", "ignored.yml"), "ignored")
+	if err := os.Symlink(filepath.Join(root, "b.yml"), filepath.Join(root, "link.yml")); err != nil {
+		t.Logf("symlink unavailable: %v", err)
+	}
+
+	files, err := Scan(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 || files[0].Path != "b.yml" || string(files[0].Data) != "b" || files[1].Path != "nested/a.YAML" || string(files[1].Data) != "a" {
+		t.Fatalf("Scan() = %#v, want the two regular YAML files in order", files)
+	}
+}
+
 func TestReservedNameRule(t *testing.T) {
 	for _, name := range []string{"NUL", "con", "CON.yml", "aux.txt", "COM1", "lpt9.yml", "com0", "CONIN$"} {
 		if !reservedName(name) {
