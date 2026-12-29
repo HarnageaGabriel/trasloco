@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	catalogdata "github.com/HarnageaGabriel/trasloco/catalog"
 	"github.com/HarnageaGabriel/trasloco/internal/catalog"
@@ -20,6 +21,7 @@ type auditFile struct {
 	Path      string         `json:"path"`
 	Convert   auditConvert   `json:"convert"`
 	Modernize auditModernize `json:"modernize"`
+	Error     string         `json:"error,omitempty"`
 }
 type auditConvert struct {
 	Emitted         bool     `json:"emitted"`
@@ -36,6 +38,7 @@ type auditTotals struct {
 	Approximated    int      `json:"approximated"`
 	Placeholders    int      `json:"placeholders"`
 	RetiredTasks    int      `json:"retiredTasks"`
+	Failed          int      `json:"failed"`
 	RequiredSecrets []string `json:"requiredSecrets"`
 }
 type auditReport struct {
@@ -70,15 +73,36 @@ func runAudit(ctx context.Context, a *app, root string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if file.Err != nil {
+			report.Files = append(report.Files, auditFile{Path: file.Path, Convert: auditConvert{RequiredSecrets: []string{}}, Modernize: auditModernize{RetiredTasks: []modernize.Finding{}}, Error: file.Err.Error()})
+			report.Totals.Files++
+			report.Totals.Failed++
+			allEmitted = false
+			continue
+		}
 		converted, err := engine.Convert(ctx, file.Path, file.Data, engine.ConvertOptions{
 			Actions: catalog.ActionsLock{Actions: cat.Actions},
 			Emit:    emit.Options{}, Redactor: a.io.Redactor,
 		})
 		if err != nil {
-			return fmt.Errorf("audit %s: %w", file.Path, err)
+			report.Files = append(report.Files, auditFile{Path: file.Path, Convert: auditConvert{RequiredSecrets: []string{}}, Modernize: auditModernize{RetiredTasks: []modernize.Finding{}}, Error: err.Error()})
+			report.Totals.Files++
+			report.Totals.Failed++
+			allEmitted = false
+			continue
 		}
-		findings, _ := modernize.Scan(file.Path, file.Data, cat)
-		secrets := append([]string(nil), converted.Report.RequiredSecrets...)
+		findings, diagnostics := modernize.Scan(file.Path, file.Data, cat)
+		if parseErr := auditParseError(diagnostics); parseErr != "" {
+			report.Files = append(report.Files, auditFile{Path: file.Path, Convert: auditConvert{RequiredSecrets: []string{}}, Modernize: auditModernize{RetiredTasks: []modernize.Finding{}}, Error: parseErr})
+			report.Totals.Files++
+			report.Totals.Failed++
+			allEmitted = false
+			continue
+		}
+		secrets := append([]string{}, converted.Report.RequiredSecrets...)
+		if findings == nil {
+			findings = []modernize.Finding{}
+		}
 		cf := auditConvert{Emitted: converted.File != nil, Approximated: converted.Report.Totals.Approximated, Placeholders: converted.Report.Totals.Placeholders, RequiredSecrets: secrets}
 		if !cf.Emitted {
 			allEmitted = false
@@ -98,10 +122,32 @@ func runAudit(ctx context.Context, a *app, root string) error {
 	for name := range secretNames {
 		report.Totals.RequiredSecrets = append(report.Totals.RequiredSecrets, name)
 	}
+	if report.Totals.RequiredSecrets == nil {
+		report.Totals.RequiredSecrets = []string{}
+	}
 	// Required secret names are small and deterministic; the per-file report is already sorted.
 	sort.Strings(report.Totals.RequiredSecrets)
 	report.Readiness = auditReadiness(allEmitted, report.Totals.Placeholders, report.Totals.Approximated, report.Totals.RetiredTasks, len(report.Totals.RequiredSecrets))
-	return writeAuditReport(a, report)
+	if err := writeAuditReport(a, report); err != nil {
+		return err
+	}
+	if report.Totals.Failed > 0 {
+		code := ExitError
+		if report.Totals.Failed < report.Totals.Files {
+			code = ExitPartial
+		}
+		return WithExitCode(code, fmt.Errorf("audit: %d file(s) failed", report.Totals.Failed))
+	}
+	return nil
+}
+
+func auditParseError(diagnostics []diag.Diagnostic) string {
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == diag.SeverityError && strings.Contains(strings.ToUpper(diagnostic.Code), "PARSE") {
+			return diagnostic.Code + ": unparsable YAML"
+		}
+	}
+	return ""
 }
 
 func auditReadiness(allEmitted bool, placeholders, approximated, retiredTasks, secrets int) string {

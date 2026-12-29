@@ -38,17 +38,17 @@
       "type": "object", "additionalProperties": false,
       "required": ["path", "convert", "modernize"],
       "properties": {
-        "path": {"type": "string"}, "convert": {"$ref": "#/$defs/convert"},
+        "path": {"type": "string"}, "convert": {"$ref": "#/$defs/convert"}, "error": {"type": "string"},
         "modernize": {"type": "object", "additionalProperties": false, "required": ["retiredTasks"], "properties": {"retiredTasks": {"type": "array", "items": {"$ref": "#/$defs/finding"}}}}
       }
     },
     "totals": {
       "type": "object", "additionalProperties": false,
-      "required": ["files", "emitted", "approximated", "placeholders", "retiredTasks", "requiredSecrets"],
+      "required": ["files", "emitted", "approximated", "placeholders", "retiredTasks", "failed", "requiredSecrets"],
       "properties": {
         "files": {"type": "integer", "minimum": 0}, "emitted": {"type": "integer", "minimum": 0},
         "approximated": {"type": "integer", "minimum": 0}, "placeholders": {"type": "integer", "minimum": 0},
-        "retiredTasks": {"type": "integer", "minimum": 0}, "requiredSecrets": {"type": "array", "items": {"type": "string"}}
+        "retiredTasks": {"type": "integer", "minimum": 0}, "failed": {"type": "integer", "minimum": 0}, "requiredSecrets": {"type": "array", "items": {"type": "string"}}
       }
     }
   }

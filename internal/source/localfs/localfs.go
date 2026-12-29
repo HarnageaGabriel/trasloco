@@ -29,6 +29,7 @@ const defaultMaxSize int64 = 20 << 20
 type File struct {
 	Path string
 	Data []byte
+	Err  error
 }
 
 // Scan lists YAML files below root without following symbolic links and reads
@@ -82,10 +83,7 @@ func Scan(ctx context.Context, root string, options ...Option) ([]File, error) {
 	files := make([]File, 0, len(names))
 	for _, name := range names {
 		data, _, openErr := source.Open(ctx, "", name)
-		if openErr != nil {
-			return nil, fmt.Errorf("%s: %w", name, openErr)
-		}
-		files = append(files, File{Path: name, Data: data})
+		files = append(files, File{Path: name, Data: data, Err: openErr})
 	}
 	return files, nil
 }
