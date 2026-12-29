@@ -14,6 +14,42 @@ Expand template references and conditional insertions before evaluating variable
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+  ${{ if true }}:
+    x: y
+steps:
+- script: echo hi
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0014", "severity": "error", "params": {"node": "<node>"}}
+{
+  "code": "TRL-VAR-0014",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "Unexpanded template construct reached the variable evaluator",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 3,
+    "endLine": 3,
+    "endCol": 9,
+    "offset": 13,
+    "endOffset": 37
+  },
+  "resource": null,
+  "remediation": "Expand template references and conditional insertions before evaluating variables.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0014.md",
+  "params": {
+    "node": "conditional variable"
+  }
+}
+
 ```
