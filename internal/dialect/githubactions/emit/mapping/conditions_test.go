@@ -29,7 +29,7 @@ func loadConditionVectors(t *testing.T) []triggerVector {
 	if start < 0 || end < 0 || end <= start {
 		t.Fatal("condition vector section not found in emit-gha.md")
 	}
-	vectors := make([]triggerVector, 0, 15)
+	vectors := make([]triggerVector, 0, 19)
 	for _, block := range strings.Split(text[start:end], "#### EMITV-")[1:] {
 		id := "EMITV-" + block[:3]
 		ado := fencedBlock(t, block, "yaml ado")
@@ -39,8 +39,8 @@ func loadConditionVectors(t *testing.T) []triggerVector {
 		}
 		vectors = append(vectors, triggerVector{id: id, ado: ado, gha: gha})
 	}
-	if len(vectors) != 15 {
-		t.Fatalf("loaded %d condition vectors, want 15", len(vectors))
+	if len(vectors) != 19 {
+		t.Fatalf("loaded %d condition vectors, want 19", len(vectors))
 	}
 	return vectors
 }
@@ -90,7 +90,9 @@ func TestConditionStepVectors(t *testing.T) {
 	wantCodes := map[string][]string{
 		"EMITV-068": {"TRL-EXPR-0002"},
 		"EMITV-069": {"TRL-EXPR-0002"},
-		"EMITV-070": {"TRL-EXPR-0004", "TRL-EXPR-0004"},
+		"EMITV-070": {"TRL-EXPR-0002", "TRL-EXPR-0004"},
+		"EMITV-084": {"TRL-EXPR-0002"},
+		"EMITV-087": {"TRL-EXPR-0002"},
 	}
 	for _, vector := range loadConditionVectors(t) {
 		number, err := strconv.Atoi(vector.id[len("EMITV-"):])
@@ -135,7 +137,7 @@ func TestConditionJobVectors(t *testing.T) {
 	}
 	for _, vector := range loadConditionVectors(t) {
 		number, err := strconv.Atoi(vector.id[len("EMITV-"):])
-		if err != nil || number < 73 {
+		if err != nil || number < 73 || number > 75 {
 			continue
 		}
 		t.Run(vector.id, func(t *testing.T) {

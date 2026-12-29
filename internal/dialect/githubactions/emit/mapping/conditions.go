@@ -324,6 +324,8 @@ func renderCall(call *ir.CallExpr, lookup map[string]string) (string, bool) {
 			return "", false
 		}
 		return callName(call.Function) + "(" + first + ", " + second + ")", true
+	case ir.FunctionIn, ir.FunctionNotIn:
+		return renderRefMembership(call)
 	}
 	return "", false
 }
@@ -358,6 +360,13 @@ func renderEquality(call *ir.CallExpr, lookup map[string]string) (string, bool) 
 		}
 		return self + operator + literal, true
 	}
+	if isBuildReasonReference(left) && isStringLiteral(right) {
+		event, ok := buildReasonEvent(right.Literal.String)
+		if !ok {
+			return "", false
+		}
+		return "github.event_name" + operator + "'" + event + "'", true
+	}
 	leftText, ok := renderConditionArg(left, lookup)
 	if !ok {
 		return "", false
@@ -367,6 +376,56 @@ func renderEquality(call *ir.CallExpr, lookup map[string]string) (string, bool) 
 		return "", false
 	}
 	return leftText + operator + rightText, true
+}
+
+// renderRefMembership expands Azure's case-insensitive in/notIn into GitHub's
+// equivalent comparisons, but only for the fully-qualified triggering ref.
+func renderRefMembership(call *ir.CallExpr) (string, bool) {
+	if call == nil || len(call.Args) < 2 || !isBuildSourceBranchReference(&call.Args[0]) {
+		return "", false
+	}
+	parts := make([]string, 0, len(call.Args)-1)
+	operator := " || "
+	comparison := " == "
+	if call.Function == ir.FunctionNotIn {
+		operator = " && "
+		comparison = " != "
+	}
+	for index := 1; index < len(call.Args); index++ {
+		value := &call.Args[index]
+		if !isStringLiteral(value) {
+			return "", false
+		}
+		quoted, ok := quoteConditionString(value.Literal.String)
+		if !ok {
+			return "", false
+		}
+		parts = append(parts, "github.ref"+comparison+quoted)
+	}
+	return strings.Join(parts, operator), true
+}
+
+func isBuildSourceBranchReference(e *ir.Expr) bool {
+	return isReference(e) && e.Ref.Context == ir.RefVariables && strings.EqualFold(strings.Join(e.Ref.Path, "."), "Build.SourceBranch")
+}
+
+func isBuildReasonReference(e *ir.Expr) bool {
+	return isReference(e) && e.Ref.Context == ir.RefVariables && strings.EqualFold(strings.Join(e.Ref.Path, "."), "Build.Reason")
+}
+
+func buildReasonEvent(reason string) (string, bool) {
+	switch strings.ToLower(reason) {
+	case "individualci":
+		return "push", true
+	case "pullrequest":
+		return "pull_request", true
+	case "schedule":
+		return "schedule", true
+	case "manual":
+		return "workflow_dispatch", true
+	default:
+		return "", false
+	}
 }
 
 // renderConditionArg renders one operand, wrapped in parentheses when it is a
