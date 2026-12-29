@@ -15,6 +15,40 @@ Emit the setvariable command from a top-level echo line, or supply the observed 
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- bash: echo '##vso[task.setvariable variable=x]new'
+  enabled: $(flag)
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0016", "severity": "warning", "params": {"name": "<name>"}}
+{
+  "code": "TRL-VAR-0016",
+  "severity": "warning",
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Logging command is not provably emitted; variable recorded as unknown",
+  "source": {
+    "file": "azure-pipelines.yml",
+    "line": 2,
+    "col": 3,
+    "endLine": 3,
+    "endCol": 19,
+    "offset": 9,
+    "endOffset": 78
+  },
+  "resource": null,
+  "remediation": "Emit the setvariable command from a top-level echo line, or supply the observed value at run time.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0016.md",
+  "params": {
+    "name": "x"
+  }
+}
+
 ```

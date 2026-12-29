@@ -14,6 +14,31 @@ Declare the variable in the pipeline UI and mark it settable at queue time, or r
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+steps:
+- script: echo hi
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0010", "severity": "error", "params": {"name": "<name>"}}
+{
+  "code": "TRL-VAR-0010",
+  "severity": "error",
+  "fidelity": null,
+  "provenance": "deterministic",
+  "message": "Queue-time variable rejected",
+  "source": null,
+  "resource": null,
+  "remediation": "Declare the variable in the pipeline UI and mark it settable at queue time, or remove the assignment.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0010.md",
+  "params": {
+    "name": "x"
+  }
+}
+
 ```

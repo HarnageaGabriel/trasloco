@@ -15,6 +15,34 @@ Confirm the effective value shown in `params`.
 
 ## Example
 
+Azure Pipelines input:
+
+```yaml
+variables:
+- group: first
+- group: second
+steps:
+- script: echo $(x)
+```
+
+No GitHub Actions workflow is emitted.
+
+Diagnostic output:
+
 ```json
-{"code": "TRL-VAR-0004", "severity": "warning", "params": {}}
+{
+  "code": "TRL-VAR-0004",
+  "severity": "warning",
+  "fidelity": "approximated",
+  "provenance": "deterministic",
+  "message": "Ambiguous precedence",
+  "source": null,
+  "resource": null,
+  "remediation": "Confirm the effective value shown in `params`.",
+  "docsUrl": "https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0004.md",
+  "params": {
+    "name": "x"
+  }
+}
+
 ```

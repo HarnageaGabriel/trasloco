@@ -428,7 +428,7 @@
                       "remediation":  "Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "example":  {"ado":"steps:\n- script: echo one\n  env: \u0026shared\n    MODE: fast\n- script: echo two\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0008\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"YAML anchors and aliases are not allowed\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 3,\n    \"col\": 8,\n    \"endLine\": 4,\n    \"endCol\": 15,\n    \"offset\": 33,\n    \"endOffset\": 55\n  },\n  \"resource\": null,\n  \"remediation\": \"Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0008.md\"\n}\n"}
+                      "example":  {"ado":"steps:\n- script: echo one\n  env: &shared\n    MODE: fast\n- script: echo two\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0008\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"YAML anchors and aliases are not allowed\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 3,\n    \"col\": 8,\n    \"endLine\": 4,\n    \"endCol\": 15,\n    \"offset\": 33,\n    \"endOffset\": 55\n  },\n  \"resource\": null,\n  \"remediation\": \"Remove the YAML anchor or alias at the reported position; Azure Pipelines files must not use anchors or aliases.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0008.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-PARSE-0009",
@@ -439,7 +439,7 @@
                       "remediation":  "Replace the `<<` merge key at the reported position with explicit mapping entries.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "example":  {"ado":"jobs:\n- job: Base\n  pool: \u0026pool\n    vmImage: ubuntu-latest\n  steps:\n  - script: echo base\n- job: Derived\n  pool:\n    \u003c\u003c: *pool\n  steps:\n  - script: echo derived\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0009\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"YAML merge keys are not allowed\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 9,\n    \"col\": 5,\n    \"endLine\": 9,\n    \"endCol\": 7,\n    \"offset\": 117,\n    \"endOffset\": 119\n  },\n  \"resource\": null,\n  \"remediation\": \"Replace the `\\u003c\\u003c` merge key at the reported position with explicit mapping entries.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0009.md\"\n}\n"}
+                      "example":  {"ado":"jobs:\n- job: Base\n  pool: &pool\n    vmImage: ubuntu-latest\n  steps:\n  - script: echo base\n- job: Derived\n  pool:\n    \u003c\u003c: *pool\n  steps:\n  - script: echo derived\n","github":"","output":"{\n  \"code\": \"TRL-PARSE-0009\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"YAML merge keys are not allowed\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 9,\n    \"col\": 5,\n    \"endLine\": 9,\n    \"endCol\": 7,\n    \"offset\": 117,\n    \"endOffset\": 119\n  },\n  \"resource\": null,\n  \"remediation\": \"Replace the `\\u003c\\u003c` merge key at the reported position with explicit mapping entries.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-PARSE-0009.md\"\n}\n"}
                   },
                   {
                       "code":  "TRL-PARSE-0010",
@@ -755,7 +755,8 @@
                       "remediation":  "Confirm the effective value shown in `params`.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "approximated"
+                      "fidelity":  "approximated",
+                      "example":  {"ado":"variables:\n- group: first\n- group: second\nsteps:\n- script: echo $(x)","github":"","output":"{\n  \"code\": \"TRL-VAR-0004\",\n  \"severity\": \"warning\",\n  \"fidelity\": \"approximated\",\n  \"provenance\": \"deterministic\",\n  \"message\": \"Ambiguous precedence\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Confirm the effective value shown in `params`.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0004.md\",\n  \"params\": {\n    \"name\": \"x\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0005",
@@ -777,7 +778,8 @@
                       "remediation":  "Provide the possible values via `variables.groupNameHints` or bind manually.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "fidelity":  "needs-manual"
+                      "fidelity":  "needs-manual",
+                      "example":  {"ado":"variables:\n- group: missing\nsteps:\n- script: echo hi","github":"","output":"{\n  \"code\": \"TRL-VAR-0006\",\n  \"severity\": \"warning\",\n  \"fidelity\": \"needs-manual\",\n  \"provenance\": \"deterministic\",\n  \"message\": \"Variable group name not statically resolvable\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 3,\n    \"endLine\": 2,\n    \"endCol\": 17,\n    \"offset\": 13,\n    \"endOffset\": 27\n  },\n  \"resource\": null,\n  \"remediation\": \"Provide the possible values via `variables.groupNameHints` or bind manually.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0006.md\",\n  \"params\": {\n    \"name\": \"missing\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0007",
@@ -809,7 +811,8 @@
                       "remediation":  "Use only letters, digits, periods, and underscores in variable names, and a literal name for a variable group.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "params":  ["name"]
+                      "params":  ["name"],
+                      "example":  {"ado":"variables:\n  bad name: value\nsteps:\n- script: echo hi","github":"","output":"{\n  \"code\": \"TRL-VAR-0009\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"Variable name is invalid\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 3,\n    \"endLine\": 2,\n    \"endCol\": 11,\n    \"offset\": 13,\n    \"endOffset\": 21\n  },\n  \"resource\": null,\n  \"remediation\": \"Use only letters, digits, periods, and underscores in variable names, and a literal name for a variable group.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0009.md\",\n  \"params\": {\n    \"name\": \"bad name\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0010",
@@ -820,7 +823,8 @@
                       "remediation":  "Declare the variable in the pipeline UI and mark it settable at queue time, or remove the assignment.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "params":  ["name"]
+                      "params":  ["name"],
+                      "example":  {"ado":"steps:\n- script: echo hi","github":"","output":"{\n  \"code\": \"TRL-VAR-0010\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"Queue-time variable rejected\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Declare the variable in the pipeline UI and mark it settable at queue time, or remove the assignment.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0010.md\",\n  \"params\": {\n    \"name\": \"x\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0011",
@@ -831,7 +835,8 @@
                       "remediation":  "Authorize the pipeline to use the variable group.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "params":  ["group"]
+                      "params":  ["group"],
+                      "example":  {"ado":"variables:\n- group: secure\nsteps:\n- script: echo hi","github":"","output":"{\n  \"code\": \"TRL-VAR-0011\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"Variable group is not authorized\",\n  \"source\": null,\n  \"resource\": null,\n  \"remediation\": \"Authorize the pipeline to use the variable group.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0011.md\",\n  \"params\": {\n    \"group\": \"secure\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0012",
@@ -866,7 +871,8 @@
                       "remediation":  "Expand template references and conditional insertions before evaluating variables.",
                       "since":  "0.1.0",
                       "status":  "active",
-                      "params":  ["node"]
+                      "params":  ["node"],
+                      "example":  {"ado":"variables:\n  ${{ if true }}:\n    x: y\nsteps:\n- script: echo hi","github":"","output":"{\n  \"code\": \"TRL-VAR-0014\",\n  \"severity\": \"error\",\n  \"fidelity\": null,\n  \"provenance\": \"deterministic\",\n  \"message\": \"Unexpanded template construct reached the variable evaluator\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 3,\n    \"endLine\": 3,\n    \"endCol\": 9,\n    \"offset\": 13,\n    \"endOffset\": 37\n  },\n  \"resource\": null,\n  \"remediation\": \"Expand template references and conditional insertions before evaluating variables.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0014.md\",\n  \"params\": {\n    \"node\": \"conditional variable\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0015",
@@ -890,7 +896,8 @@
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "approximated",
-                      "params":  ["name"]
+                      "params":  ["name"],
+                      "example":  {"ado":"steps:\n- bash: echo '##vso[task.setvariable variable=x]new'\n  enabled: $(flag)","github":"","output":"{\n  \"code\": \"TRL-VAR-0016\",\n  \"severity\": \"warning\",\n  \"fidelity\": \"approximated\",\n  \"provenance\": \"deterministic\",\n  \"message\": \"Logging command is not provably emitted; variable recorded as unknown\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 3,\n    \"endLine\": 3,\n    \"endCol\": 19,\n    \"offset\": 9,\n    \"endOffset\": 78\n  },\n  \"resource\": null,\n  \"remediation\": \"Emit the setvariable command from a top-level echo line, or supply the observed value at run time.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0016.md\",\n  \"params\": {\n    \"name\": \"x\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-VAR-0017",
@@ -914,7 +921,8 @@
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "approximated",
-                      "params":  ["name"]
+                      "params":  ["name"],
+                      "example":  {"ado":"variables:\n  good-name: value\nsteps:\n- bash: echo $(good-name)","github":"","output":"{\n  \"code\": \"TRL-VAR-0018\",\n  \"severity\": \"warning\",\n  \"fidelity\": \"approximated\",\n  \"provenance\": \"deterministic\",\n  \"message\": \"Variable name contains a hyphen\",\n  \"source\": {\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 3,\n    \"endLine\": 2,\n    \"endCol\": 12,\n    \"offset\": 13,\n    \"endOffset\": 22\n  },\n  \"resource\": null,\n  \"remediation\": \"Microsoft restricts variable names to letters, numbers, periods and underscores, but its own variable-group example uses hyphenated names; the name is accepted, so verify it on a live run or rename it.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-VAR-0018.md\",\n  \"params\": {\n    \"name\": \"good-name\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-NAME-0001",
@@ -1093,7 +1101,7 @@
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "approximated",
-                      "omitExample": true
+                      "example":  {"ado":"foo: bar\nsteps:\n- script: echo hi\n","github":"# Generated by trasloco. Review before enabling.\nname: azure-pipelines\non:\n  push:\n    branches:\n      - '**'\n  pull_request:\npermissions: {}\njobs:\n  _default:\n    name: Default\n    permissions: {}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    steps:\n      - name: Checkout self\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - shell: 'bash --noprofile --norc {0}'\n        run: echo hi\n","output":"{\n  \"code\": \"TRL-CONV-0008\",\n  \"severity\": \"warning\",\n  \"fidelity\": \"approximated\",\n  \"provenance\": \"deterministic\",\n  \"message\": \"unknown Azure Pipelines property preserved in provider extension\",\n  \"source\": {\n    \"platform\": \"azure-pipelines\",\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 1,\n    \"col\": 1,\n    \"endLine\": 1,\n    \"endCol\": 4,\n    \"endOffset\": 3\n  },\n  \"resource\": {\n    \"kind\": \"pipeline\",\n    \"key\": \"azure-pipelines\",\n    \"name\": \"azure-pipelines\"\n  },\n  \"remediation\": \"When `params.construct` has no IR field, review its value under `x-azure-pipelines` and reproduce it manually because other emitters ignore that extension.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0008.md\",\n  \"params\": {\n    \"construct\": \"pipeline\",\n    \"property\": \"foo\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-CONV-0009",
@@ -1105,7 +1113,7 @@
                       "since":  "0.1.0",
                       "status":  "active",
                       "fidelity":  "exact",
-                      "omitExample": true
+                      "example":  {"ado":"variables:\n  x: $(y)\nsteps:\n- script: echo $(x)\n","github":"# Generated by trasloco. Review before enabling.\nname: azure-pipelines\non:\n  push:\n    branches:\n      - '**'\n  pull_request:\npermissions: {}\njobs:\n  _default:\n    name: Default\n    permissions: {}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60\n    steps:\n      - name: Checkout self\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - shell: bash\n        run: |\n          echo \"::error::trasloco: manual conversion required (TRL-CONV-0003)\"\n          exit 1\n","output":"{\n  \"code\": \"TRL-CONV-0009\",\n  \"severity\": \"info\",\n  \"fidelity\": \"exact\",\n  \"provenance\": \"deterministic\",\n  \"message\": \"undeclared Azure macro is retained with unresolved classification (VERIFY-22)\",\n  \"source\": {\n    \"platform\": \"azure-pipelines\",\n    \"file\": \"azure-pipelines.yml\",\n    \"line\": 2,\n    \"col\": 3,\n    \"endLine\": 2,\n    \"endCol\": 4,\n    \"offset\": 13,\n    \"endOffset\": 20\n  },\n  \"resource\": {\n    \"kind\": \"pipeline\",\n    \"key\": \"azure-pipelines\",\n    \"name\": \"azure-pipelines\"\n  },\n  \"remediation\": \"When Azure macro or runtime text remains literal, resolve it with the variable-precedence pass or replace it with an explicit GitHub expression before emitting.\",\n  \"docsUrl\": \"https://github.com/HarnageaGabriel/trasloco/blob/main/docs/diagnostics/TRL-CONV-0009.md\",\n  \"params\": {\n    \"construct\": \"variable-expression\",\n    \"property\": \"value\"\n  }\n}\n"}
                   },
                   {
                       "code":  "TRL-CONV-0010",
